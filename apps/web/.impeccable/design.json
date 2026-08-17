@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-08-17T18:02:26Z",
+  "generatedAt": "2026-08-17T19:20:48Z",
   "title": "Design System: ResolveLab Web",
   "extensions": {
     "colorMeta": {
@@ -340,6 +340,10 @@
         "displayName": "Operational Title",
         "purpose": "Compact headings inside ledgers, status panels, and disclosures."
       },
+      "form-title": {
+        "displayName": "Form Title",
+        "purpose": "Editorial heading inside a bounded operational form panel."
+      },
       "body": {
         "displayName": "Body",
         "purpose": "Explanations, evidence, and supporting copy."
@@ -443,12 +447,12 @@
       "css": ".ds-btn-inverse{display:inline-flex;min-height:48px;align-items:center;justify-content:center;gap:18px;padding:12px 18px;border:1px solid var(--white,#fff);color:var(--ink,#17211d);background:var(--white,#fff);font:760 .94rem/1.2 Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,\"Segoe UI\",sans-serif;text-decoration:none;transition:color 160ms ease,background-color 160ms ease,border-color 160ms ease}.ds-btn-inverse svg{stroke-linecap:square;stroke-linejoin:miter;stroke-width:1.5;transition:transform 160ms ease}.ds-btn-inverse:hover{color:var(--white,#fff);background:transparent}.ds-btn-inverse:hover svg{transform:translateX(3px)}.ds-btn-inverse:focus-visible{outline:3px solid var(--focus,#b95f00);outline-offset:4px}@media(prefers-reduced-motion:reduce){.ds-btn-inverse,.ds-btn-inverse svg{transition-duration:.01ms}}"
     },
     {
-      "name": "Navigation Action",
-      "kind": "nav",
-      "refersTo": "nav-action",
-      "description": "A compact bordered action inside primary navigation.",
-      "html": "<a class=\"ds-nav-action\" href=\"#\">Try sample data</a>",
-      "css": ".ds-nav-action{display:inline-flex;padding:10px 14px;border:1px solid var(--ink,#17211d);color:var(--ink,#17211d);background:transparent;font:650 .9rem/1.2 Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,\"Segoe UI\",sans-serif;text-decoration:none;transition:color 160ms ease,background-color 160ms ease}.ds-nav-action:hover{color:var(--white,#fff);background:var(--ink,#17211d)}.ds-nav-action:focus-visible{outline:3px solid var(--focus,#b95f00);outline-offset:4px}@media(prefers-reduced-motion:reduce){.ds-nav-action{transition-duration:.01ms}}"
+      "name": "Workspace Access Form",
+      "kind": "input",
+      "refersTo": "auth-panel",
+      "description": "One bounded access task with a pressed-state mode switch, visible labels, square fields, safe inline errors, and a full-width submit action.",
+      "html": "<section class=\"ds-auth-panel\"><header><h2>Access your private workspace</h2><p>Identity stays separate from private evaluation data.</p></header><div class=\"ds-auth-switch\" aria-label=\"Authentication mode\"><button aria-pressed=\"true\" type=\"button\">Sign in</button><button aria-pressed=\"false\" type=\"button\">Create account</button></div><form class=\"ds-auth-form\"><label><span>Email</span><input autocomplete=\"email\" type=\"email\" /></label><label><span>Password</span><input autocomplete=\"current-password\" minlength=\"12\" type=\"password\" /><small>At least 12 characters.</small></label><div class=\"ds-auth-message\" aria-live=\"polite\"><p role=\"alert\">Email or password not recognized. Check both fields and try again.</p></div><button class=\"ds-auth-submit\" type=\"submit\">Open workspace</button></form><p class=\"ds-auth-note\">Use synthetic data and a unique development password.</p></section>",
+      "css": ".ds-auth-panel{padding:clamp(28px,4vw,46px);border:1px solid var(--line-strong,#8e9992);color:var(--ink,#17211d);background:var(--panel,#fcfcf8);font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,\"Segoe UI\",sans-serif}.ds-auth-panel h2{margin:0 0 12px;font:400 clamp(2rem,3.4vw,3rem)/1.02 Georgia,\"Times New Roman\",serif;letter-spacing:-.045em}.ds-auth-panel header p{margin:0 0 30px;color:var(--muted,#506159);font-size:.93rem;line-height:1.65}.ds-auth-switch{display:grid;grid-template-columns:1fr 1fr;margin-bottom:28px;border:1px solid var(--line-strong,#8e9992)}.ds-auth-switch button{min-height:44px;border:0;color:var(--muted,#506159);background:transparent;font:720 .82rem/1.2 Inter,ui-sans-serif,system-ui,sans-serif;cursor:pointer}.ds-auth-switch button+button{border-left:1px solid var(--line-strong,#8e9992)}.ds-auth-switch button[aria-pressed=true]{color:#fff;background:var(--ink,#17211d)}.ds-auth-form{display:grid;gap:20px}.ds-auth-form label{display:grid;gap:8px;font-size:.8rem;font-weight:720}.ds-auth-form input{width:100%;min-height:48px;padding:10px 12px;border:1px solid var(--line-strong,#8e9992);border-radius:0;color:var(--ink,#17211d);background:#fff;font:400 1rem/1.2 Inter,ui-sans-serif,system-ui,sans-serif}.ds-auth-form input:focus-visible{border-color:var(--focus,#b95f00);outline:3px solid var(--focus,#b95f00);outline-offset:2px}.ds-auth-form small,.ds-auth-note{color:var(--muted,#506159);font-size:.72rem;font-weight:450;line-height:1.55}.ds-auth-message{min-height:20px}.ds-auth-message p{margin:0;color:var(--review,#855314);font-size:.78rem;line-height:1.45}.ds-auth-submit{display:inline-flex;width:100%;min-height:48px;align-items:center;justify-content:center;padding:12px 18px;border:1px solid transparent;color:#fff;background:var(--accent,#0c6347);font:760 .94rem/1.2 Inter,ui-sans-serif,system-ui,sans-serif;cursor:pointer;transition:background-color 160ms ease}.ds-auth-submit:hover{background:var(--accent-strong,#084b37)}.ds-auth-switch button:focus-visible,.ds-auth-submit:focus-visible{outline:3px solid var(--focus,#b95f00);outline-offset:4px}.ds-auth-note{margin:24px 0 0;padding-top:20px;border-top:1px solid var(--line,#c9cec7)}@media(max-width:700px){.ds-auth-panel{padding:24px 18px}}@media(prefers-reduced-motion:reduce){.ds-auth-submit{transition-duration:.01ms}}"
     },
     {
       "name": "Candidate Tag",
@@ -549,6 +553,16 @@
         "section": "shapes"
       },
       {
+        "name": "The Safe Boundary Rule",
+        "body": "Explain public, private, and scoped access explicitly, but never expose account lookup, private content, or backend detail through authentication and workspace errors.",
+        "section": "components"
+      },
+      {
+        "name": "The Honest Empty State Rule",
+        "body": "When a private capability is unavailable, show confirmed ownership facts and a safe existing action instead of a disabled or premature control.",
+        "section": "components"
+      },
+      {
         "name": "The Qualified Metric Rule",
         "body": "A metric value travels with its written status, sample size, definition version, and keyboard-operable methodology; unavailable remains unavailable.",
         "section": "components"
@@ -565,7 +579,9 @@
       "Do reserve audit green for actions, candidate states, and measured progress; use review amber for mandatory-review states.",
       "Do preserve visible three-pixel focus outlines and reduced-motion behavior in every interactive addition.",
       "Do stack multi-column structures and expand primary buttons to full width on small screens.",
-      "Do render unavailable metrics as unavailable and switch the executive summary to non-numeric copy."
+      "Do render unavailable metrics as unavailable and switch the executive summary to non-numeric copy.",
+      "Do pair every field with a visible label, relevant autocomplete metadata, and nearby help or error text.",
+      "Do keep private empty states honest and point to an action that is already safe and available."
     ],
     "donts": [
       "Don't round buttons, tags, panels, markers, or brand geometry.",
@@ -573,7 +589,9 @@
       "Don't use color alone to communicate status; pair it with explicit text and structure.",
       "Don't turn a page-specific hero, sample message, or roadmap state into a global component rule.",
       "Don't animate layout or content for spectacle; keep motion to brief state feedback and disable it when reduced motion is requested.",
-      "Don't make metric status definitions hover-only or rely on a title tooltip for keyboard and touch access."
+      "Don't make metric status definitions hover-only or rely on a title tooltip for keyboard and touch access.",
+      "Don't reveal account existence, private records, or backend detail in authentication and workspace errors.",
+      "Don't render disabled future controls merely to imply roadmap progress."
     ]
   }
 }

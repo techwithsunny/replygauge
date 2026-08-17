@@ -50,6 +50,8 @@ jobs:
         run: uv sync --frozen --all-packages
 
       - name: Check Docker Compose configuration
+        env:
+          BETTER_AUTH_SECRET: compose-config-validation-only
         run: docker compose config --quiet
 
       - name: Check formatting
@@ -67,8 +69,8 @@ jobs:
       - name: Run integration tests
         run: pnpm run test:integration
 
-  sample-e2e:
-    name: Sample journey in Chromium
+  product-e2e:
+    name: Public and private journeys in Chromium
     needs: quality
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -104,14 +106,30 @@ jobs:
       - name: Install Chromium
         run: pnpm --filter @resolvelab/web exec playwright install --with-deps chromium
 
-      - name: Run sample journey
+      - name: Configure ephemeral authentication
+        shell: bash
+        run: |
+          auth_secret="$(openssl rand -base64 48)"
+          echo "::add-mask::$auth_secret"
+          echo "BETTER_AUTH_SECRET=$auth_secret" >> "$GITHUB_ENV"
+
+      - name: Start the test database
+        run: |
+          docker compose up --detach postgres postgres-e2e-migrate
+          docker compose wait postgres-e2e-migrate
+
+      - name: Run product journeys
         run: pnpm run test:e2e
+
+      - name: Stop the test database
+        if: always()
+        run: docker compose down --volumes
 
       - name: Upload visual-review evidence
         if: always()
         uses: actions/upload-artifact@v4.6.2
         with:
-          name: sample-e2e-${{ github.run_attempt }}
+          name: product-e2e-${{ github.run_attempt }}
           path: artifacts/playwright
           if-no-files-found: warn
           retention-days: 14

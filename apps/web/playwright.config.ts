@@ -1,4 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
+import { createHash } from "node:crypto";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -6,6 +7,13 @@ const repositoryRoot = fileURLToPath(new URL("../..", import.meta.url));
 const apiPort = process.env.RESOLVELAB_E2E_API_PORT ?? "8100";
 const webPort = process.env.RESOLVELAB_E2E_WEB_PORT ?? "3100";
 const baseURL = process.env.RESOLVELAB_E2E_BASE_URL ?? `http://127.0.0.1:${webPort}`;
+const authSecret =
+  process.env.BETTER_AUTH_SECRET ??
+  createHash("sha256").update("ResolveLab public local E2E fixture key").digest("base64url");
+const databasePort = process.env.RESOLVELAB_POSTGRES_PORT ?? "5432";
+const databaseUrl =
+  process.env.RESOLVELAB_DATABASE_URL ??
+  `postgresql://resolvelab:resolvelab-local-only@127.0.0.1:${databasePort}/resolvelab_e2e`;
 const pythonPath = [
   path.join(repositoryRoot, "services/api/src"),
   path.join(repositoryRoot, "packages/contracts/python/src"),
@@ -35,6 +43,10 @@ export default defineConfig({
       env: {
         ...process.env,
         PYTHONPATH: pythonPath,
+        RESOLVELAB_AUTH_AUDIENCE: "resolvelab-api",
+        RESOLVELAB_AUTH_ISSUER: baseURL,
+        RESOLVELAB_AUTH_JWKS_URL: `${baseURL}/api/auth/jwks`,
+        RESOLVELAB_DATABASE_URL: databaseUrl,
         RESOLVELAB_ENVIRONMENT: "test",
       },
       reuseExistingServer: !process.env.CI,
@@ -46,8 +58,13 @@ export default defineConfig({
       cwd: repositoryRoot,
       env: {
         ...process.env,
+        BETTER_AUTH_SECRET: authSecret,
+        BETTER_AUTH_URL: baseURL,
         NEXT_TELEMETRY_DISABLED: "1",
         RESOLVELAB_API_BASE_URL: `http://127.0.0.1:${apiPort}`,
+        RESOLVELAB_AUTH_DATABASE_URL: databaseUrl,
+        RESOLVELAB_AUTH_JWT_AUDIENCE: "resolvelab-api",
+        RESOLVELAB_ENVIRONMENT: "test",
       },
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,

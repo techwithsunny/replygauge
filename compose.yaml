@@ -16,7 +16,38 @@ services:
       - "${RESOLVELAB_POSTGRES_PORT:-5432}:5432"
     volumes:
       - postgres-data:/var/lib/postgresql/data
-      - ./infra/postgres/migrations:/docker-entrypoint-initdb.d:ro
+
+  postgres-migrate:
+    image: pgvector/pgvector:0.8.5-pg17-bookworm
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGDATABASE: resolvelab
+      PGHOST: postgres
+      PGPASSWORD: resolvelab-local-only
+      PGUSER: resolvelab
+    entrypoint: ["/bin/sh", "/migrate.sh"]
+    volumes:
+      - ./infra/postgres/migrate.sh:/migrate.sh:ro
+      - ./infra/postgres/migrations:/migrations:ro
+
+  postgres-e2e-migrate:
+    image: pgvector/pgvector:0.8.5-pg17-bookworm
+    profiles: [test]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGDATABASE: postgres
+      PGHOST: postgres
+      PGPASSWORD: resolvelab-local-only
+      PGUSER: resolvelab
+    entrypoint: ["/bin/sh", "/prepare-e2e.sh"]
+    volumes:
+      - ./infra/postgres/migrate.sh:/migrate.sh:ro
+      - ./infra/postgres/prepare-e2e.sh:/prepare-e2e.sh:ro
+      - ./infra/postgres/migrations:/migrations:ro
 
   temporal:
     image: temporalio/temporal:1.8.1
@@ -74,6 +105,10 @@ services:
       dockerfile: services/api/Dockerfile
     environment:
       RESOLVELAB_ENVIRONMENT: development
+      RESOLVELAB_AUTH_AUDIENCE: resolvelab-api
+      RESOLVELAB_AUTH_ISSUER: http://localhost:${RESOLVELAB_WEB_PORT:-3000}
+      RESOLVELAB_AUTH_JWKS_URL: http://web:3000/api/auth/jwks
+      RESOLVELAB_DATABASE_URL: postgresql://resolvelab:resolvelab-local-only@postgres:5432/resolvelab
       RESOLVELAB_POSTGRES_HOST: postgres
       RESOLVELAB_POSTGRES_PORT: "5432"
       RESOLVELAB_S3_HOST: object-store
@@ -83,8 +118,8 @@ services:
     depends_on:
       object-store-init:
         condition: service_completed_successfully
-      postgres:
-        condition: service_healthy
+      postgres-migrate:
+        condition: service_completed_successfully
       temporal:
         condition: service_healthy
     healthcheck:
@@ -129,7 +164,12 @@ services:
       api:
         condition: service_healthy
     environment:
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?Set BETTER_AUTH_SECRET in an ignored .env file}
+      BETTER_AUTH_URL: http://localhost:${RESOLVELAB_WEB_PORT:-3000}
       RESOLVELAB_API_BASE_URL: http://api:8000
+      RESOLVELAB_AUTH_DATABASE_URL: postgresql://resolvelab:resolvelab-local-only@postgres:5432/resolvelab
+      RESOLVELAB_AUTH_JWT_AUDIENCE: resolvelab-api
+      RESOLVELAB_ENVIRONMENT: development
     healthcheck:
       test:
         [

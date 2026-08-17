@@ -2,13 +2,24 @@
 
 `compose.yaml` is the reproducible local development environment. It starts:
 
-- PostgreSQL 17 with pgvector enabled by the first migration;
+- PostgreSQL 17 with pgvector, Better Auth's isolated `auth` schema, and ResolveLab's
+  workspace-owned `application` schema;
 - Temporal's official embedded development server and UI;
 - MinIO's S3-compatible server with a private local bucket;
 - an OpenTelemetry Collector with local debug export only;
 - the web, API, and idle worker containers.
 
 The fixed PostgreSQL password in `compose.yaml` is intentionally local-only and is not valid for any external environment. Production secrets must come from the deployment platform's secret manager.
+
+`postgres-migrate` is a one-shot Compose service. It applies the ordered SQL files in
+`infra/postgres/migrations`, records each filename in `public.schema_migrations`, and safely advances
+an existing local volume. Better Auth owns migration `0002` and the `auth` schema; ResolveLab owns
+migration `0003` and the `application` schema. [ADR-0010](../docs/adr/0010-auth-schema-and-workspace-enforcement.md)
+defines the authorization and production-role boundaries.
+
+The test-profile `postgres-e2e-migrate` service prepares a separate `resolvelab_e2e` database with
+the same migrations. Playwright uses only that database and a public, non-production fixture key;
+browser tests therefore cannot overwrite development identities or signing keys.
 
 Temporal uses its embedded SQLite persistence locally. [ADR-0005](../docs/adr/0005-m1-orchestration.md) selects an in-process implementation of the application orchestration port for M1 and retains Temporal as the durable pre-public-beta target; the worker does not register workflows yet.
 
