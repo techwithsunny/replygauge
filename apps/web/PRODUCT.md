@@ -4,7 +4,7 @@
 
 ResolveLab is a public, portfolio-quality evaluator for support-automation ideas. It helps a support or operations leader understand which repetitive ticket categories may be safe to automate, what must stay in human review, and how an automation proposal performs on held-out synthetic tickets before anyone relies on it.
 
-The initial milestone is a fully local sample-data experience. It does not use paid model calls, real customer tickets, authentication, or uploads.
+The initial milestone is a fully local sample-data experience with a deterministic, inspectable report. It does not use paid model calls, real customer tickets, authentication, or uploads.
 
 ## Audience and first job
 
@@ -39,7 +39,16 @@ ResolveLab should sound precise, calm, and candid. Prefer direct descriptions su
 
 ## Established visual direction
 
-The existing product uses an evidence-led, document-like interface: warm neutral surfaces, dark green ink, restrained green accents, strong typographic hierarchy, hairline separators, and generous whitespace. WP‑1.1 extends this language into a responsive product shell and onboarding journey. It does not introduce a new brand identity.
+The product uses an evidence-led, document-like interface: warm neutral surfaces, dark green ink, restrained green accents, strong typographic hierarchy, hairline separators, and generous whitespace. The results dashboard extends the same evidence-ledger language into dense operational information without introducing floating cards, decorative charts, or a new brand identity.
+
+## Report communication rules
+
+- Lead with the decision and its boundary, then show the supporting metrics and category evidence.
+- Every metric keeps its status, sample size, definition version, and formula nearby.
+- Missing or unavailable evidence produces a partial state and non-numeric summary; it never silently becomes zero.
+- Category volume may influence opportunity order but cannot override mandatory-review policy.
+- Traces expose activity names, attempts, durations, statuses, and schemas only—never ticket payloads.
+- Tables must become labelled mobile cards rather than requiring horizontal reading at 360 px.
 
 ## Confirmed constraints
 

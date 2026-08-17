@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-08-17T17:20:14Z",
+  "generatedAt": "2026-08-17T18:02:26Z",
   "title": "Design System: ResolveLab Web",
   "extensions": {
     "colorMeta": {
@@ -184,6 +184,21 @@
           "oklch(95% 0.010 75)"
         ]
       },
+      "review-ink": {
+        "role": "secondary",
+        "displayName": "Deep Review Ink",
+        "canonical": "#65400f",
+        "tonalRamp": [
+          "oklch(15% 0.065 75)",
+          "oklch(26% 0.082 75)",
+          "oklch(38% 0.090 75)",
+          "oklch(50% 0.084 75)",
+          "oklch(62% 0.070 75)",
+          "oklch(74% 0.052 75)",
+          "oklch(86% 0.030 75)",
+          "oklch(95% 0.012 75)"
+        ]
+      },
       "focus-amber": {
         "role": "secondary",
         "displayName": "Focus Amber",
@@ -197,6 +212,51 @@
           "oklch(74% 0.090 58)",
           "oklch(86% 0.050 58)",
           "oklch(95% 0.020 58)"
+        ]
+      },
+      "inverse-muted": {
+        "role": "neutral",
+        "displayName": "Inverse Muted",
+        "canonical": "#c8d2cd",
+        "tonalRamp": [
+          "oklch(15% 0.020 160)",
+          "oklch(26% 0.022 160)",
+          "oklch(38% 0.022 160)",
+          "oklch(50% 0.020 160)",
+          "oklch(62% 0.017 160)",
+          "oklch(74% 0.013 160)",
+          "oklch(86% 0.008 160)",
+          "oklch(95% 0.004 160)"
+        ]
+      },
+      "inverse-detail": {
+        "role": "neutral",
+        "displayName": "Inverse Detail",
+        "canonical": "#bcdacc",
+        "tonalRamp": [
+          "oklch(15% 0.034 160)",
+          "oklch(26% 0.038 160)",
+          "oklch(38% 0.038 160)",
+          "oklch(50% 0.035 160)",
+          "oklch(62% 0.030 160)",
+          "oklch(74% 0.023 160)",
+          "oklch(86% 0.014 160)",
+          "oklch(95% 0.006 160)"
+        ]
+      },
+      "inverse-copy": {
+        "role": "neutral",
+        "displayName": "Inverse Copy",
+        "canonical": "#d7e7df",
+        "tonalRamp": [
+          "oklch(15% 0.028 160)",
+          "oklch(26% 0.031 160)",
+          "oklch(38% 0.031 160)",
+          "oklch(50% 0.029 160)",
+          "oklch(62% 0.025 160)",
+          "oklch(74% 0.019 160)",
+          "oklch(86% 0.012 160)",
+          "oklch(95% 0.005 160)"
         ]
       },
       "white": {
@@ -232,9 +292,41 @@
         "displayName": "Compact Display",
         "purpose": "Small-screen override for page-level serif statements."
       },
+      "report-display": {
+        "displayName": "Report Display",
+        "purpose": "Executive result statements."
+      },
+      "report-display-compact": {
+        "displayName": "Compact Report Display",
+        "purpose": "Small-screen override for executive result statements."
+      },
+      "report-headline": {
+        "displayName": "Report Headline",
+        "purpose": "Major evidence-section headings."
+      },
+      "report-headline-compact": {
+        "displayName": "Compact Report Headline",
+        "purpose": "Small-screen override for evidence-section headings."
+      },
+      "metric-value": {
+        "displayName": "Metric Value",
+        "purpose": "Large qualified values inside connected metric cells."
+      },
+      "state-display": {
+        "displayName": "State Display",
+        "purpose": "Empty, loading, and failure-state statements."
+      },
+      "state-display-compact": {
+        "displayName": "Compact State Display",
+        "purpose": "Small-screen override for sample-state statements."
+      },
       "lede": {
         "displayName": "Lede",
         "purpose": "Prominent explanatory copy beneath a page-level statement."
+      },
+      "report-lede": {
+        "displayName": "Report Lede",
+        "purpose": "Executive result qualification beneath the report statement."
       },
       "brand": {
         "displayName": "Brand",
@@ -287,6 +379,10 @@
       "label": {
         "displayName": "Evidence Label",
         "purpose": "Uppercase provenance, decision, and run-state labels."
+      },
+      "report-label": {
+        "displayName": "Report Label",
+        "purpose": "Numbered report sections and result provenance."
       }
     },
     "shadows": [
@@ -306,6 +402,11 @@
         "name": "directional-shift",
         "value": "translateX(3px) over 160ms ease",
         "purpose": "Small arrow confirmation on directional link hover."
+      },
+      {
+        "name": "loading-progress",
+        "value": "width 18% to 78% over 1.8s ease-in-out, alternate",
+        "purpose": "The only continuous motion: progress feedback while a sample report is prepared."
       },
       {
         "name": "reduced-motion-collapse",
@@ -379,7 +480,31 @@
       "refersTo": "evidence-ledger",
       "description": "The signature bounded surface for provenance, evidence rows, decisions, and a qualified outcome.",
       "html": "<section class=\"ds-ledger\"><header class=\"ds-ledger-head\"><h3>Evaluation ledger</h3><span class=\"ds-ledger-label\">Synthetic</span></header><div class=\"ds-ledger-row\"><span><strong>Category A</strong><small>84 synthetic tickets</small></span><em class=\"ds-ledger-candidate\">Candidate</em></div><div class=\"ds-ledger-row\"><span><strong>Category B</strong><small>61 synthetic tickets</small></span><em class=\"ds-ledger-review\">Human review</em></div><footer class=\"ds-ledger-outcome\"><span>Projected outcome</span><strong>Calculated in evaluation</strong></footer></section>",
-      "css": ".ds-ledger{border:1px solid var(--line-strong,#8e9992);color:var(--ink,#17211d);background:var(--panel,#fcfcf8);font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,\"Segoe UI\",sans-serif}.ds-ledger-head{display:flex;align-items:flex-start;justify-content:space-between;gap:24px;padding:24px;border-bottom:1px solid var(--line,#c9cec7)}.ds-ledger h3{margin:0;font-size:1.14rem;font-weight:760;line-height:1.3;letter-spacing:-.02em}.ds-ledger-label,.ds-ledger-candidate,.ds-ledger-review{display:inline-flex;width:fit-content;padding:5px 8px;border:1px solid currentColor;font-size:.68rem;font-style:normal;font-weight:780;line-height:1.2;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap}.ds-ledger-label,.ds-ledger-candidate{color:var(--accent,#0c6347)}.ds-ledger-candidate{background:var(--accent-soft,#dcebe3)}.ds-ledger-review{color:var(--review,#855314);background:var(--review-soft,#f4e6cf)}.ds-ledger-row{display:flex;min-height:74px;align-items:center;justify-content:space-between;gap:18px;margin:0 24px;border-bottom:1px solid var(--line,#c9cec7)}.ds-ledger-row>span{display:grid;gap:5px}.ds-ledger-row strong{font-size:.92rem}.ds-ledger-row small{color:var(--muted,#506159);font-size:.76rem}.ds-ledger-outcome{display:grid;grid-template-columns:.85fr 1.15fr;gap:18px;padding:19px 24px;color:var(--white,#fff);background:var(--ink,#17211d);font-size:.8rem}.ds-ledger-outcome span{color:#c8d2cd}@media(max-width:700px){.ds-ledger-row{min-height:auto;align-items:flex-start;flex-direction:column;justify-content:center;gap:10px;padding:15px 0}.ds-ledger-outcome{grid-template-columns:1fr;gap:7px}}"
+      "css": ".ds-ledger{border:1px solid var(--line-strong,#8e9992);color:var(--ink,#17211d);background:var(--panel,#fcfcf8);font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,\"Segoe UI\",sans-serif}.ds-ledger-head{display:flex;align-items:flex-start;justify-content:space-between;gap:24px;padding:24px;border-bottom:1px solid var(--line,#c9cec7)}.ds-ledger h3{margin:0;font-size:1.14rem;font-weight:760;line-height:1.3;letter-spacing:-.02em}.ds-ledger-label,.ds-ledger-candidate,.ds-ledger-review{display:inline-flex;width:fit-content;padding:5px 8px;border:1px solid currentColor;font-size:.68rem;font-style:normal;font-weight:780;line-height:1.2;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap}.ds-ledger-label,.ds-ledger-candidate{color:var(--accent,#0c6347)}.ds-ledger-candidate{background:var(--accent-soft,#dcebe3)}.ds-ledger-review{color:var(--review,#855314);background:var(--review-soft,#f4e6cf)}.ds-ledger-row{display:flex;min-height:74px;align-items:center;justify-content:space-between;gap:18px;margin:0 24px;border-bottom:1px solid var(--line,#c9cec7)}.ds-ledger-row>span{display:grid;gap:5px}.ds-ledger-row strong{font-size:.92rem}.ds-ledger-row small{color:var(--muted,#506159);font-size:.76rem}.ds-ledger-outcome{display:grid;grid-template-columns:.85fr 1.15fr;gap:18px;padding:19px 24px;color:var(--white,#fff);background:var(--ink,#17211d);font-size:.8rem}.ds-ledger-outcome span{color:var(--inverse-muted,#c8d2cd)}@media(max-width:700px){.ds-ledger-row{min-height:auto;align-items:flex-start;flex-direction:column;justify-content:center;gap:10px;padding:15px 0}.ds-ledger-outcome{grid-template-columns:1fr;gap:7px}}"
+    },
+    {
+      "name": "Qualified Metric Cell",
+      "kind": "card",
+      "refersTo": "metric-card",
+      "description": "A connected report cell that keeps status, value, sample size, definition, and methodology together.",
+      "html": "<article class=\"ds-metric\"><header class=\"ds-metric-head\"><h3>Projected deflection</h3><span>Measured</span></header><strong class=\"ds-metric-value\">27%</strong><p>Share covered by the held-out candidate result.</p><dl><div><dt>Sample size</dt><dd>60</dd></div><div><dt>Definition</dt><dd>v1</dd></div></dl><details><summary>Show methodology</summary><p>Calculated directly from this synthetic evaluation.</p></details></article>",
+      "css": ".ds-metric{padding:25px;border:1px solid var(--line-strong,#8e9992);color:var(--ink,#17211d);background:var(--panel,#fcfcf8);font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,\"Segoe UI\",sans-serif}.ds-metric-head{display:flex;min-height:27px;align-items:flex-start;justify-content:space-between;gap:16px}.ds-metric h3{margin:0;font-size:.9rem}.ds-metric-head span{display:inline-flex;padding:4px 7px;border:1px solid currentColor;color:var(--accent,#0c6347);background:var(--accent-soft,#dcebe3);font-size:.68rem;font-weight:780;letter-spacing:.055em;line-height:1.2;text-transform:uppercase}.ds-metric-value{display:block;margin:24px 0 10px;font:400 clamp(2.7rem,4.5vw,4.1rem)/1 Georgia,\"Times New Roman\",serif;letter-spacing:-.045em}.ds-metric>p{margin:0 0 24px;color:var(--muted,#506159);font-size:.79rem;line-height:1.5}.ds-metric dl{margin:0;border-top:1px solid var(--line,#c9cec7)}.ds-metric dl div{display:flex;justify-content:space-between;gap:18px;padding:9px 0;border-bottom:1px solid var(--line,#c9cec7);font-size:.72rem}.ds-metric dt{color:var(--muted,#506159)}.ds-metric dd{margin:0;font-weight:720}.ds-metric details{margin-top:14px;font-size:.74rem}.ds-metric summary{width:fit-content;color:var(--accent,#0c6347);cursor:pointer;font-weight:720;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.24em}.ds-metric summary:focus-visible{outline:3px solid var(--focus,#b95f00);outline-offset:4px}.ds-metric details p{margin:10px 0 0;color:var(--muted,#506159);line-height:1.5}"
+    },
+    {
+      "name": "Responsive Evidence Table",
+      "kind": "custom",
+      "refersTo": "evidence-table",
+      "description": "A semantic evidence table that becomes individually bounded, labelled records on compact screens.",
+      "html": "<table class=\"ds-evidence-table\"><caption>Category evidence</caption><thead><tr><th scope=\"col\">Category</th><th scope=\"col\">Volume</th><th scope=\"col\">Treatment</th></tr></thead><tbody><tr><th data-label=\"Category\" scope=\"row\"><span>Category A</span><small>Synthetic evidence summary.</small></th><td data-label=\"Volume\">84</td><td data-label=\"Treatment\"><em>Candidate</em></td></tr><tr><th data-label=\"Category\" scope=\"row\"><span>Category B</span><small>Policy-bounded synthetic evidence.</small></th><td data-label=\"Volume\">61</td><td data-label=\"Treatment\"><em class=\"ds-evidence-review\">Human only</em></td></tr></tbody></table>",
+      "css": ".ds-evidence-table{width:100%;border-collapse:collapse;color:var(--ink,#17211d);font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,\"Segoe UI\",sans-serif;text-align:left}.ds-evidence-table caption{position:absolute;overflow:hidden;width:1px;height:1px;clip:rect(0 0 0 0);white-space:nowrap}.ds-evidence-table th,.ds-evidence-table td{padding:20px 16px;border-bottom:1px solid var(--line,#c9cec7);vertical-align:middle}.ds-evidence-table thead th{color:var(--muted,#506159);font-size:.68rem;font-weight:760;letter-spacing:.06em;text-transform:uppercase}.ds-evidence-table tbody th span,.ds-evidence-table tbody th small{display:block}.ds-evidence-table tbody th span{margin-bottom:5px;font-size:.88rem}.ds-evidence-table tbody th small{color:var(--muted,#506159);font-size:.72rem;font-weight:400;line-height:1.45}.ds-evidence-table td{font-size:.78rem}.ds-evidence-table em{display:inline-flex;padding:4px 7px;border:1px solid currentColor;color:var(--accent,#0c6347);background:var(--accent-soft,#dcebe3);font-size:.68rem;font-style:normal;font-weight:780;letter-spacing:.055em;line-height:1.2;text-transform:uppercase}.ds-evidence-table .ds-evidence-review{color:var(--review,#855314);background:var(--review-soft,#f4e6cf)}@media(max-width:700px){.ds-evidence-table,.ds-evidence-table tbody,.ds-evidence-table tr,.ds-evidence-table th,.ds-evidence-table td{display:block;width:100%}.ds-evidence-table thead{position:absolute;overflow:hidden;width:1px;height:1px;clip:rect(0 0 0 0)}.ds-evidence-table tr{margin-bottom:18px;padding:18px;border:1px solid var(--line-strong,#8e9992);background:var(--panel,#fcfcf8)}.ds-evidence-table th,.ds-evidence-table td{padding:10px 0;border-bottom:1px solid var(--line,#c9cec7)}.ds-evidence-table td:last-child{border-bottom:0}.ds-evidence-table td::before{display:block;margin-bottom:5px;color:var(--muted,#506159);content:attr(data-label);font-size:.68rem;font-weight:760;letter-spacing:.06em;text-transform:uppercase}}"
+    },
+    {
+      "name": "Trace Disclosure",
+      "kind": "custom",
+      "refersTo": "trace-disclosure",
+      "description": "A bounded native disclosure that keeps deterministic activity detail optional and keyboard reachable.",
+      "html": "<details class=\"ds-trace\"><summary><span><strong>Activity trace</strong><small>3 deterministic steps · no ticket text</small></span><span class=\"ds-trace-action\">Inspect trace</span></summary><ol><li><span class=\"ds-trace-marker\"></span><span><strong>Validate fixture</strong><small>Attempt 1 · 4 ms</small></span></li><li><span class=\"ds-trace-marker\"></span><span><strong>Score candidate</strong><small>Attempt 1 · 8 ms</small></span></li></ol></details>",
+      "css": ".ds-trace{border:1px solid var(--line-strong,#8e9992);color:var(--ink,#17211d);background:var(--panel,#fcfcf8);font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,\"Segoe UI\",sans-serif}.ds-trace>summary{display:flex;align-items:center;justify-content:space-between;gap:32px;padding:24px 26px;cursor:pointer;list-style:none}.ds-trace>summary::-webkit-details-marker{display:none}.ds-trace>summary>span:first-child{display:grid;gap:6px}.ds-trace summary small{display:block;color:var(--muted,#506159)}.ds-trace-action{color:var(--accent,#0c6347);font-size:.8rem;font-weight:740}.ds-trace[open] .ds-trace-action::after{content:\" · open\"}.ds-trace summary:focus-visible{outline:3px solid var(--focus,#b95f00);outline-offset:4px}.ds-trace ol{margin:0;padding:0 26px 26px;list-style:none}.ds-trace li{display:grid;grid-template-columns:14px 1fr;gap:16px;padding:19px 0;border-top:1px solid var(--line,#c9cec7)}.ds-trace-marker{width:9px;height:9px;margin-top:5px;border:2px solid var(--panel,#fcfcf8);outline:1px solid var(--accent,#0c6347);background:var(--accent,#0c6347)}.ds-trace li>span:last-child{display:grid;gap:6px}@media(max-width:700px){.ds-trace>summary{align-items:flex-start;flex-direction:column;gap:14px}}"
     }
   ],
   "narrative": {
@@ -422,6 +547,16 @@
         "name": "The Square Evidence Rule",
         "body": "Controls, tags, panels, markers, and brand geometry remain unrounded so the interface reads as an evaluation instrument.",
         "section": "shapes"
+      },
+      {
+        "name": "The Qualified Metric Rule",
+        "body": "A metric value travels with its written status, sample size, definition version, and keyboard-operable methodology; unavailable remains unavailable.",
+        "section": "components"
+      },
+      {
+        "name": "The Responsive Evidence Rule",
+        "body": "Preserve semantic table markup, but turn each row into a bounded record with repeated labels when columns stop being legible.",
+        "section": "components"
       }
     ],
     "dos": [
@@ -429,14 +564,16 @@
       "Do separate content with one-pixel hairlines and generous spacing before adding another container.",
       "Do reserve audit green for actions, candidate states, and measured progress; use review amber for mandatory-review states.",
       "Do preserve visible three-pixel focus outlines and reduced-motion behavior in every interactive addition.",
-      "Do stack multi-column structures and expand primary buttons to full width on small screens."
+      "Do stack multi-column structures and expand primary buttons to full width on small screens.",
+      "Do render unavailable metrics as unavailable and switch the executive summary to non-numeric copy."
     ],
     "donts": [
       "Don't round buttons, tags, panels, markers, or brand geometry.",
       "Don't use drop shadows, gradients, glass blur, or floating cards to create hierarchy.",
       "Don't use color alone to communicate status; pair it with explicit text and structure.",
       "Don't turn a page-specific hero, sample message, or roadmap state into a global component rule.",
-      "Don't animate layout or content for spectacle; keep motion to brief state feedback and disable it when reduced motion is requested."
+      "Don't animate layout or content for spectacle; keep motion to brief state feedback and disable it when reduced motion is requested.",
+      "Don't make metric status definitions hover-only or rely on a title tooltip for keyboard and touch access."
     ]
   }
 }

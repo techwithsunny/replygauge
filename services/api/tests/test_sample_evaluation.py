@@ -85,7 +85,7 @@ async def test_sample_run_endpoint_returns_the_aggregate_report() -> None:
         ),
         base_url="http://test",
     ) as client:
-        response = await client.post("/api/v1/sample-runs", json={})
+        response = await client.post("/api/v1/sample/runs", json={})
 
     assert response.status_code == 200
     payload = response.json()
@@ -103,8 +103,8 @@ async def test_sample_run_endpoint_rejects_unsupported_or_invalid_inputs() -> No
         ),
         base_url="http://test",
     ) as client:
-        unsupported = await client.post("/api/v1/sample-runs", json={"fixture_version": "2.0.0"})
-        invalid_seed = await client.post("/api/v1/sample-runs", json={"split_seed": -1})
+        unsupported = await client.post("/api/v1/sample/runs", json={"fixture_version": "2.0.0"})
+        invalid_seed = await client.post("/api/v1/sample/runs", json={"split_seed": -1})
 
     assert unsupported.status_code == 422
     assert invalid_seed.status_code == 422
