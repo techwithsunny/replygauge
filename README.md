@@ -4,7 +4,7 @@ ResolveLab is an AI support-automation evaluator. It is designed to help a suppo
 
 This is a normal standalone software project. It runs from this repository with Docker Compose and is intended for conventional cloud infrastructure under its own domain.
 
-> **Current baseline — WP-0.3:** the engineering foundation runs, architecture decisions are recorded, and strict cross-language wire contracts and run-state transitions are tested. Ticket analysis, uploads, authentication, PII processing, model calls, and business workflows remain deliberately absent.
+> **Current baseline — WP-0.4:** the engineering foundation runs, strict cross-language contracts are tested, and a reproducible 300-ticket synthetic dataset is available for upcoming sample analysis. Ticket analysis, uploads, authentication, PII processing, model calls, and business workflows remain deliberately absent.
 
 ## Why it exists
 
@@ -27,7 +27,7 @@ The authoritative documents are [`docs/spec.md`](docs/spec.md) and [`docs/roadma
 | `services/worker`    | Python worker process; intentionally idle until workflow implementation |
 | `packages/contracts` | TypeScript/Python wire contracts, validators, and state transitions     |
 | `infra`              | Local PostgreSQL migration, S3 setup, and OpenTelemetry configuration   |
-| `fixtures`           | Synthetic contract fixtures; the 300-ticket dataset arrives in WP-0.4   |
+| `fixtures`           | Synthetic contract fixtures and reproducible 300-ticket sample data     |
 | `docs/adr`           | Accepted decisions, specification alignment, and revisit triggers       |
 
 ## Prerequisites
@@ -86,6 +86,14 @@ pnpm run test:integration
 pnpm run compose:config
 ```
 
+Regenerate the checked-in synthetic product fixture with:
+
+```bash
+pnpm run fixtures:generate
+```
+
+The test suite verifies byte-for-byte reproduction, exact category counts, canonical schema validity, and every fake PII/secret canary location.
+
 Use `pnpm run format` to apply JavaScript/TypeScript and Python formatting. CI installs only from `pnpm-lock.yaml` and `uv.lock`.
 
 ## Local architecture
@@ -124,6 +132,6 @@ The deployment targets and alternatives are recorded in [ADR-0002](docs/adr/0002
 
 ## Project status and licence
 
-WP-0.3 defines and tests the versioned contract baseline. The next packet is WP-0.4, the deterministic 300-ticket synthetic dataset; it is not implemented in this branch.
+WP-0.4 provides the deterministic synthetic evaluation fixture and completes milestone M0. The next packet is WP-1.1, the product shell and onboarding experience; it is not implemented in this branch.
 
 No open-source licence has been selected. All rights are reserved until the owner explicitly chooses one. The repository must remain private until its privacy, security, documentation, and release gates pass.
