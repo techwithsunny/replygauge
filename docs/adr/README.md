@@ -1,5 +1,54 @@
 # Architecture decision records
 
-Architecture decisions begin in WP-0.2. Each ADR will record its context, decision, consequences, alternatives, and revisit trigger.
+Architecture decision records (ADRs) capture choices that are expensive to reverse or that constrain later work packets. Accepted ADRs are the repository's current decision baseline; they do not claim the described feature has been implemented.
 
-No ADR has been accepted during WP-0.1. The decisions listed in section 24 of [`../spec.md`](../spec.md) remain open.
+## Decision index
+
+| ADR                                           | Decision                                            | Status   |
+| --------------------------------------------- | --------------------------------------------------- | -------- |
+| [0001](0001-authentication.md)                | Authentication and anonymous sample access          | Accepted |
+| [0002](0002-hosting-and-environments.md)      | Hosting targets and environment isolation           | Accepted |
+| [0003](0003-model-provider-and-gateway.md)    | Model provider and gateway boundary                 | Accepted |
+| [0004](0004-data-location-and-retention.md)   | Data location, retention, and deletion propagation  | Accepted |
+| [0005](0005-m1-orchestration.md)              | Temporary M1 runner and Temporal migration boundary | Accepted |
+| [0006](0006-telemetry-backend.md)             | OpenTelemetry pipeline and telemetry backend        | Accepted |
+| [0007](0007-n8n-export-version.md)            | Pinned n8n export/import contract                   | Accepted |
+| [0008](0008-evaluation-release-thresholds.md) | Initial synthetic evaluation release thresholds     | Accepted |
+
+## Record format
+
+Every ADR includes its status and date plus these sections:
+
+- context;
+- decision;
+- consequences;
+- alternatives considered;
+- specification alignment;
+- revisit trigger;
+- references.
+
+Replace an accepted decision with a new ADR rather than silently rewriting its history. Small clarifications and corrected links may update an existing record without changing the decision.
+
+## Specification decision register
+
+The decisions requested by [specification section 24](../spec.md#24-decisions-to-make-before-implementation) are resolved as follows:
+
+| Specification decision                       | Record                                            |
+| -------------------------------------------- | ------------------------------------------------- |
+| Authentication provider and anonymous sample | [ADR-0001](0001-authentication.md)                |
+| Hosting targets                              | [ADR-0002](0002-hosting-and-environments.md)      |
+| Model provider and public-demo budget        | [ADR-0003](0003-model-provider-and-gateway.md)    |
+| Redacted-row location                        | [ADR-0004](0004-data-location-and-retention.md)   |
+| Retention periods and backup erasure         | [ADR-0004](0004-data-location-and-retention.md)   |
+| Initial evaluation thresholds                | [ADR-0008](0008-evaluation-release-thresholds.md) |
+| Pinned n8n version and import contract       | [ADR-0007](0007-n8n-export-version.md)            |
+
+WP-0.2 additionally records the M1 orchestration sequence in [ADR-0005](0005-m1-orchestration.md) and the telemetry backend in [ADR-0006](0006-telemetry-backend.md), as required by the [roadmap](../roadmap.md#wp-02--record-architecture-decisions).
+
+## Specification deviations
+
+There is one intentional, time-bounded implementation-sequencing deviation:
+
+- The target architecture uses Temporal for durable workflows, while the pre-beta implementation begins with an in-process implementation of the same orchestration port. [ADR-0005](0005-m1-orchestration.md) confines M1 to deterministic synthetic work, gives upload deletion an independent durable deadline path, and requires Temporal recovery tests before public beta or production.
+
+The other accepted records refine the specification without changing its product or trust-boundary requirements. Local MinIO is a development-only S3-compatible adapter, not a production-hosting deviation.
