@@ -20,7 +20,7 @@
     "test": "pnpm run test:docs && pnpm --recursive --if-present run test && uv run --locked pytest -m 'not integration'",
     "test:docs": "node --test tests/adr.test.mjs",
     "test:integration": "uv run --locked pytest -m integration",
-    "typecheck": "pnpm --recursive --if-present run typecheck && uv run --locked mypy services/api/src services/worker/src"
+    "typecheck": "pnpm --recursive --if-present run typecheck && uv run --locked mypy packages/contracts/python/src services/api/src services/worker/src"
   },
   "devDependencies": {
     "prettier": "3.9.6"

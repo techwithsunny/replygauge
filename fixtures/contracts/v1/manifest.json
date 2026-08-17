@@ -1,0 +1,89 @@
+{
+  "contract_version": "1.0.0",
+  "cases": [
+    {
+      "name": "canonical ticket",
+      "contract": "canonical_ticket",
+      "expect": "valid",
+      "path": "valid/canonical-ticket.json"
+    },
+    {
+      "name": "dataset",
+      "contract": "dataset",
+      "expect": "valid",
+      "path": "valid/dataset.json"
+    },
+    {
+      "name": "privacy summary",
+      "contract": "privacy_summary",
+      "expect": "valid",
+      "path": "valid/privacy-summary.json"
+    },
+    {
+      "name": "run",
+      "contract": "run",
+      "expect": "valid",
+      "path": "valid/run.json"
+    },
+    {
+      "name": "workflow candidate",
+      "contract": "workflow_candidate",
+      "expect": "valid",
+      "path": "valid/workflow-candidate.json"
+    },
+    {
+      "name": "evidence citation",
+      "contract": "evidence_citation",
+      "expect": "valid",
+      "path": "valid/evidence-citation.json"
+    },
+    {
+      "name": "model output",
+      "contract": "model_output",
+      "expect": "valid",
+      "path": "valid/model-output.json"
+    },
+    {
+      "name": "metric",
+      "contract": "metric",
+      "expect": "valid",
+      "path": "valid/metric.json"
+    },
+    {
+      "name": "trace",
+      "contract": "trace",
+      "expect": "valid",
+      "path": "valid/trace.json"
+    },
+    {
+      "name": "export",
+      "contract": "export",
+      "expect": "valid",
+      "path": "valid/export.json"
+    },
+    {
+      "name": "error response",
+      "contract": "error_response",
+      "expect": "valid",
+      "path": "valid/error-response.json"
+    },
+    {
+      "name": "model output missing citations",
+      "contract": "model_output",
+      "expect": "invalid",
+      "path": "invalid/model-output-missing-citations.json"
+    },
+    {
+      "name": "model output unknown decision",
+      "contract": "model_output",
+      "expect": "invalid",
+      "path": "invalid/model-output-unknown-decision.json"
+    },
+    {
+      "name": "model output invalid confidence component",
+      "contract": "model_output",
+      "expect": "invalid",
+      "path": "invalid/model-output-invalid-confidence.json"
+    }
+  ]
+}

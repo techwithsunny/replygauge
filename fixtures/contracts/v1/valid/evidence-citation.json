@@ -1,0 +1,8 @@
+{
+  "contract_version": "1.0.0",
+  "evidence_id": "evidence-synthetic-001",
+  "source_type": "knowledge_item",
+  "source_id": "kb-synthetic-index-refresh",
+  "redacted_excerpt": "Refresh the synthetic index and wait for the Ready status.",
+  "claim_ids": ["claim-refresh", "claim-ready-status"]
+}

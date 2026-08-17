@@ -1,0 +1,13 @@
+{
+  "contract_version": "1.0.0",
+  "metric_id": "77777777-7777-4777-8777-777777777777",
+  "run_id": "44444444-4444-4444-8444-444444444444",
+  "workflow_candidate_id": "55555555-5555-4555-8555-555555555555",
+  "name": "projected_deflection_rate",
+  "value": 0.5,
+  "unit": "ratio",
+  "status": "measured",
+  "sample_size": 20,
+  "definition_version": "1.0.0",
+  "formula": "eligible_held_out_tickets / all_held_out_tickets"
+}

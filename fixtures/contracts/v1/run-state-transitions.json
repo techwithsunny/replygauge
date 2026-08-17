@@ -1,0 +1,32 @@
+{
+  "valid": [
+    ["queued", "running"],
+    ["queued", "failed"],
+    ["queued", "cancelled"],
+    ["queued", "deleting"],
+    ["running", "awaiting_privacy_approval"],
+    ["running", "completed"],
+    ["running", "completed_with_warnings"],
+    ["running", "failed"],
+    ["running", "cancelled"],
+    ["running", "deleting"],
+    ["awaiting_privacy_approval", "running"],
+    ["awaiting_privacy_approval", "failed"],
+    ["awaiting_privacy_approval", "cancelled"],
+    ["awaiting_privacy_approval", "deleting"],
+    ["completed", "deleting"],
+    ["completed_with_warnings", "deleting"],
+    ["failed", "deleting"],
+    ["cancelled", "deleting"]
+  ],
+  "invalid": [
+    ["queued", "queued"],
+    ["completed", "running"],
+    ["completed_with_warnings", "completed"],
+    ["failed", "completed"],
+    ["cancelled", "running"],
+    ["deleting", "cancelled"],
+    ["unknown", "running"],
+    ["running", "unknown"]
+  ]
+}

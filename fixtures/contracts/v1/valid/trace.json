@@ -1,0 +1,28 @@
+{
+  "contract_version": "1.0.0",
+  "trace_id": "88888888-8888-4888-8888-888888888888",
+  "run_id": "44444444-4444-4444-8444-444444444444",
+  "workflow_id": "sample-runner-v1",
+  "activity_id": "activity-aggregate-001",
+  "parent_activity_id": null,
+  "activity_name": "aggregate_baseline_metrics",
+  "attempt": 1,
+  "status": "succeeded",
+  "started_at": "2026-01-15T10:15:00Z",
+  "ended_at": "2026-01-15T10:15:01Z",
+  "duration_ms": 1000,
+  "input_schema": {
+    "name": "AggregateMetricsInput",
+    "fields": ["run_id", "result_ids"]
+  },
+  "output_schema": {
+    "name": "AggregateMetricsOutput",
+    "fields": ["metric_ids"]
+  },
+  "prompt_version": null,
+  "model_configuration_id": null,
+  "input_tokens": null,
+  "output_tokens": null,
+  "cost_usd": 0,
+  "error_class": null
+}

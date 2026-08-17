@@ -1,0 +1,14 @@
+{
+  "contract_version": "1.0.0",
+  "code": "INVALID_RUN_STATE",
+  "message": "The requested run-state transition is not allowed.",
+  "retryable": false,
+  "request_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+  "details": [
+    {
+      "field": "status",
+      "code": "INVALID_TRANSITION",
+      "message": "A completed run cannot return to running."
+    }
+  ]
+}

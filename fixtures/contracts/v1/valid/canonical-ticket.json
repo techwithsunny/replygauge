@@ -1,0 +1,16 @@
+{
+  "contract_version": "1.0.0",
+  "ticket_id": "fixture-ticket-001",
+  "body": "The synthetic workspace cannot refresh its documentation index after a configuration change.",
+  "subject": "Synthetic documentation refresh",
+  "created_at": "2026-01-15T10:00:00Z",
+  "category": "integration_configuration",
+  "priority": "normal",
+  "status": "resolved",
+  "agent_reply": "Refresh the sample index from integration settings and verify that its status becomes Ready.",
+  "resolution_text": "The synthetic index refresh completed successfully.",
+  "resolution_minutes": 18,
+  "csat": 100,
+  "knowledge_refs": ["kb-synthetic-index-refresh"],
+  "split": "test"
+}

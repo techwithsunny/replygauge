@@ -5,6 +5,7 @@ requires-python = "==3.13.*"
 [manifest]
 members = [
     "resolvelab-api",
+    "resolvelab-contracts",
     "resolvelab-worker",
     "resolvelab-workspace",
 ]
@@ -349,6 +350,17 @@ requires-dist = [
     { name = "pydantic", specifier = "==2.13.4" },
     { name = "uvicorn", specifier = "==0.51.0" },
 ]
+
+[[package]]
+name = "resolvelab-contracts"
+version = "0.1.0"
+source = { editable = "packages/contracts/python" }
+dependencies = [
+    { name = "pydantic" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "pydantic", specifier = "==2.13.4" }]
 
 [[package]]
 name = "resolvelab-worker"

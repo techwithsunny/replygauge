@@ -6,8 +6,10 @@ ENV PYTHONUNBUFFERED=1
 WORKDIR /workspace
 
 COPY pyproject.toml uv.lock ./
+COPY packages/contracts/python/pyproject.toml packages/contracts/python/pyproject.toml
 COPY services/api/pyproject.toml services/api/pyproject.toml
 COPY services/worker/pyproject.toml services/worker/pyproject.toml
+COPY packages/contracts/python/src packages/contracts/python/src
 COPY services/api/src services/api/src
 COPY services/worker/src services/worker/src
 RUN uv sync --frozen --no-dev --no-editable --package resolvelab-worker

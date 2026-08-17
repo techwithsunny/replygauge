@@ -18,7 +18,7 @@ package = false
 required-version = "==0.12.0"
 
 [tool.uv.workspace]
-members = ["services/api", "services/worker"]
+members = ["packages/contracts/python", "services/api", "services/worker"]
 
 [tool.ruff]
 line-length = 100
@@ -36,12 +36,12 @@ ignore = ["S101"]
 python_version = "3.13"
 strict = true
 warn_unused_configs = true
-mypy_path = ["services/api/src", "services/worker/src"]
+mypy_path = ["packages/contracts/python/src", "services/api/src", "services/worker/src"]
 
 [tool.pytest.ini_options]
 addopts = "--strict-config --strict-markers -ra"
-pythonpath = ["services/api/src", "services/worker/src"]
-testpaths = ["services/api/tests", "services/worker/tests"]
+pythonpath = ["packages/contracts/python/src", "services/api/src", "services/worker/src"]
+testpaths = ["packages/contracts/python/tests", "services/api/tests", "services/worker/tests"]
 markers = [
     "integration: tests that exercise boundaries between repository components",
 ]
