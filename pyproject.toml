@@ -1,0 +1,47 @@
+[project]
+name = "resolvelab-workspace"
+version = "0.1.0"
+description = "ResolveLab Python workspace"
+requires-python = ">=3.13,<3.14"
+dependencies = []
+
+[dependency-groups]
+dev = [
+    "httpx==0.28.1",
+    "mypy==2.3.0",
+    "pytest==9.1.1",
+    "ruff==0.16.0",
+]
+
+[tool.uv]
+package = false
+required-version = "==0.12.0"
+
+[tool.uv.workspace]
+members = ["services/api", "services/worker"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+extend-exclude = ["docs"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "ASYNC", "S", "RUF"]
+ignore = ["S101"]
+
+[tool.ruff.lint.per-file-ignores]
+"services/**/tests/**/*.py" = ["S101"]
+
+[tool.mypy]
+python_version = "3.13"
+strict = true
+warn_unused_configs = true
+mypy_path = ["services/api/src", "services/worker/src"]
+
+[tool.pytest.ini_options]
+addopts = "--strict-config --strict-markers -ra"
+pythonpath = ["services/api/src", "services/worker/src"]
+testpaths = ["services/api/tests", "services/worker/tests"]
+markers = [
+    "integration: tests that exercise boundaries between repository components",
+]

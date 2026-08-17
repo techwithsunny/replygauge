@@ -33,4 +33,3 @@ These instructions apply to every contributor and coding agent working in this r
 - Do not create cloud resources, enable paid plans, purchase domains, or add billable APIs without explicit owner approval and a cost explanation.
 - Do not select an open-source licence or make the repository public without explicit owner approval.
 - Do not use ChatGPT Sites, `.openai/hosting.json`, or ChatGPT-managed hosting for this product.
-

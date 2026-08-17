@@ -1,0 +1,149 @@
+name: resolvelab
+
+services:
+  postgres:
+    image: pgvector/pgvector:0.8.5-pg17-bookworm
+    environment:
+      POSTGRES_DB: resolvelab
+      POSTGRES_PASSWORD: resolvelab-local-only
+      POSTGRES_USER: resolvelab
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U resolvelab -d resolvelab"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    ports:
+      - "${RESOLVELAB_POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./infra/postgres/migrations:/docker-entrypoint-initdb.d:ro
+
+  temporal:
+    image: temporalio/temporal:1.8.1
+    command: ["server", "start-dev", "--ip", "0.0.0.0"]
+    healthcheck:
+      test: ["CMD", "temporal", "operator", "cluster", "health", "--address", "127.0.0.1:7233"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    ports:
+      - "${RESOLVELAB_TEMPORAL_PORT:-7233}:7233"
+      - "${RESOLVELAB_TEMPORAL_UI_PORT:-8233}:8233"
+
+  object-store:
+    image: minio/minio:RELEASE.2025-09-07T16-13-09Z
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_PASSWORD: resolvelab-local-only
+      MINIO_ROOT_USER: resolvelab-local
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "http://127.0.0.1:9000/minio/health/live"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    ports:
+      - "${RESOLVELAB_S3_PORT:-9000}:9000"
+      - "${RESOLVELAB_S3_CONSOLE_PORT:-9001}:9001"
+    volumes:
+      - object-store-data:/data
+
+  object-store-init:
+    image: minio/mc:RELEASE.2025-08-13T08-35-41Z
+    depends_on:
+      object-store:
+        condition: service_healthy
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >-
+        mc alias set local http://object-store:9000 resolvelab-local resolvelab-local-only
+        && mc mb --ignore-existing local/resolvelab-local
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.158.0
+    command: ["--config=/etc/otelcol-contrib/config.yaml"]
+    ports:
+      - "${RESOLVELAB_OTLP_GRPC_PORT:-4317}:4317"
+      - "${RESOLVELAB_OTLP_HTTP_PORT:-4318}:4318"
+      - "13133:13133"
+    volumes:
+      - ./infra/otel-collector/config.yaml:/etc/otelcol-contrib/config.yaml:ro
+
+  api:
+    build:
+      context: .
+      dockerfile: services/api/Dockerfile
+    environment:
+      RESOLVELAB_ENVIRONMENT: development
+      RESOLVELAB_POSTGRES_HOST: postgres
+      RESOLVELAB_POSTGRES_PORT: "5432"
+      RESOLVELAB_S3_HOST: object-store
+      RESOLVELAB_S3_PORT: "9000"
+      RESOLVELAB_TEMPORAL_HOST: temporal
+      RESOLVELAB_TEMPORAL_PORT: "7233"
+    depends_on:
+      object-store-init:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+      temporal:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "/workspace/.venv/bin/python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=2)",
+        ]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    ports:
+      - "${RESOLVELAB_API_PORT:-8000}:8000"
+
+  worker:
+    build:
+      context: .
+      dockerfile: services/worker/Dockerfile
+    depends_on:
+      temporal:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "/workspace/.venv/bin/python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8010/health/live', timeout=2)",
+        ]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      target: development
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      RESOLVELAB_API_BASE_URL: http://api:8000
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/api/health/live').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))",
+        ]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    ports:
+      - "${RESOLVELAB_WEB_PORT:-3000}:3000"
+
+volumes:
+  object-store-data:
+  postgres-data:

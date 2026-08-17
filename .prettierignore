@@ -1,0 +1,9 @@
+.next
+.venv
+node_modules
+coverage
+htmlcov
+pnpm-lock.yaml
+uv.lock
+docs/spec.md
+docs/roadmap.md

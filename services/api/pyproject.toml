@@ -1,0 +1,17 @@
+[project]
+name = "resolvelab-api"
+version = "0.1.0"
+description = "ResolveLab application and evaluation API"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    "fastapi==0.140.0",
+    "pydantic==2.13.4",
+    "uvicorn==0.51.0",
+]
+
+[build-system]
+requires = ["hatchling==1.31.0"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/resolvelab_api"]
