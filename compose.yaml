@@ -31,21 +31,32 @@ services:
       - "${RESOLVELAB_TEMPORAL_UI_PORT:-8233}:8233"
 
   object-store:
-    image: localstack/localstack:2026.07.0
+    image: minio/minio:RELEASE.2025-09-07T16-13-09Z
+    command: ["server", "/data", "--console-address", ":9001"]
     environment:
-      DEBUG: "0"
-      DEFAULT_REGION: us-east-1
-      SERVICES: s3
+      MINIO_ROOT_PASSWORD: resolvelab-local-only
+      MINIO_ROOT_USER: resolvelab-local
     healthcheck:
-      test: ["CMD", "awslocal", "s3api", "list-buckets"]
+      test: ["CMD", "curl", "--fail", "http://127.0.0.1:9000/minio/health/live"]
       interval: 5s
       timeout: 5s
       retries: 20
     ports:
-      - "${RESOLVELAB_S3_PORT:-4566}:4566"
+      - "${RESOLVELAB_S3_PORT:-9000}:9000"
+      - "${RESOLVELAB_S3_CONSOLE_PORT:-9001}:9001"
     volumes:
-      - object-store-data:/var/lib/localstack
-      - ./infra/localstack/init/ready.d:/etc/localstack/init/ready.d:ro
+      - object-store-data:/data
+
+  object-store-init:
+    image: minio/mc:RELEASE.2025-08-13T08-35-41Z
+    depends_on:
+      object-store:
+        condition: service_healthy
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >-
+        mc alias set local http://object-store:9000 resolvelab-local resolvelab-local-only
+        && mc mb --ignore-existing local/resolvelab-local
 
   otel-collector:
     image: otel/opentelemetry-collector-contrib:0.158.0
@@ -66,12 +77,12 @@ services:
       RESOLVELAB_POSTGRES_HOST: postgres
       RESOLVELAB_POSTGRES_PORT: "5432"
       RESOLVELAB_S3_HOST: object-store
-      RESOLVELAB_S3_PORT: "4566"
+      RESOLVELAB_S3_PORT: "9000"
       RESOLVELAB_TEMPORAL_HOST: temporal
       RESOLVELAB_TEMPORAL_PORT: "7233"
     depends_on:
-      object-store:
-        condition: service_healthy
+      object-store-init:
+        condition: service_completed_successfully
       postgres:
         condition: service_healthy
       temporal:

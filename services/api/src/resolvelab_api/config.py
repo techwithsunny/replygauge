@@ -12,7 +12,7 @@ class Settings:
     postgres_host: str = "postgres"
     postgres_port: int = 5432
     s3_host: str = "object-store"
-    s3_port: int = 4566
+    s3_port: int = 9000
     temporal_host: str = "temporal"
     temporal_port: int = 7233
 
@@ -23,7 +23,7 @@ class Settings:
             postgres_host=os.getenv("RESOLVELAB_POSTGRES_HOST", "postgres"),
             postgres_port=_port("RESOLVELAB_POSTGRES_PORT", 5432),
             s3_host=os.getenv("RESOLVELAB_S3_HOST", "object-store"),
-            s3_port=_port("RESOLVELAB_S3_PORT", 4566),
+            s3_port=_port("RESOLVELAB_S3_PORT", 9000),
             temporal_host=os.getenv("RESOLVELAB_TEMPORAL_HOST", "temporal"),
             temporal_port=_port("RESOLVELAB_TEMPORAL_PORT", 7233),
         )

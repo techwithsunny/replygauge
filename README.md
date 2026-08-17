@@ -55,7 +55,8 @@ The initial image download and builds can take several minutes. Compose waits fo
 | API liveness  | <http://localhost:8000/health/live>  | Process-only health             |
 | API readiness | <http://localhost:8000/health/ready> | Redacted dependency state       |
 | Temporal UI   | <http://localhost:8233>              | Embedded local Temporal service |
-| Local S3      | <http://localhost:4566>              | LocalStack endpoint             |
+| Local S3      | <http://localhost:9000>              | MinIO S3 endpoint               |
+| MinIO console | <http://localhost:9001>              | Local object-store console      |
 
 Stop the stack without deleting local volumes:
 
@@ -94,7 +95,7 @@ flowchart LR
     Browser["Browser"] --> Web["Next.js web"]
     Web --> API["FastAPI service"]
     API --> Postgres[("PostgreSQL + pgvector")]
-    API --> S3["LocalStack S3"]
+    API --> S3["MinIO S3"]
     API --> Temporal["Temporal dev server"]
     Temporal --> Worker["Idle worker scaffold"]
     Web -. "future OTLP" .-> Collector["OpenTelemetry Collector"]
@@ -104,7 +105,7 @@ flowchart LR
 
 Temporal uses the official embedded SQLite-backed development server for WP-0.1; it is not yet executing ResolveLab workflows. PostgreSQL starts independently with pgvector enabled for future application state. The WP-0.2 ADR will decide whether M1 uses the orchestration interface with a temporary in-process runner or Temporal immediately.
 
-LocalStack is used only as an S3 emulator. MinIO was not selected because its upstream project and maintained community binaries were archived in 2026. Production remains targeted at Cloudflare R2 through an internal S3-compatible boundary.
+MinIO is pinned to its final community release and used only as the account-free local S3 service. Its archived upstream distribution makes it unsuitable for production; production remains targeted at Cloudflare R2 through an internal S3-compatible boundary. WP-0.2 will compare maintained local alternatives before later milestones depend on object-store behavior.
 
 ## Security, privacy, and failure boundaries
 
