@@ -1,6 +1,6 @@
 # Local infrastructure
 
-`compose.yaml` is the reproducible WP-0.1 development environment. It starts:
+`compose.yaml` is the reproducible local development environment. It starts:
 
 - PostgreSQL 17 with pgvector enabled by the first migration;
 - Temporal's official embedded development server and UI;
@@ -10,8 +10,8 @@
 
 The fixed PostgreSQL password in `compose.yaml` is intentionally local-only and is not valid for any external environment. Production secrets must come from the deployment platform's secret manager.
 
-Temporal uses its embedded SQLite persistence in WP-0.1. Selecting the M1 runner and the production Temporal Cloud topology is explicitly deferred to WP-0.2; the worker does not register workflows yet.
+Temporal uses its embedded SQLite persistence locally. [ADR-0005](../docs/adr/0005-m1-orchestration.md) selects an in-process implementation of the application orchestration port for M1 and retains Temporal as the durable pre-public-beta target; the worker does not register workflows yet.
 
-MinIO is pinned to its final community release and is a local test dependency only. It requires no cloud account, external service, or paid licence. Because its upstream repository and maintained binary distribution were archived in 2026, WP-0.2 must compare maintained local alternatives before later milestones depend on object-store behavior. The application will use an internal S3-compatible interface before Cloudflare R2 is introduced.
+MinIO is pinned to its final community release and is a local test dependency only. It requires no cloud account, external service, or paid licence. Its archived distribution makes it unsuitable for deployment. Maintained broader emulators and storage servers add licensing, configuration, or operational surface without improving the current health-boundary test, so the local pin remains until object behavior expands. The application must use the S3-compatible boundary in [ADR-0004](../docs/adr/0004-data-location-and-retention.md); Cloudflare R2 remains the production target.
 
-The collector does not receive application telemetry yet. Instrumentation and redaction controls are scheduled for WP-5.4; production export is intentionally absent from this configuration.
+The collector does not receive application telemetry yet. [ADR-0006](../docs/adr/0006-telemetry-backend.md) defines the OTLP, attribute-allowlist, and Grafana Cloud boundary for WP-5.4; production export and credentials are intentionally absent from this configuration.

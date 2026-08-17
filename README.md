@@ -4,7 +4,7 @@ ResolveLab is an AI support-automation evaluator. It is designed to help a suppo
 
 This is a normal standalone software project. It runs from this repository with Docker Compose and is intended for conventional cloud infrastructure under its own domain.
 
-> **Current scope — WP-0.1:** this repository contains the reproducible engineering foundation only. The page shell and health endpoints run, but ticket analysis, uploads, authentication, PII processing, model calls, and business workflows are deliberately absent.
+> **Current baseline — WP-0.2:** the reproducible engineering foundation runs and the milestone-zero architecture decisions are recorded. The page shell and health endpoints run, but ticket analysis, uploads, authentication, PII processing, model calls, and business workflows are deliberately absent.
 
 ## Why it exists
 
@@ -20,15 +20,15 @@ The authoritative documents are [`docs/spec.md`](docs/spec.md) and [`docs/roadma
 
 ## Repository map
 
-| Path                 | Responsibility                                                         |
-| -------------------- | ---------------------------------------------------------------------- |
-| `apps/web`           | Next.js web product and web health route                               |
-| `services/api`       | FastAPI application/evaluation API and dependency readiness            |
-| `services/worker`    | Python worker process; intentionally idle in WP-0.1                    |
-| `packages/contracts` | Cross-frontend TypeScript contracts; full API schemas arrive in WP-0.3 |
-| `infra`              | Local PostgreSQL migration, S3 setup, and OpenTelemetry configuration  |
-| `fixtures`           | Synthetic fixtures only; the deterministic dataset arrives in WP-0.4   |
-| `docs/adr`           | Architecture decisions beginning in WP-0.2                             |
+| Path                 | Responsibility                                                          |
+| -------------------- | ----------------------------------------------------------------------- |
+| `apps/web`           | Next.js web product and web health route                                |
+| `services/api`       | FastAPI application/evaluation API and dependency readiness             |
+| `services/worker`    | Python worker process; intentionally idle until workflow implementation |
+| `packages/contracts` | Cross-frontend TypeScript contracts; full API schemas arrive in WP-0.3  |
+| `infra`              | Local PostgreSQL migration, S3 setup, and OpenTelemetry configuration   |
+| `fixtures`           | Synthetic fixtures only; the deterministic dataset arrives in WP-0.4    |
+| `docs/adr`           | Accepted decisions, specification alignment, and revisit triggers       |
 
 ## Prerequisites
 
@@ -50,7 +50,7 @@ The initial image download and builds can take several minutes. Compose waits fo
 
 | Service       | Local address                        | Purpose                         |
 | ------------- | ------------------------------------ | ------------------------------- |
-| Web           | <http://localhost:3000>              | WP-0.1 product shell            |
+| Web           | <http://localhost:3000>              | Foundation product shell        |
 | API docs      | <http://localhost:8000/api/docs>     | FastAPI OpenAPI UI              |
 | API liveness  | <http://localhost:8000/health/live>  | Process-only health             |
 | API readiness | <http://localhost:8000/health/ready> | Redacted dependency state       |
@@ -103,16 +103,16 @@ flowchart LR
     Worker -. "future OTLP" .-> Collector
 ```
 
-Temporal uses the official embedded SQLite-backed development server for WP-0.1; it is not yet executing ResolveLab workflows. PostgreSQL starts independently with pgvector enabled for future application state. The WP-0.2 ADR will decide whether M1 uses the orchestration interface with a temporary in-process runner or Temporal immediately.
+Temporal uses the official embedded SQLite-backed development server; it is not yet executing ResolveLab workflows. PostgreSQL starts independently with pgvector enabled for future application state. [ADR-0005](docs/adr/0005-m1-orchestration.md) selects a temporary in-process M1 runner behind an application-owned port and preserves Temporal as the pre-public-beta durability target.
 
-MinIO is pinned to its final community release and used only as the account-free local S3 service. Its archived upstream distribution makes it unsuitable for production; production remains targeted at Cloudflare R2 through an internal S3-compatible boundary. WP-0.2 will compare maintained local alternatives before later milestones depend on object-store behavior.
+MinIO is pinned to its final community release and used only as the account-free local S3 service. Its archived upstream distribution makes it unsuitable for production; production remains targeted at Cloudflare R2 through an internal S3-compatible boundary. [ADR-0002](docs/adr/0002-hosting-and-environments.md) and [ADR-0004](docs/adr/0004-data-location-and-retention.md) define that boundary and its revisit conditions.
 
 ## Security, privacy, and failure boundaries
 
 - Only synthetic data belongs in the repository, tests, fixtures, screenshots, or logs.
 - `.env` files, uploads, provider responses, reports, and common credential formats are ignored.
 - Health responses expose stable component names and `available`/`unavailable` only—never hosts, ports, credentials, exceptions, or payloads.
-- The worker exposes liveness but registers no workflow, calls no provider, and processes no ticket data in WP-0.1.
+- The worker exposes liveness but registers no workflow, calls no provider, and processes no ticket data yet.
 - The OpenTelemetry Collector exports to its local debug output only. Applications are not instrumented yet; redacted correlated instrumentation is WP-5.4.
 - Durable retries, activity timeouts, idempotency, cancellation, budgets, and dead-letter handling are specified but intentionally not claimed as implemented. They are delivered and tested in M5.
 
@@ -120,10 +120,10 @@ See [`infra/README.md`](infra/README.md) for local-infrastructure boundaries. Be
 
 ## Production direction
 
-The current deployment candidates are GitHub Actions, Vercel, Render, Neon, Cloudflare R2/DNS, Temporal Cloud, Grafana Cloud over OTLP, and a provider-neutral external model gateway. They are design targets, not provisioned resources. WP-0.2 will record the choices and alternatives in ADRs. No account, paid plan, domain, or API may be created without explicit owner approval and an expected-cost review.
+The deployment targets and alternatives are recorded in [ADR-0002](docs/adr/0002-hosting-and-environments.md). They remain design targets, not provisioned resources. No account, paid plan, domain, or API may be created without explicit owner approval and an expected-cost review.
 
 ## Project status and licence
 
-The next packet is WP-0.2, architecture decision records. Do not start it as part of the bootstrap pull request.
+WP-0.2 records the accepted architecture baseline. The next packet is WP-0.3, typed contracts and run state machines; it is not implemented in this branch.
 
 No open-source licence has been selected. All rights are reserved until the owner explicitly chooses one. The repository must remain private until its privacy, security, documentation, and release gates pass.
