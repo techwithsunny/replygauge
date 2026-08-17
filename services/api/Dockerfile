@@ -12,6 +12,9 @@ COPY services/worker/pyproject.toml services/worker/pyproject.toml
 COPY packages/contracts/python/src packages/contracts/python/src
 COPY services/api/src services/api/src
 COPY services/worker/src services/worker/src
+COPY fixtures/synthetic/v1/manifest.json fixtures/synthetic/v1/manifest.json
+COPY fixtures/synthetic/v1/tickets.csv fixtures/synthetic/v1/tickets.csv
+COPY fixtures/synthetic/v1/baseline-taxonomy.json fixtures/synthetic/v1/baseline-taxonomy.json
 RUN uv sync --frozen --no-dev --no-editable --package resolvelab-api
 
 RUN groupadd --system --gid 1001 resolvelab \

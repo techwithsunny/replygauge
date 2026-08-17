@@ -4,7 +4,7 @@ ResolveLab is an AI support-automation evaluator. It is designed to help a suppo
 
 This is a normal standalone software project. It runs from this repository with Docker Compose and is intended for conventional cloud infrastructure under its own domain.
 
-> **Current baseline — WP-1.1:** the responsive product shell, one-click synthetic sample entry point, and methodology preview are available. The sample workspace is intentionally pre-evaluation until WP-1.2 connects the deterministic runner. Uploads, authentication, PII processing, model calls, and production business workflows remain deliberately absent.
+> **Current baseline — WP-1.2:** the product shell and deterministic synthetic sample runner are available. The runner returns aggregate categories, one scored workflow candidate, held-out baseline metrics, and privacy-safe activity traces without a model provider. Uploads, authentication, PII processing, model calls, and production business workflows remain deliberately absent.
 
 ## Why it exists
 
@@ -57,6 +57,16 @@ The initial image download and builds can take several minutes. Compose waits fo
 | Temporal UI   | <http://localhost:8233>              | Embedded local Temporal service |
 | Local S3      | <http://localhost:9000>              | MinIO S3 endpoint               |
 | MinIO console | <http://localhost:9001>              | Local object-store console      |
+
+Run the reproducible sample evaluation with:
+
+```bash
+curl --request POST http://localhost:8000/api/v1/sample-runs \
+  --header 'content-type: application/json' \
+  --data '{}'
+```
+
+The response contains no ticket text. Latency is a deterministic estimate, cost is measured at zero model calls, and deflection and human-review rates are explicitly marked as estimates.
 
 Stop the stack without deleting local volumes:
 
@@ -132,6 +142,6 @@ The deployment targets and alternatives are recorded in [ADR-0002](docs/adr/0002
 
 ## Project status and licence
 
-WP-1.1 provides the responsive product shell, methodology preview, and a one-click handoff into the synthetic sample workspace. WP-1.2 is the next packet and will connect the deterministic in-process evaluation runner; analysis is not claimed in this branch.
+WP-1.2 adds the deterministic in-process evaluation runner behind the application-owned orchestration port selected in ADR-0005. It validates and splits the checked-in fixture, loads a versioned baseline taxonomy, evaluates one candidate on held-out tickets, and emits aggregate report data with seven inspectable activity traces. It does not claim production accuracy or make any paid model call.
 
 No open-source licence has been selected. All rights are reserved until the owner explicitly chooses one. The repository must remain private until its privacy, security, documentation, and release gates pass.

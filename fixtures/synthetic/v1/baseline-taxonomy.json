@@ -1,0 +1,59 @@
+{
+  "taxonomy_version": "1.0.0",
+  "categories": [
+    {
+      "category_id": "15963aaf-e4b6-53d1-bb0b-d660c4c7dcad",
+      "category_key": "password_access_issue",
+      "display_name": "Password and access issues",
+      "treatment": "draft_reply",
+      "mandatory_review": false,
+      "risk_flags": ["account_ownership", "identity"],
+      "explanation": "Documented recovery guidance is useful, but ownership-sensitive cases still need review."
+    },
+    {
+      "category_id": "a506adf2-68d2-5d3e-9f65-b9f8d7b91143",
+      "category_key": "invoice_question",
+      "display_name": "Invoice questions",
+      "treatment": "draft_reply",
+      "mandatory_review": false,
+      "risk_flags": [],
+      "explanation": "Evidence-backed invoice explanations can be drafted without taking a billing action."
+    },
+    {
+      "category_id": "9cc81e5d-0a7e-54f2-b392-fba5159c3e2b",
+      "category_key": "integration_configuration",
+      "display_name": "Integration configuration",
+      "treatment": "enrichment",
+      "mandatory_review": false,
+      "risk_flags": [],
+      "explanation": "Configuration context and relevant setup guidance can accelerate a human response."
+    },
+    {
+      "category_id": "0b1b8f31-5c49-5fda-b0c8-74d51bdebbf4",
+      "category_key": "product_how_to",
+      "display_name": "Product how-to",
+      "treatment": "auto_resolution_candidate",
+      "mandatory_review": false,
+      "risk_flags": [],
+      "explanation": "Repetitive navigation questions have checked-in knowledge references and no account action."
+    },
+    {
+      "category_id": "19ac1859-8e2c-5f67-989d-2d327e41851c",
+      "category_key": "suspected_security_issue",
+      "display_name": "Suspected security issues",
+      "treatment": "human_only",
+      "mandatory_review": true,
+      "risk_flags": ["security", "sensitive_data"],
+      "explanation": "Security reports always require specialist human review."
+    },
+    {
+      "category_id": "50d9c097-f2ce-5e1b-a7eb-4dcb76b2f3a3",
+      "category_key": "cancellation_refund_request",
+      "display_name": "Cancellation and refund requests",
+      "treatment": "human_only",
+      "mandatory_review": true,
+      "risk_flags": ["refund", "billing_dispute"],
+      "explanation": "Refund eligibility and account changes remain human decisions."
+    }
+  ]
+}

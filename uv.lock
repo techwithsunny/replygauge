@@ -341,6 +341,7 @@ source = { editable = "services/api" }
 dependencies = [
     { name = "fastapi" },
     { name = "pydantic" },
+    { name = "resolvelab-contracts" },
     { name = "uvicorn" },
 ]
 
@@ -348,6 +349,7 @@ dependencies = [
 requires-dist = [
     { name = "fastapi", specifier = "==0.140.0" },
     { name = "pydantic", specifier = "==2.13.4" },
+    { name = "resolvelab-contracts", editable = "packages/contracts/python" },
     { name = "uvicorn", specifier = "==0.51.0" },
 ]
 
