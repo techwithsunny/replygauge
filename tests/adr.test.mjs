@@ -14,6 +14,7 @@ const records = [
   "0006-telemetry-backend.md",
   "0007-n8n-export-version.md",
   "0008-evaluation-release-thresholds.md",
+  "0009-cross-language-contract-conformance.md",
 ];
 
 const requiredSections = [
@@ -26,7 +27,7 @@ const requiredSections = [
   "References",
 ];
 
-test("WP-0.2 ADRs have the accepted record structure", async () => {
+test("accepted ADRs have the required record structure", async () => {
   for (const file of records) {
     const contents = await readFile(new URL(file, adrDirectory), "utf8");
     const id = file.slice(0, 4);
@@ -43,7 +44,7 @@ test("WP-0.2 ADRs have the accepted record structure", async () => {
   }
 });
 
-test("the ADR index links every WP-0.2 decision", async () => {
+test("the ADR index links every accepted decision", async () => {
   const index = await readFile(indexPath, "utf8");
 
   for (const file of records) {

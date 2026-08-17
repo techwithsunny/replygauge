@@ -1,0 +1,15 @@
+{
+  "contract_version": "1.0.0",
+  "draft": "Refresh the sample index.",
+  "citations": [],
+  "decision": "auto_send",
+  "risk_flags": [],
+  "missing_information": [],
+  "confidence_components": {
+    "retrieval_coverage": 1,
+    "answer_consistency": 0.9,
+    "validation_score": 1,
+    "risk_penalty": 0,
+    "overall_score": 0.95
+  }
+}

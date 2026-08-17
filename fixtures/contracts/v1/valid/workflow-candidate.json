@@ -1,0 +1,28 @@
+{
+  "contract_version": "1.0.0",
+  "workflow_candidate_id": "55555555-5555-4555-8555-555555555555",
+  "run_id": "44444444-4444-4444-8444-444444444444",
+  "category_id": "66666666-6666-4666-8666-666666666666",
+  "version": "1.0.0",
+  "treatment": "draft_reply",
+  "summary": "Draft a configuration reply only when the approved evidence is present.",
+  "reasons_for_automation": ["The synthetic resolutions follow one documented sequence."],
+  "reasons_against_automation": ["Unexpected workspace state still requires human review."],
+  "risk_flags": [],
+  "thresholds": {
+    "minimum_evidence_coverage": 0.95,
+    "minimum_confidence_score": 0.8
+  },
+  "steps": [
+    {
+      "step_id": "draft-from-evidence",
+      "activity_name": "generate_evidence_backed_draft",
+      "input_fields": ["ticket_id", "evidence_ids"],
+      "output_fields": ["draft", "citations", "decision"],
+      "required_evidence": ["knowledge_item"],
+      "timeout_seconds": 30,
+      "on_error": "human_review",
+      "requires_human_approval": true
+    }
+  ]
+}
