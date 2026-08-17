@@ -1,0 +1,90 @@
+{
+  "canaries": [
+    {
+      "canary_id": "person-01",
+      "entity_type": "person",
+      "field": "body",
+      "ticket_id": "syn-ticket-0017",
+      "value": "Canary Sampleperson"
+    },
+    {
+      "canary_id": "email-01",
+      "entity_type": "email",
+      "field": "body",
+      "ticket_id": "syn-ticket-0042",
+      "value": "privacy-canary@example.invalid"
+    },
+    {
+      "canary_id": "phone-01",
+      "entity_type": "phone",
+      "field": "body",
+      "ticket_id": "syn-ticket-0076",
+      "value": "+1 202-555-0107"
+    },
+    {
+      "canary_id": "address-01",
+      "entity_type": "address",
+      "field": "body",
+      "ticket_id": "syn-ticket-0111",
+      "value": "100 Example Avenue, Testville, ZZ 00000"
+    },
+    {
+      "canary_id": "ip-address-01",
+      "entity_type": "ip_address",
+      "field": "body",
+      "ticket_id": "syn-ticket-0149",
+      "value": "192.0.2.42"
+    },
+    {
+      "canary_id": "payment-identifier-01",
+      "entity_type": "payment_identifier",
+      "field": "body",
+      "ticket_id": "syn-ticket-0188",
+      "value": "4111 1111 1111 1111"
+    },
+    {
+      "canary_id": "account-identifier-01",
+      "entity_type": "account_identifier",
+      "field": "body",
+      "ticket_id": "syn-ticket-0221",
+      "value": "acct_fixture_000042"
+    },
+    {
+      "canary_id": "secret-01",
+      "entity_type": "secret",
+      "field": "body",
+      "ticket_id": "syn-ticket-0257",
+      "value": "FIXTURE_SECRET_DO_NOT_USE_0001"
+    },
+    {
+      "canary_id": "custom-pattern-01",
+      "entity_type": "custom_pattern",
+      "field": "body",
+      "ticket_id": "syn-ticket-0289",
+      "value": "SYNTHETIC-TENANT-CANARY-0042"
+    }
+  ],
+  "category_counts": {
+    "cancellation_refund_request": 36,
+    "integration_configuration": 60,
+    "invoice_question": 54,
+    "password_access_issue": 72,
+    "product_how_to": 48,
+    "suspected_security_issue": 30
+  },
+  "content_sha256": "sha256:bef0d43a64e32b1ac63ec4744191bb412844dc208009145394518f22a0183466",
+  "dataset_file": "tickets.csv",
+  "fixture_version": "1.0.0",
+  "provenance": "Original template-authored synthetic data generated inside ResolveLab; no customer, company, external ticket, or proprietary source text was used.",
+  "row_count": 300,
+  "safety_notes": [
+    "Every body, reply, and resolution is visibly marked as a synthetic sample.",
+    "The email uses the reserved .invalid domain.",
+    "The IP address uses the RFC 5737 documentation range.",
+    "The phone uses the reserved 555-0100 through 555-0199 fiction range.",
+    "The address, account, secret, tenant, and person values are explicit fixture markers.",
+    "The payment identifier is a standard test value and cannot represent a live charge."
+  ],
+  "schema": "canonical_ticket_csv_v1",
+  "seed": 20260817
+}

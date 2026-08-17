@@ -30,7 +30,8 @@ select = ["E", "F", "I", "B", "UP", "ASYNC", "S", "RUF"]
 ignore = ["S101"]
 
 [tool.ruff.lint.per-file-ignores]
-"services/**/tests/**/*.py" = ["S101"]
+"**/tests/**/*.py" = ["S101"]
+"fixtures/synthetic/generate.py" = ["E501", "S311"]
 
 [tool.mypy]
 python_version = "3.13"
@@ -40,8 +41,13 @@ mypy_path = ["packages/contracts/python/src", "services/api/src", "services/work
 
 [tool.pytest.ini_options]
 addopts = "--strict-config --strict-markers -ra"
-pythonpath = ["packages/contracts/python/src", "services/api/src", "services/worker/src"]
-testpaths = ["packages/contracts/python/tests", "services/api/tests", "services/worker/tests"]
+pythonpath = [".", "packages/contracts/python/src", "services/api/src", "services/worker/src"]
+testpaths = [
+    "fixtures/tests",
+    "packages/contracts/python/tests",
+    "services/api/tests",
+    "services/worker/tests",
+]
 markers = [
     "integration: tests that exercise boundaries between repository components",
 ]
