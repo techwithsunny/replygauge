@@ -1,0 +1,13 @@
+import path from "node:path";
+
+import type { NextConfig } from "next";
+
+const nextConfig: NextConfig = {
+  output: "standalone",
+  outputFileTracingRoot: path.join(process.cwd(), "../.."),
+  poweredByHeader: false,
+  reactStrictMode: true,
+  transpilePackages: ["@resolvelab/contracts"],
+};
+
+export default nextConfig;

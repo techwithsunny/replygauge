@@ -1,0 +1,27 @@
+{
+  "name": "resolvelab",
+  "version": "0.1.0",
+  "private": true,
+  "description": "AI support-automation feasibility evaluator",
+  "packageManager": "pnpm@11.22.0",
+  "engines": {
+    "node": ">=24.18.0 <25",
+    "pnpm": ">=11.19.0 <12"
+  },
+  "scripts": {
+    "build": "pnpm --recursive --if-present run build",
+    "ci": "pnpm run format:check && pnpm run lint && pnpm run typecheck && pnpm run test",
+    "compose:config": "docker compose config --quiet",
+    "dev": "docker compose up --build",
+    "dev:down": "docker compose down",
+    "format": "pnpm exec prettier --write . && uv run --locked ruff format .",
+    "format:check": "pnpm exec prettier --check . && uv run --locked ruff format --check .",
+    "lint": "pnpm --recursive --if-present run lint && uv run --locked ruff check .",
+    "test": "pnpm --recursive --if-present run test && uv run --locked pytest -m 'not integration'",
+    "test:integration": "uv run --locked pytest -m integration",
+    "typecheck": "pnpm --recursive --if-present run typecheck && uv run --locked mypy services/api/src services/worker/src"
+  },
+  "devDependencies": {
+    "prettier": "3.9.6"
+  }
+}

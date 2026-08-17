@@ -1,19 +1,128 @@
 # ResolveLab
 
-ResolveLab is an automation-feasibility evaluator for AI-assisted customer support. It is being built as an independent, privacy-conscious public software product.
+ResolveLab is an AI support-automation evaluator. It is designed to help a support team find repetitive work, propose bounded automation, test drafts on held-out tickets, and understand projected quality, deflection, cost, latency, and human-review rates before operating on a live help desk.
 
-## Repository status
+This is a normal standalone software project. It runs from this repository with Docker Compose and is intended for conventional cloud infrastructure under its own domain.
 
-The repository is being bootstrapped under work packet WP-0.1. No product functionality, model calls, uploads, authentication, or deployment is available yet.
+> **Current scope — WP-0.1:** this repository contains the reproducible engineering foundation only. The page shell and health endpoints run, but ticket analysis, uploads, authentication, PII processing, model calls, and business workflows are deliberately absent.
 
-The authoritative product and delivery documents are:
+## Why it exists
 
-- [`docs/spec.md`](docs/spec.md)
-- [`docs/roadmap.md`](docs/roadmap.md)
+Convincing AI replies are not the same as safe automation. ResolveLab's product direction is to make the evidence and trade-offs inspectable:
 
-Implementation proceeds one roadmap work packet at a time. See [`AGENTS.md`](AGENTS.md) for durable engineering and data-safety rules.
+- evaluate on deterministic held-out data rather than demo examples;
+- cite evidence and abstain when evidence is insufficient;
+- route risky or low-confidence cases to human review;
+- label metrics as measured, estimated, heuristic, or unavailable;
+- expose retries, timeouts, cost, and failure states without exposing private text.
 
-## Licence
+The authoritative documents are [`docs/spec.md`](docs/spec.md) and [`docs/roadmap.md`](docs/roadmap.md). Work proceeds one packet at a time under the rules in [`AGENTS.md`](AGENTS.md).
 
-No open-source licence has been selected. All rights are reserved until the owner makes that decision explicitly.
+## Repository map
 
+| Path                 | Responsibility                                                         |
+| -------------------- | ---------------------------------------------------------------------- |
+| `apps/web`           | Next.js web product and web health route                               |
+| `services/api`       | FastAPI application/evaluation API and dependency readiness            |
+| `services/worker`    | Python worker process; intentionally idle in WP-0.1                    |
+| `packages/contracts` | Cross-frontend TypeScript contracts; full API schemas arrive in WP-0.3 |
+| `infra`              | Local PostgreSQL migration, S3 setup, and OpenTelemetry configuration  |
+| `fixtures`           | Synthetic fixtures only; the deterministic dataset arrives in WP-0.4   |
+| `docs/adr`           | Architecture decisions beginning in WP-0.2                             |
+
+## Prerequisites
+
+- Docker Desktop or a compatible Docker Engine with Compose v2
+- Git
+- Optional for host-native quality checks: Node.js 24.18.1, pnpm 11.22.0, Python 3.13.14, and uv 0.12.0
+
+No paid service, cloud account, model API, or private dataset is required.
+
+## Start locally
+
+From the repository root:
+
+```bash
+docker compose up --build
+```
+
+The initial image download and builds can take several minutes. Compose waits for PostgreSQL, Temporal, and S3 readiness before starting the API, then waits for the API before starting the web app.
+
+| Service       | Local address                        | Purpose                         |
+| ------------- | ------------------------------------ | ------------------------------- |
+| Web           | <http://localhost:3000>              | WP-0.1 product shell            |
+| API docs      | <http://localhost:8000/api/docs>     | FastAPI OpenAPI UI              |
+| API liveness  | <http://localhost:8000/health/live>  | Process-only health             |
+| API readiness | <http://localhost:8000/health/ready> | Redacted dependency state       |
+| Temporal UI   | <http://localhost:8233>              | Embedded local Temporal service |
+| Local S3      | <http://localhost:4566>              | LocalStack endpoint             |
+
+Stop the stack without deleting local volumes:
+
+```bash
+docker compose down
+```
+
+Port overrides can be set in an ignored `.env` file; names and empty examples are documented in [`.env.example`](.env.example). The Compose defaults are isolated development values and must never be reused outside local development.
+
+## Quality commands
+
+Install locked dependencies for host-native checks:
+
+```bash
+pnpm install --frozen-lockfile
+uv sync --frozen --all-packages
+```
+
+Then run the same commands as CI:
+
+```bash
+pnpm run format:check
+pnpm run lint
+pnpm run typecheck
+pnpm run test
+pnpm run test:integration
+pnpm run compose:config
+```
+
+Use `pnpm run format` to apply JavaScript/TypeScript and Python formatting. CI installs only from `pnpm-lock.yaml` and `uv.lock`.
+
+## Local architecture
+
+```mermaid
+flowchart LR
+    Browser["Browser"] --> Web["Next.js web"]
+    Web --> API["FastAPI service"]
+    API --> Postgres[("PostgreSQL + pgvector")]
+    API --> S3["LocalStack S3"]
+    API --> Temporal["Temporal dev server"]
+    Temporal --> Worker["Idle worker scaffold"]
+    Web -. "future OTLP" .-> Collector["OpenTelemetry Collector"]
+    API -. "future OTLP" .-> Collector
+    Worker -. "future OTLP" .-> Collector
+```
+
+Temporal uses the official embedded SQLite-backed development server for WP-0.1; it is not yet executing ResolveLab workflows. PostgreSQL starts independently with pgvector enabled for future application state. The WP-0.2 ADR will decide whether M1 uses the orchestration interface with a temporary in-process runner or Temporal immediately.
+
+LocalStack is used only as an S3 emulator. MinIO was not selected because its upstream project and maintained community binaries were archived in 2026. Production remains targeted at Cloudflare R2 through an internal S3-compatible boundary.
+
+## Security, privacy, and failure boundaries
+
+- Only synthetic data belongs in the repository, tests, fixtures, screenshots, or logs.
+- `.env` files, uploads, provider responses, reports, and common credential formats are ignored.
+- Health responses expose stable component names and `available`/`unavailable` only—never hosts, ports, credentials, exceptions, or payloads.
+- The worker exposes liveness but registers no workflow, calls no provider, and processes no ticket data in WP-0.1.
+- The OpenTelemetry Collector exports to its local debug output only. Applications are not instrumented yet; redacted correlated instrumentation is WP-5.4.
+- Durable retries, activity timeouts, idempotency, cancellation, budgets, and dead-letter handling are specified but intentionally not claimed as implemented. They are delivered and tested in M5.
+
+See [`infra/README.md`](infra/README.md) for local-infrastructure boundaries. Before upload work begins, M2 must implement validation, redaction approval, deletion, retention, and isolation together.
+
+## Production direction
+
+The current deployment candidates are GitHub Actions, Vercel, Render, Neon, Cloudflare R2/DNS, Temporal Cloud, Grafana Cloud over OTLP, and a provider-neutral external model gateway. They are design targets, not provisioned resources. WP-0.2 will record the choices and alternatives in ADRs. No account, paid plan, domain, or API may be created without explicit owner approval and an expected-cost review.
+
+## Project status and licence
+
+The next packet is WP-0.2, architecture decision records. Do not start it as part of the bootstrap pull request.
+
+No open-source licence has been selected. All rights are reserved until the owner explicitly chooses one. The repository must remain private until its privacy, security, documentation, and release gates pass.

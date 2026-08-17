@@ -1,0 +1,32 @@
+FROM node:24.18.1-bookworm-slim AS base
+
+ENV PNPM_HOME=/pnpm
+ENV PATH=$PNPM_HOME:$PATH
+ENV NEXT_TELEMETRY_DISABLED=1
+RUN npm install --global pnpm@11.22.0
+WORKDIR /workspace
+
+FROM base AS development
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json ./
+COPY apps/web/package.json apps/web/package.json
+COPY packages/contracts/package.json packages/contracts/package.json
+RUN pnpm install --frozen-lockfile
+COPY apps/web apps/web
+COPY packages/contracts packages/contracts
+EXPOSE 3000
+CMD ["pnpm", "--filter", "@resolvelab/web", "dev"]
+
+FROM development AS builder
+RUN pnpm --filter @resolvelab/web build
+
+FROM node:24.18.1-bookworm-slim AS runner
+ENV HOSTNAME=0.0.0.0
+ENV NEXT_TELEMETRY_DISABLED=1
+ENV NODE_ENV=production
+ENV PORT=3000
+RUN groupadd --system --gid 1001 nodejs && useradd --system --uid 1001 --gid nodejs nextjs
+WORKDIR /app
+COPY --from=builder --chown=nextjs:nodejs /workspace/apps/web/.next/standalone ./
+USER nextjs
+EXPOSE 3000
+CMD ["node", "apps/web/server.js"]
