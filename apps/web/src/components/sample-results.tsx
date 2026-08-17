@@ -450,7 +450,7 @@ export function SampleEmptyState() {
         Run the checked-in 300-ticket fixture locally. No account, upload, model provider, or paid
         service is involved.
       </p>
-      <Link className="button button-primary" href="/sample?autostart=1">
+      <Link className="button button-primary" href="/sample?autostart=1" prefetch={false}>
         Run sample evaluation <ArrowIcon />
       </Link>
     </main>
@@ -464,7 +464,7 @@ export function SampleFailureState({ message }: { message: string }) {
       <h1>The sample report could not be completed.</h1>
       <p role="alert">{message}</p>
       <div className="action-row">
-        <Link className="button button-primary" href="/sample?autostart=1">
+        <Link className="button button-primary" href="/sample?autostart=1" prefetch={false}>
           Retry sample <ArrowIcon />
         </Link>
         <Link className="text-link" href="/methodology">

@@ -26,7 +26,7 @@ export default function Home() {
             boundaries explicit, and reports the operational trade-offs in one evidence trail.
           </p>
           <div className="action-row" aria-label="Get started">
-            <Link className="button button-primary" href="/sample?autostart=1">
+            <Link className="button button-primary" href="/sample?autostart=1" prefetch={false}>
               Try sample data <ArrowIcon />
             </Link>
             <Link className="text-link" href="/methodology">
@@ -123,7 +123,7 @@ export default function Home() {
             The built-in dataset is deterministic and entirely synthetic, so you can inspect how
             ResolveLab communicates opportunity, risk, and review requirements.
           </p>
-          <Link className="button button-inverse" href="/sample?autostart=1">
+          <Link className="button button-inverse" href="/sample?autostart=1" prefetch={false}>
             Run the sample evaluation <ArrowIcon />
           </Link>
         </div>
