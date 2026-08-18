@@ -130,6 +130,10 @@ class CitationVerificationResponse(StrictEvidenceModel):
 
 
 class EvidenceRepository(Protocol):
+    def select_held_out_ticket(
+        self, *, workspace_id: UUID, dataset_id: UUID, category_id: UUID
+    ) -> UUID | None: ...
+
     def load_retrieval_inputs(
         self,
         *,
@@ -247,6 +251,27 @@ class PostgresEvidenceRepository:
                     redacted_content=content,
                 )
         return query, tuple(sources[key] for key in sorted(sources))
+
+    def select_held_out_ticket(
+        self, *, workspace_id: UUID, dataset_id: UUID, category_id: UUID
+    ) -> UUID | None:
+        self._ensure_open()
+        with self._pool.connection() as connection, connection.transaction():
+            self._set_workspace_context(connection, workspace_id)
+            row = connection.execute(
+                """
+                SELECT t.id
+                FROM application.tickets t
+                JOIN application.datasets d ON d.id = t.dataset_id
+                WHERE t.workspace_id = %s AND t.dataset_id = %s
+                  AND t.discovered_category_id = %s AND t.split IN ('validation', 'test')
+                  AND d.deleted_at IS NULL
+                ORDER BY CASE t.split WHEN 'validation' THEN 0 ELSE 1 END, t.id
+                LIMIT 1
+                """,
+                (workspace_id, dataset_id, category_id),
+            ).fetchone()
+        return None if row is None else UUID(str(row["id"]))
 
     def get_pack(
         self, *, workspace_id: UUID, evidence_pack_id: UUID

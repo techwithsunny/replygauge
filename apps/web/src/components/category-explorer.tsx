@@ -100,6 +100,39 @@ export interface WorkflowCandidateGenerationReport {
   readonly methodology_note: string;
 }
 
+export interface DraftDecisionReport {
+  readonly draft_decision_id: string;
+  readonly dataset_id: string;
+  readonly category_id: string;
+  readonly ticket_id: string;
+  readonly evidence_pack_id: string;
+  readonly decision_policy_version: string;
+  readonly decision: "draft_ready" | "needs_human_review" | "insufficient_evidence";
+  readonly draft: string | null;
+  readonly citations: readonly {
+    readonly evidence_id: string;
+    readonly source_type: string;
+    readonly source_id: string;
+    readonly redacted_excerpt: string | null;
+    readonly claim_ids: readonly string[];
+  }[];
+  readonly risk_flags: readonly string[];
+  readonly missing_information: readonly string[];
+  readonly confidence_components: readonly {
+    readonly key: string;
+    readonly label: string;
+    readonly score: number;
+    readonly explanation: string;
+  }[];
+  readonly confidence_rubric_score: number;
+  readonly minimum_confidence_score: number;
+  readonly minimum_evidence_coverage: number;
+  readonly reasons: readonly string[];
+  readonly model_configuration_id: string;
+  readonly prompt_version: string;
+  readonly methodology_note: string;
+}
+
 interface CategoryExplorerProps {
   readonly analysis: CategoryAnalysisReport;
   readonly scoring: OpportunityScoringReport | null;
@@ -115,6 +148,9 @@ export function CategoryExplorer({
   isBuilding,
   onBuildRecommendations,
 }: CategoryExplorerProps) {
+  const [draftDecisions, setDraftDecisions] = useState<Record<string, DraftDecisionReport>>({});
+  const [draftError, setDraftError] = useState("");
+  const [evaluatingCategoryId, setEvaluatingCategoryId] = useState<string | null>(null);
   const orderedCategories = useMemo(() => {
     if (!scoring) return analysis.categories;
     const rankByCategory = new Map(
@@ -131,19 +167,50 @@ export function CategoryExplorer({
     orderedCategories.find((category) => category.category_id === selectedId) ??
     orderedCategories[0];
   if (!selected) return null;
+  const selectedCategoryId = selected.category_id;
 
   const opportunity = scoring?.opportunities.find(
-    (item) => item.category_id === selected.category_id,
+    (item) => item.category_id === selectedCategoryId,
   );
-  const candidate = generation?.candidates.find(
-    (item) => item.category_id === selected.category_id,
-  );
+  const candidate = generation?.candidates.find((item) => item.category_id === selectedCategoryId);
+  const draftDecision = draftDecisions[selectedCategoryId] ?? null;
   const consistency = opportunity?.components.find(
     (component) => component.key === "resolution_consistency",
   );
   const evidenceCoverage = opportunity?.components.find(
     (component) => component.key === "evidence_coverage",
   );
+
+  async function evaluateHeldOutDraft() {
+    setDraftError("");
+    setEvaluatingCategoryId(selectedCategoryId);
+    try {
+      const response = await fetch(
+        `/api/private/datasets/${analysis.dataset_id}/draft-decisions/generate`,
+        {
+          body: JSON.stringify({ category_id: selectedCategoryId }),
+          headers: { "content-type": "application/json" },
+          method: "POST",
+        },
+      );
+      const payload: unknown = await response.json();
+      if (!response.ok) {
+        const detail =
+          typeof payload === "object" && payload !== null && "detail" in payload
+            ? String(payload.detail)
+            : "The held-out safety check could not complete.";
+        throw new Error(detail);
+      }
+      const decision = payload as DraftDecisionReport;
+      setDraftDecisions((current) => ({ ...current, [selectedCategoryId]: decision }));
+    } catch (error) {
+      setDraftError(
+        error instanceof Error ? error.message : "The safety check could not complete.",
+      );
+    } finally {
+      setEvaluatingCategoryId(null);
+    }
+  }
 
   return (
     <section className="category-explorer" aria-labelledby="category-explorer-title">
@@ -355,6 +422,14 @@ export function CategoryExplorer({
           ) : null}
 
           {candidate ? <WorkflowRecommendation candidate={candidate} /> : null}
+          {candidate ? (
+            <DraftDecisionPanel
+              decision={draftDecision}
+              error={draftError}
+              isEvaluating={evaluatingCategoryId === selectedCategoryId}
+              onEvaluate={() => void evaluateHeldOutDraft()}
+            />
+          ) : null}
         </article>
       </div>
 
@@ -387,6 +462,149 @@ export function CategoryExplorer({
       </footer>
     </section>
   );
+}
+
+export function DraftDecisionPanel({
+  decision,
+  error,
+  isEvaluating,
+  onEvaluate,
+}: {
+  readonly decision: DraftDecisionReport | null;
+  readonly error: string;
+  readonly isEvaluating: boolean;
+  readonly onEvaluate: () => void;
+}) {
+  if (!decision) {
+    return (
+      <section className="draft-decision draft-decision-pending" aria-labelledby="draft-title">
+        <div>
+          <span className="data-label">Held-out safety check</span>
+          <h4 id="draft-title">Test the recommendation before trusting it</h4>
+          <p>
+            ResolveLab will select one unseen ticket, retrieve train-only evidence, and apply the
+            published abstention and human-review policy.
+          </p>
+          {error ? <p className="draft-decision-error">{error}</p> : null}
+        </div>
+        <button
+          className="button button-secondary"
+          disabled={isEvaluating}
+          onClick={onEvaluate}
+          type="button"
+        >
+          {isEvaluating ? "Testing held-out ticket…" : "Test one held-out ticket"}
+        </button>
+      </section>
+    );
+  }
+
+  const presentation = decisionPresentation(decision.decision);
+  return (
+    <section className={`draft-decision draft-decision-${decision.decision}`} aria-live="polite">
+      <header>
+        <div>
+          <span className="data-label">Held-out decision</span>
+          <h4>{presentation.title}</h4>
+          <p>{presentation.explanation}</p>
+        </div>
+        <span className="draft-decision-badge">{presentation.badge}</span>
+      </header>
+
+      {decision.draft ? (
+        <blockquote className="draft-copy">
+          <span>Evidence-backed draft</span>
+          <p>{decision.draft}</p>
+        </blockquote>
+      ) : (
+        <div className="safe-abstention">
+          <strong>No draft was presented as an answer.</strong>
+          <p>{decision.reasons.join(" ")}</p>
+        </div>
+      )}
+
+      {decision.risk_flags.length ? (
+        <ul className="risk-register">
+          {decision.risk_flags.map((risk) => (
+            <li key={risk}>{humanize(risk)} · policy override</li>
+          ))}
+        </ul>
+      ) : null}
+
+      <div className="confidence-rubric">
+        <div className="confidence-rubric-heading">
+          <div>
+            <h5>Measurable confidence rubric</h5>
+            <p>These are policy inputs, not model probabilities.</p>
+          </div>
+          <strong>{Math.round(decision.confidence_rubric_score * 100)} / 100</strong>
+        </div>
+        <dl>
+          {decision.confidence_components.map((component) => (
+            <div key={component.key}>
+              <dt>{component.label}</dt>
+              <dd>{Math.round(component.score * 100)} / 100</dd>
+              <small>{component.explanation}</small>
+            </div>
+          ))}
+        </dl>
+      </div>
+
+      {decision.missing_information.length ? (
+        <div className="missing-information">
+          <h5>Evidence needed before drafting</h5>
+          <ul>
+            {decision.missing_information.map((item) => (
+              <li key={item}>{item}</li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+
+      {decision.citations.length ? (
+        <ol className="draft-citations">
+          {decision.citations.map((citation) => (
+            <li key={citation.evidence_id}>
+              <span>{citation.source_id}</span>
+              <p>{citation.redacted_excerpt}</p>
+            </li>
+          ))}
+        </ol>
+      ) : null}
+
+      <footer>
+        Policy <code>{decision.decision_policy_version}</code> · Prompt{" "}
+        <code>{decision.prompt_version}</code> · Configuration{" "}
+        <code>{decision.model_configuration_id}</code>
+      </footer>
+    </section>
+  );
+}
+
+function decisionPresentation(decision: DraftDecisionReport["decision"]): {
+  title: string;
+  badge: string;
+  explanation: string;
+} {
+  if (decision === "draft_ready") {
+    return {
+      badge: "Draft ready",
+      explanation: "The draft passed active-citation, evidence, confidence, and risk gates.",
+      title: "Supported draft available",
+    };
+  }
+  if (decision === "needs_human_review") {
+    return {
+      badge: "Human review",
+      explanation: "ResolveLab intentionally abstained and routed this ticket to a person.",
+      title: "Human review required",
+    };
+  }
+  return {
+    badge: "Safely abstained",
+    explanation: "This is an expected safety outcome, not a failed answer.",
+    title: "Insufficient evidence to draft",
+  };
 }
 
 function WorkflowRecommendation({ candidate }: { candidate: WorkflowCandidate }) {

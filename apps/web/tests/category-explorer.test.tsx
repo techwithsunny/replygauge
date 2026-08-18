@@ -3,7 +3,9 @@ import { describe, expect, it } from "vitest";
 
 import {
   CategoryExplorer,
+  DraftDecisionPanel,
   type CategoryAnalysisReport,
+  type DraftDecisionReport,
   type OpportunityScoringReport,
   type WorkflowCandidateGenerationReport,
 } from "../src/components/category-explorer";
@@ -113,6 +115,35 @@ const generation: WorkflowCandidateGenerationReport = {
   scoring_id: scoring.scoring_id,
 };
 
+const abstention: DraftDecisionReport = {
+  category_id: analysis.categories[0]!.category_id,
+  citations: [],
+  confidence_components: [
+    {
+      explanation: "Supported factual claims divided by all factual claims.",
+      key: "retrieval_coverage",
+      label: "Citation coverage",
+      score: 0,
+    },
+  ],
+  confidence_rubric_score: 0,
+  dataset_id: analysis.dataset_id,
+  decision: "insufficient_evidence",
+  decision_policy_version: "1.0.0",
+  draft: null,
+  draft_decision_id: "90000000-0000-4000-8000-000000000009",
+  evidence_pack_id: "91000000-0000-4000-8000-000000000009",
+  methodology_note: "Confidence is a deterministic rubric, not model self-confidence.",
+  minimum_confidence_score: 0.85,
+  minimum_evidence_coverage: 0.8,
+  missing_information: ["A verified setup procedure is required."],
+  model_configuration_id: "deterministic-fake-v1",
+  prompt_version: "1.0.0",
+  reasons: ["The available evidence is insufficient to construct a supported draft."],
+  risk_flags: [],
+  ticket_id: "92000000-0000-4000-8000-000000000009",
+};
+
 describe("category explorer", () => {
   it("offers the scoring action while keeping discovered evidence visible", () => {
     const html = renderToStaticMarkup(
@@ -151,6 +182,25 @@ describe("category explorer", () => {
     expect(html).toContain("Held-out evaluation is still required");
     expect(html).toContain("Retrieve Allowed Evidence");
     expect(html).toContain("Human approval: not required");
+    expect(html).toContain("Test one held-out ticket");
     expect(html).not.toContain("Score and recommend");
+  });
+
+  it("presents insufficient evidence as a deliberate abstention with rubric inputs", () => {
+    const html = renderToStaticMarkup(
+      <DraftDecisionPanel
+        decision={abstention}
+        error=""
+        isEvaluating={false}
+        onEvaluate={() => undefined}
+      />,
+    );
+
+    expect(html).toContain("Insufficient evidence to draft");
+    expect(html).toContain("expected safety outcome, not a failed answer");
+    expect(html).toContain("No draft was presented as an answer");
+    expect(html).toContain("These are policy inputs, not model probabilities");
+    expect(html).toContain("Citation coverage");
+    expect(html).not.toContain("Evidence-backed draft");
   });
 });

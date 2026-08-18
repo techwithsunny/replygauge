@@ -26,6 +26,15 @@ from .categories import (
 )
 from .config import Settings
 from .datasets import DatasetRepository, PostgresDatasetRepository
+from .draft_decisions import (
+    DraftDecisionRepository,
+    DraftDecisionRequest,
+    DraftDecisionResponse,
+    DraftGenerator,
+    GatewayDraftGenerator,
+    PostgresDraftDecisionRepository,
+    decide_draft,
+)
 from .evaluation import (
     EvaluationRunner,
     InProcessEvaluationRunner,
@@ -54,6 +63,7 @@ from .ingestion import (
     UploadLimits,
     validate_csv,
 )
+from .model_gateway import DeterministicFakeProvider, ModelGateway, PostgresGatewayRepository
 from .object_storage import MinioObjectStore, ObjectNotFound, ObjectStore
 from .opportunities import (
     OpportunityRepository,
@@ -104,6 +114,8 @@ def create_app(
     workflow_candidate_repository: WorkflowCandidateRepository | None = None,
     workflow_proposal_provider: WorkflowProposalProvider | None = None,
     evidence_repository: EvidenceRepository | None = None,
+    draft_decision_repository: DraftDecisionRepository | None = None,
+    draft_generator: DraftGenerator | None = None,
     object_store: ObjectStore | None = None,
     privacy_service: PrivacyService | None = None,
 ) -> FastAPI:
@@ -134,16 +146,34 @@ def create_app(
     resolved_workflow_proposal_provider = (
         workflow_proposal_provider or DeterministicWorkflowProposalProvider()
     )
+    resolved_privacy_service = privacy_service or PresidioPrivacyService()
     resolved_evidence_repository = evidence_repository or PostgresEvidenceRepository(
         resolved_settings.database_url
     )
+    resolved_draft_decision_repository = (
+        draft_decision_repository or PostgresDraftDecisionRepository(resolved_settings.database_url)
+    )
+    resolved_draft_generator: DraftGenerator
+    if draft_generator is None:
+        gateway_repository = PostgresGatewayRepository(resolved_settings.database_url)
+        resolved_draft_generator = GatewayDraftGenerator(
+            ModelGateway(
+                repository=gateway_repository,
+                privacy_service=resolved_privacy_service,
+                provider=DeterministicFakeProvider(),
+            ),
+            gateway_repository,
+        )
+    else:
+        resolved_draft_generator = draft_generator
     resolved_object_store = object_store or MinioObjectStore(resolved_settings)
-    resolved_privacy_service = privacy_service or PresidioPrivacyService()
     bearer = HTTPBearer(auto_error=False)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         yield
+        resolved_draft_generator.close()
+        resolved_draft_decision_repository.close()
         resolved_evidence_repository.close()
         resolved_workflow_candidate_repository.close()
         resolved_opportunity_repository.close()
@@ -741,6 +771,113 @@ def create_app(
             claims=request.claims,
             active_evidence=active_evidence,
         )
+
+    @app.post(
+        "/api/v1/datasets/{dataset_id}/draft-decisions/generate",
+        response_model=DraftDecisionResponse,
+        tags=["evaluation"],
+        summary="Generate one held-out draft decision with deterministic safety gates",
+    )
+    def generate_dataset_draft_decision(
+        dataset_id: UUID,
+        request: DraftDecisionRequest,
+        workspace: Annotated[WorkspaceResponse, Depends(current_workspace)],
+    ) -> DraftDecisionResponse:
+        upload = resolved_dataset_repository.get_upload(workspace.workspace_id, dataset_id)
+        if upload is None:
+            raise _resource_not_found()
+        if (
+            upload.privacy_status != "approved"
+            or upload.raw_deleted_at is None
+            or upload.content_hash is None
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Approved redacted data is required before draft evaluation",
+            )
+        context = resolved_draft_decision_repository.load_policy_context(
+            workspace_id=workspace.workspace_id,
+            dataset_id=dataset_id,
+            category_id=request.category_id,
+        )
+        if context is None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="A generated workflow candidate is required before draft evaluation",
+            )
+        ticket_id = request.ticket_id or resolved_evidence_repository.select_held_out_ticket(
+            workspace_id=workspace.workspace_id,
+            dataset_id=dataset_id,
+            category_id=request.category_id,
+        )
+        if ticket_id is None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="No held-out ticket is available for this category",
+            )
+        query, sources = resolved_evidence_repository.load_retrieval_inputs(
+            workspace_id=workspace.workspace_id,
+            dataset_id=dataset_id,
+            category_id=request.category_id,
+            ticket_id=ticket_id,
+        )
+        if query is None:
+            raise _resource_not_found()
+        try:
+            evidence_pack, selected_sources = retrieve_evidence(
+                dataset_id=dataset_id,
+                category_id=request.category_id,
+                query=query,
+                sources=sources,
+                limit=8,
+            )
+        except ValueError as error:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="No allowed train evidence is available for this category",
+            ) from error
+        if (
+            resolved_evidence_repository.get_pack(
+                workspace_id=workspace.workspace_id,
+                evidence_pack_id=evidence_pack.evidence_pack_id,
+            )
+            is None
+        ):
+            resolved_evidence_repository.save_pack(
+                workspace_id=workspace.workspace_id,
+                sources=selected_sources,
+                response=evidence_pack,
+            )
+        active_evidence = {
+            evidence_id: source.redacted_content for evidence_id, source in selected_sources.items()
+        }
+        generated = resolved_draft_generator.generate(
+            workspace_id=workspace.workspace_id,
+            context=context,
+            query=query,
+            evidence_pack=evidence_pack,
+            active_evidence=active_evidence,
+        )
+        response = decide_draft(
+            dataset_id=dataset_id,
+            category_id=request.category_id,
+            query=query,
+            evidence_pack=evidence_pack,
+            context=context,
+            generated=generated,
+            active_evidence=active_evidence,
+        )
+        existing = resolved_draft_decision_repository.get_decision(
+            workspace_id=workspace.workspace_id,
+            draft_decision_id=response.draft_decision_id,
+        )
+        if existing is not None:
+            return existing
+        resolved_draft_decision_repository.save_decision(
+            workspace_id=workspace.workspace_id,
+            response=response,
+        )
+        return response
 
     @app.get(
         "/api/v1/datasets/{dataset_id}",

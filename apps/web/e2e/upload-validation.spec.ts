@@ -64,6 +64,14 @@ test("uploads and validates the synthetic fixture through private storage", asyn
   await expect(page.locator(".score-table-wrap").getByRole("table")).toBeVisible();
   await expect(page.getByText(/train share \/ configured full-score share/).first()).toBeVisible();
 
+  await page.getByRole("button", { name: "Test one held-out ticket" }).click();
+  await expect(page.getByRole("heading", { name: "Insufficient evidence to draft" })).toBeVisible({
+    timeout: 30_000,
+  });
+  await expect(page.getByText(/expected safety outcome, not a failed answer/i)).toBeVisible();
+  await expect(page.getByText("No draft was presented as an answer.")).toBeVisible();
+  await expect(page.getByText(/policy inputs, not model probabilities/i)).toBeVisible();
+
   const developmentToolbar = page.locator("nextjs-portal");
   if ((await developmentToolbar.count()) > 0) {
     await developmentToolbar.evaluate((element) => element.remove());
