@@ -8,9 +8,21 @@ from uuid import NAMESPACE_URL, UUID, uuid5
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Response, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from resolvelab_worker.categories import (
+    EMBEDDING_VERSION,
+    CategoryPipeline,
+    category_analysis_id,
+)
 from resolvelab_worker.privacy import PresidioPrivacyService, PrivacyService, redact_csv
 
 from .auth import AuthenticatedSubject, InvalidAccessToken, JwksTokenVerifier, TokenVerifier
+from .categories import (
+    CategoryAnalysisRequest,
+    CategoryAnalysisResponse,
+    CategoryRepository,
+    PostgresCategoryRepository,
+    analysis_response,
+)
 from .config import Settings
 from .datasets import DatasetRepository, PostgresDatasetRepository
 from .evaluation import (
@@ -57,6 +69,8 @@ def create_app(
     token_verifier: TokenVerifier | None = None,
     workspace_repository: WorkspaceRepository | None = None,
     dataset_repository: DatasetRepository | None = None,
+    category_repository: CategoryRepository | None = None,
+    category_pipeline: CategoryPipeline | None = None,
     object_store: ObjectStore | None = None,
     privacy_service: PrivacyService | None = None,
 ) -> FastAPI:
@@ -73,6 +87,10 @@ def create_app(
     resolved_dataset_repository = dataset_repository or PostgresDatasetRepository(
         resolved_settings.database_url
     )
+    resolved_category_repository = category_repository or PostgresCategoryRepository(
+        resolved_settings.database_url
+    )
+    resolved_category_pipeline = category_pipeline or CategoryPipeline()
     resolved_object_store = object_store or MinioObjectStore(resolved_settings)
     resolved_privacy_service = privacy_service or PresidioPrivacyService()
     bearer = HTTPBearer(auto_error=False)
@@ -80,6 +98,7 @@ def create_app(
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         yield
+        resolved_category_repository.close()
         resolved_dataset_repository.close()
         resolved_workspace_repository.close()
 
@@ -418,6 +437,71 @@ def create_app(
             completed_at=deleted.completed_at,
             raw_object_deleted=deleted.raw_object_deleted,
         )
+
+    @app.post(
+        "/api/v1/datasets/{dataset_id}/categories/discover",
+        response_model=CategoryAnalysisResponse,
+        tags=["analysis"],
+        summary="Discover stable categories from approved redacted tickets",
+    )
+    def discover_categories(
+        dataset_id: UUID,
+        request: CategoryAnalysisRequest,
+        workspace: Annotated[WorkspaceResponse, Depends(current_workspace)],
+    ) -> CategoryAnalysisResponse:
+        upload = resolved_dataset_repository.get_upload(workspace.workspace_id, dataset_id)
+        if (
+            upload is None
+            or upload.privacy_status != "approved"
+            or upload.raw_deleted_at is None
+            or upload.content_hash is None
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Approved redacted data is required before category discovery",
+            )
+        analysis_id = category_analysis_id(
+            dataset_id=dataset_id,
+            dataset_hash=upload.content_hash,
+            split_seed=request.split_seed,
+            embedding_version=EMBEDDING_VERSION,
+        )
+        existing = resolved_category_repository.get_analysis(
+            workspace_id=workspace.workspace_id,
+            analysis_id=analysis_id,
+        )
+        if existing is not None:
+            return existing
+        tickets = resolved_category_repository.load_tickets(
+            workspace_id=workspace.workspace_id,
+            dataset_id=dataset_id,
+        )
+        cached_embeddings = resolved_category_repository.load_embeddings(
+            workspace_id=workspace.workspace_id,
+            dataset_id=dataset_id,
+            provider_version=EMBEDDING_VERSION,
+        )
+        try:
+            analysis = resolved_category_pipeline.analyse(
+                tickets=tickets,
+                dataset_id=dataset_id,
+                dataset_hash=upload.content_hash,
+                split_seed=request.split_seed,
+                cached_embeddings=cached_embeddings,
+            )
+        except ValueError as error:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail="Category discovery could not produce a stable analysis",
+            ) from error
+        response = analysis_response(dataset_id, analysis)
+        resolved_category_repository.save_analysis(
+            workspace_id=workspace.workspace_id,
+            dataset_id=dataset_id,
+            analysis=analysis,
+            response=response,
+        )
+        return response
 
     @app.get(
         "/api/v1/datasets/{dataset_id}",

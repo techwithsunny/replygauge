@@ -47,6 +47,13 @@ test("uploads and validates the synthetic fixture through private storage", asyn
   await expect(page.getByRole("heading", { name: "Privacy approval recorded" })).toBeVisible();
   await expect(page.getByText(/raw upload has already been deleted/)).toBeVisible();
 
+  await page.getByRole("button", { name: "Discover categories" }).click();
+  await expect(page.getByRole("heading", { name: "Discovered taxonomy" })).toBeVisible({
+    timeout: 30_000,
+  });
+  await expect(page.getByText(/train tickets only/).first()).toBeVisible();
+  await expect(page.getByText(/Password Access Issue/).first()).toBeVisible();
+
   const developmentToolbar = page.locator("nextjs-portal");
   if ((await developmentToolbar.count()) > 0) {
     await developmentToolbar.evaluate((element) => element.remove());

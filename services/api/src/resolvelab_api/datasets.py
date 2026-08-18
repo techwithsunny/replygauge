@@ -347,6 +347,16 @@ class PostgresDatasetRepository:
             )
             if invalidates_privacy:
                 connection.execute(
+                    "DELETE FROM application.category_analyses "
+                    "WHERE workspace_id = %s AND dataset_id = %s",
+                    (workspace_id, dataset_id),
+                )
+                connection.execute(
+                    "DELETE FROM application.embedding_cache "
+                    "WHERE workspace_id = %s AND dataset_id = %s",
+                    (workspace_id, dataset_id),
+                )
+                connection.execute(
                     "DELETE FROM application.tickets WHERE workspace_id = %s AND dataset_id = %s",
                     (workspace_id, dataset_id),
                 )
@@ -368,6 +378,7 @@ class PostgresDatasetRepository:
         subject_header = mapping.get("subject")
         reply_header = mapping.get("agent_reply")
         resolution_header = mapping.get("resolution_text")
+        category_header = mapping.get("category")
         canonical_headers = set(mapping.values())
         with self._pool.connection() as connection, connection.transaction():
             self._set_workspace_context(connection, workspace_id)
@@ -400,6 +411,16 @@ class PostgresDatasetRepository:
             if updated.rowcount != 1:
                 return False
             connection.execute(
+                "DELETE FROM application.category_analyses "
+                "WHERE workspace_id = %s AND dataset_id = %s",
+                (workspace_id, dataset_id),
+            )
+            connection.execute(
+                "DELETE FROM application.embedding_cache "
+                "WHERE workspace_id = %s AND dataset_id = %s",
+                (workspace_id, dataset_id),
+            )
+            connection.execute(
                 "DELETE FROM application.tickets WHERE workspace_id = %s AND dataset_id = %s",
                 (workspace_id, dataset_id),
             )
@@ -415,9 +436,10 @@ class PostgresDatasetRepository:
                       body,
                       agent_reply,
                       resolution_text,
+                      historical_category,
                       metadata_json
                     )
-                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                     """,
                     (
                         (
@@ -429,6 +451,7 @@ class PostgresDatasetRepository:
                             row[body_header],
                             row.get(reply_header) if reply_header else None,
                             row.get(resolution_header) if resolution_header else None,
+                            row.get(category_header) if category_header else None,
                             Jsonb(
                                 {
                                     header: value
@@ -572,6 +595,16 @@ class PostgresDatasetRepository:
         with self._pool.connection() as connection, connection.transaction():
             self._set_workspace_context(connection, workspace_id)
             connection.execute(
+                "DELETE FROM application.category_analyses "
+                "WHERE workspace_id = %s AND dataset_id = %s",
+                (workspace_id, dataset_id),
+            )
+            connection.execute(
+                "DELETE FROM application.embedding_cache "
+                "WHERE workspace_id = %s AND dataset_id = %s",
+                (workspace_id, dataset_id),
+            )
+            connection.execute(
                 "DELETE FROM application.tickets WHERE workspace_id = %s AND dataset_id = %s",
                 (workspace_id, dataset_id),
             )
@@ -593,6 +626,16 @@ class PostgresDatasetRepository:
         self._ensure_open()
         with self._pool.connection() as connection, connection.transaction():
             self._set_workspace_context(connection, workspace_id)
+            connection.execute(
+                "DELETE FROM application.category_analyses "
+                "WHERE workspace_id = %s AND dataset_id = %s",
+                (workspace_id, dataset_id),
+            )
+            connection.execute(
+                "DELETE FROM application.embedding_cache "
+                "WHERE workspace_id = %s AND dataset_id = %s",
+                (workspace_id, dataset_id),
+            )
             connection.execute(
                 "DELETE FROM application.tickets WHERE workspace_id = %s AND dataset_id = %s",
                 (workspace_id, dataset_id),

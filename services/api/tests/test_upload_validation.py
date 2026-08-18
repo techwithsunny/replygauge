@@ -4,11 +4,12 @@ import json
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from io import StringIO
-from uuid import UUID
+from uuid import NAMESPACE_URL, UUID, uuid5
 
 import pytest
 from httpx import ASGITransport, AsyncClient
 from resolvelab_api.auth import AuthenticatedSubject, InvalidAccessToken
+from resolvelab_api.categories import CategoryAnalysisResponse
 from resolvelab_api.datasets import DatasetDeletionRecord, PrivacyApprovalRecord, UploadDataset
 from resolvelab_api.ingestion import escape_spreadsheet_formula, validate_csv
 from resolvelab_api.main import create_app
@@ -18,6 +19,7 @@ from resolvelab_api.object_storage import (
     StoredObjectMetadata,
 )
 from resolvelab_api.workspaces import WorkspaceResponse
+from resolvelab_worker.categories import CategoryAnalysis, RedactedTicket
 from resolvelab_worker.privacy import DeterministicPrivacyService
 
 WORKSPACE_A = UUID("10000000-0000-4000-8000-000000000001")
@@ -258,6 +260,59 @@ class InMemoryObjectStore:
         self.objects.pop(object_key, None)
 
 
+class InMemoryCategoryRepository:
+    def __init__(self, datasets: InMemoryDatasetRepository) -> None:
+        self.datasets = datasets
+        self.embeddings: dict[str, tuple[float, ...]] = {}
+        self.analyses: dict[UUID, CategoryAnalysisResponse] = {}
+
+    def load_tickets(self, *, workspace_id: UUID, dataset_id: UUID) -> tuple[RedactedTicket, ...]:
+        upload = self.datasets.get_upload(workspace_id, dataset_id)
+        if upload is None:
+            return ()
+        return tuple(
+            RedactedTicket(
+                ticket_id=uuid5(
+                    NAMESPACE_URL, f"resolvelab:{dataset_id}:redacted-row:{row_number}"
+                ),
+                subject=row.get("subject", ""),
+                body=row["body"],
+                historical_category=row.get("category") or None,
+                source_ticket_id=row.get("ticket_id") or None,
+            )
+            for row_number, row in enumerate(self.datasets.redacted_rows[dataset_id], start=1)
+        )
+
+    def load_embeddings(
+        self, *, workspace_id: UUID, dataset_id: UUID, provider_version: str
+    ) -> dict[str, tuple[float, ...]]:
+        del workspace_id, dataset_id, provider_version
+        return dict(self.embeddings)
+
+    def get_analysis(
+        self, *, workspace_id: UUID, analysis_id: UUID
+    ) -> CategoryAnalysisResponse | None:
+        del workspace_id
+        return self.analyses.get(analysis_id)
+
+    def save_analysis(
+        self,
+        *,
+        workspace_id: UUID,
+        dataset_id: UUID,
+        analysis: CategoryAnalysis,
+        response: CategoryAnalysisResponse,
+    ) -> None:
+        del workspace_id, dataset_id
+        self.embeddings.update(
+            {item.text_hash: item.vector for item in analysis.embeddings_to_cache}
+        )
+        self.analyses[analysis.analysis_id] = response
+
+    def close(self) -> None:
+        pass
+
+
 def synthetic_csv(*, row_count: int = 100, formula: bool = False) -> bytes:
     output = StringIO()
     writer = csv.writer(output, lineterminator="\n")
@@ -464,12 +519,14 @@ async def test_upload_intent_rejects_unsupported_type_and_declared_size(
 @pytest.mark.anyio
 async def test_privacy_scan_returns_only_redacted_examples_and_counts() -> None:
     datasets = InMemoryDatasetRepository()
+    categories = InMemoryCategoryRepository(datasets)
     objects = InMemoryObjectStore()
     canary = "privacy-canary@example.invalid"
     app = create_app(
         token_verifier=FakeTokenVerifier(),
         workspace_repository=InMemoryWorkspaceRepository(),
         dataset_repository=datasets,
+        category_repository=categories,
         object_store=objects,
         privacy_service=DeterministicPrivacyService({canary: "email"}),
     )
@@ -503,6 +560,11 @@ async def test_privacy_scan_returns_only_redacted_examples_and_counts() -> None:
                 "accept_residual_risk": True,
             },
         )
+        premature_discovery = await client.post(
+            f"/api/v1/datasets/{dataset_id}/categories/discover",
+            headers={"Authorization": "Bearer owner-a-token"},
+            json={"split_seed": 20_260_817},
+        )
         scanned = await client.post(
             f"/api/v1/datasets/{dataset_id}/privacy/scan",
             headers={"Authorization": "Bearer owner-a-token"},
@@ -516,6 +578,16 @@ async def test_privacy_scan_returns_only_redacted_examples_and_counts() -> None:
                 "confirm_redacted_preview": True,
                 "accept_residual_risk": True,
             },
+        )
+        discovered = await client.post(
+            f"/api/v1/datasets/{dataset_id}/categories/discover",
+            headers={"Authorization": "Bearer owner-a-token"},
+            json={"split_seed": 20_260_817},
+        )
+        repeated_discovery = await client.post(
+            f"/api/v1/datasets/{dataset_id}/categories/discover",
+            headers={"Authorization": "Bearer owner-a-token"},
+            json={"split_seed": 20_260_817},
         )
         redacted_snapshot = str(datasets.redacted_rows[dataset_id])
         cross_workspace = await client.post(
@@ -535,6 +607,7 @@ async def test_privacy_scan_returns_only_redacted_examples_and_counts() -> None:
 
     assert validated.status_code == 200
     assert premature_approval.status_code == 409
+    assert premature_discovery.status_code == 409
     assert scanned.status_code == 200
     assert scanned.json()["entity_counts"] == {"email": 1}
     assert canary not in scanned.text
@@ -543,6 +616,11 @@ async def test_privacy_scan_returns_only_redacted_examples_and_counts() -> None:
     assert approved.status_code == 200
     assert approved.json()["approver_user_id"] == "owner-a"
     assert approved.json()["dataset_hash"] == validated.json()["content_hash"]
+    assert discovered.status_code == 200
+    assert discovered.json() == repeated_discovery.json()
+    assert sum(discovered.json()["split"].values()) == 100
+    assert "train tickets only" in discovered.json()["methodology_note"]
+    assert discovered.json()["categories"]
     assert datasets.approvals[0].redaction_version == "presidio-regex-v1"
     assert objects.objects == {}
     assert cross_workspace.status_code == 404

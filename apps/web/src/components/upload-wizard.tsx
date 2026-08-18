@@ -24,6 +24,7 @@ type WizardState =
   | "validating"
   | "scanning"
   | "approving"
+  | "analyzing"
   | "deleting"
   | "deleted"
   | "result"
@@ -92,6 +93,37 @@ interface DatasetDeletionReport {
   readonly backup_erasure: string;
 }
 
+interface CategoryAnalysisReport {
+  readonly analysis_id: string;
+  readonly dataset_id: string;
+  readonly status: "completed";
+  readonly split_seed: number;
+  readonly split: {
+    readonly train: number;
+    readonly validation: number;
+    readonly test: number;
+  };
+  readonly embedding_version: string;
+  readonly naming_version: string;
+  readonly stability_score: number;
+  readonly methodology_note: string;
+  readonly categories: readonly {
+    readonly category_id: string;
+    readonly name: string;
+    readonly disposition: "stable" | "human_review";
+    readonly ticket_count: number;
+    readonly train_count: number;
+    readonly validation_count: number;
+    readonly test_count: number;
+    readonly stability_score: number;
+    readonly historical_labels: readonly { readonly label: string; readonly train_count: number }[];
+    readonly representative_evidence: readonly {
+      readonly ticket_id: string;
+      readonly redacted_text: string;
+    }[];
+  }[];
+}
+
 export function UploadWizard() {
   const inputId = useId();
   const [file, setFile] = useState<File | null>(null);
@@ -103,6 +135,7 @@ export function UploadWizard() {
   const [approval, setApproval] = useState<PrivacyApprovalReport | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deletion, setDeletion] = useState<DatasetDeletionReport | null>(null);
+  const [analysis, setAnalysis] = useState<CategoryAnalysisReport | null>(null);
   const [approvalChecks, setApprovalChecks] = useState({
     mapping: false,
     preview: false,
@@ -126,6 +159,7 @@ export function UploadWizard() {
     setApproval(null);
     setConfirmDelete(false);
     setDeletion(null);
+    setAnalysis(null);
     setApprovalChecks({ mapping: false, preview: false, residualRisk: false });
     datasetId.current = null;
     idempotencyKey.current = `upload-${crypto.randomUUID()}`;
@@ -304,6 +338,7 @@ export function UploadWizard() {
       setMapping({});
       setPrivacy(null);
       setApproval(null);
+      setAnalysis(null);
       setConfirmDelete(false);
       datasetId.current = null;
       setState("deleted");
@@ -311,6 +346,32 @@ export function UploadWizard() {
     } catch (error) {
       setState("error");
       setMessage(error instanceof Error ? error.message : "Dataset deletion could not complete.");
+    }
+  }
+
+  async function discoverCategories() {
+    if (!datasetId.current || !approval) return;
+    setState("analyzing");
+    setMessage("Discovering categories from train tickets and checking stability…");
+    try {
+      const response = await fetch(
+        `/api/private/datasets/${datasetId.current}/categories/discover`,
+        {
+          body: JSON.stringify({ split_seed: 20_260_817 }),
+          headers: { "Content-Type": "application/json" },
+          method: "POST",
+        },
+      );
+      const parsed = parseCategoryAnalysisReport(await response.json());
+      if (!response.ok || !parsed) {
+        throw new Error("ResolveLab could not complete category discovery. Try again.");
+      }
+      setAnalysis(parsed);
+      setState("result");
+      setMessage("Category discovery completed from the approved redacted dataset.");
+    } catch (error) {
+      setState("error");
+      setMessage(error instanceof Error ? error.message : "Category discovery could not complete.");
     }
   }
 
@@ -583,6 +644,27 @@ export function UploadWizard() {
                   </p>
                 </div>
               </div>
+              <div className="category-analysis-action">
+                <div>
+                  <h3>Discover repetitive categories</h3>
+                  <p>
+                    Build a deterministic train/validation/test split, fit the taxonomy on train
+                    tickets only, and retain redacted evidence for every category.
+                  </p>
+                </div>
+                <button
+                  className="button button-primary"
+                  disabled={state === "analyzing" || analysis !== null}
+                  onClick={discoverCategories}
+                  type="button"
+                >
+                  {state === "analyzing"
+                    ? "Discovering…"
+                    : analysis
+                      ? "Analysis complete"
+                      : "Discover categories"}
+                </button>
+              </div>
               <div className="dataset-delete-control">
                 <div>
                   <h3>Delete this dataset</h3>
@@ -694,6 +776,73 @@ export function UploadWizard() {
           </footer>
         </section>
       ) : null}
+
+      {analysis ? (
+        <section className="category-pipeline-report" aria-labelledby="category-report-title">
+          <header>
+            <div>
+              <span className="data-label">WP‑3.1 pipeline evidence</span>
+              <h2 id="category-report-title">Discovered taxonomy</h2>
+              <p>{analysis.methodology_note}</p>
+            </div>
+            <span className="validation-status validation-status-valid">Completed</span>
+          </header>
+          <dl className="category-run-ledger">
+            <div>
+              <dt>Split</dt>
+              <dd>
+                {analysis.split.train} / {analysis.split.validation} / {analysis.split.test}
+              </dd>
+            </div>
+            <div>
+              <dt>Seed</dt>
+              <dd>{analysis.split_seed}</dd>
+            </div>
+            <div>
+              <dt>Stability</dt>
+              <dd>{analysis.stability_score.toFixed(2)}</dd>
+            </div>
+            <div>
+              <dt>Categories</dt>
+              <dd>{analysis.categories.length}</dd>
+            </div>
+          </dl>
+          <div className="discovered-category-list">
+            {analysis.categories.map((category) => (
+              <article key={category.category_id}>
+                <header>
+                  <div>
+                    <h3>{category.name}</h3>
+                    <p>
+                      {category.ticket_count} tickets · {category.train_count} train ·{" "}
+                      {category.test_count} held out
+                    </p>
+                  </div>
+                  <span
+                    className={`validation-status validation-status-${
+                      category.disposition === "stable" ? "valid" : "invalid"
+                    }`}
+                  >
+                    {category.disposition === "stable" ? "Stable" : "Human review"}
+                  </span>
+                </header>
+                <p className="historical-labels">
+                  Historical labels:{" "}
+                  {category.historical_labels.map((item) => item.label).join(", ") || "Unavailable"}
+                </p>
+                {category.representative_evidence[0] ? (
+                  <blockquote>{category.representative_evidence[0].redacted_text}</blockquote>
+                ) : null}
+              </article>
+            ))}
+          </div>
+          <footer>
+            Embeddings <code>{analysis.embedding_version}</code> · Naming{" "}
+            <code>{analysis.naming_version}</code>. Representative evidence is redacted and selected
+            from train tickets only.
+          </footer>
+        </section>
+      ) : null}
     </div>
   );
 }
@@ -786,6 +935,54 @@ function parseDatasetDeletionReport(value: unknown): DatasetDeletionReport | nul
     return null;
   }
   return value as unknown as DatasetDeletionReport;
+}
+
+function parseCategoryAnalysisReport(value: unknown): CategoryAnalysisReport | null {
+  if (!isRecord(value) || value.status !== "completed") return null;
+  if (
+    typeof value.analysis_id !== "string" ||
+    typeof value.dataset_id !== "string" ||
+    typeof value.split_seed !== "number" ||
+    !isRecord(value.split) ||
+    typeof value.split.train !== "number" ||
+    typeof value.split.validation !== "number" ||
+    typeof value.split.test !== "number" ||
+    typeof value.embedding_version !== "string" ||
+    typeof value.naming_version !== "string" ||
+    typeof value.stability_score !== "number" ||
+    typeof value.methodology_note !== "string" ||
+    !Array.isArray(value.categories) ||
+    !value.categories.every(isDiscoveredCategory)
+  ) {
+    return null;
+  }
+  return value as unknown as CategoryAnalysisReport;
+}
+
+function isDiscoveredCategory(value: unknown): boolean {
+  return (
+    isRecord(value) &&
+    typeof value.category_id === "string" &&
+    typeof value.name === "string" &&
+    (value.disposition === "stable" || value.disposition === "human_review") &&
+    typeof value.ticket_count === "number" &&
+    typeof value.train_count === "number" &&
+    typeof value.validation_count === "number" &&
+    typeof value.test_count === "number" &&
+    typeof value.stability_score === "number" &&
+    Array.isArray(value.historical_labels) &&
+    value.historical_labels.every(
+      (item) =>
+        isRecord(item) && typeof item.label === "string" && typeof item.train_count === "number",
+    ) &&
+    Array.isArray(value.representative_evidence) &&
+    value.representative_evidence.every(
+      (item) =>
+        isRecord(item) &&
+        typeof item.ticket_id === "string" &&
+        typeof item.redacted_text === "string",
+    )
+  );
 }
 
 function isValidationIssue(value: unknown): value is ValidationIssue {
