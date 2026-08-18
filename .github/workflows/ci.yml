@@ -66,8 +66,19 @@ jobs:
       - name: Run unit tests
         run: pnpm run test
 
+      - name: Start Temporal for durability tests
+        env:
+          BETTER_AUTH_SECRET: temporal-ci-compose-only
+        run: docker compose up --detach --wait temporal
+
       - name: Run integration tests
         run: pnpm run test:integration
+
+      - name: Stop Temporal
+        if: always()
+        env:
+          BETTER_AUTH_SECRET: temporal-ci-compose-only
+        run: docker compose down
 
   product-e2e:
     name: Public and private journeys in Chromium
