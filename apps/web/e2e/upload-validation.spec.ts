@@ -38,7 +38,14 @@ test("uploads and validates the synthetic fixture through private storage", asyn
   });
   await expect(page.getByText(/cannot guarantee that all sensitive data was found/i)).toBeVisible();
   await expect(page.getByText("email", { exact: true })).toBeVisible();
-  await expect(page.getByText(/Analysis remains locked until explicit approval/)).toBeVisible();
+  await expect(page.getByText(/Analysis remains locked until approval is recorded/)).toBeVisible();
+
+  await page.getByLabel("I reviewed the canonical column mapping.").check();
+  await page.getByLabel("I reviewed the redacted examples and aggregate counts.").check();
+  await page.getByLabel("I understand automated detection may miss sensitive data.").check();
+  await page.getByRole("button", { name: "Approve privacy review" }).click();
+  await expect(page.getByRole("heading", { name: "Privacy approval recorded" })).toBeVisible();
+  await expect(page.getByText(/raw deletion enforcement still follows in WP‑2.5/)).toBeVisible();
 
   const developmentToolbar = page.locator("nextjs-portal");
   if ((await developmentToolbar.count()) > 0) {
@@ -50,4 +57,9 @@ test("uploads and validates the synthetic fixture through private storage", asyn
     body: screenshot,
     contentType: "image/png",
   });
+
+  await page.getByLabel("Ticket ID").selectOption("");
+  await page.getByRole("button", { name: "Revalidate mapping" }).click();
+  await expect(page.getByRole("heading", { name: "Privacy approval recorded" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Scan and redact" })).toBeVisible();
 });

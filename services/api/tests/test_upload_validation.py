@@ -1,4 +1,6 @@
 import csv
+import hashlib
+import json
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from io import StringIO
@@ -7,7 +9,7 @@ from uuid import UUID
 import pytest
 from httpx import ASGITransport, AsyncClient
 from resolvelab_api.auth import AuthenticatedSubject, InvalidAccessToken
-from resolvelab_api.datasets import UploadDataset
+from resolvelab_api.datasets import PrivacyApprovalRecord, UploadDataset
 from resolvelab_api.ingestion import escape_spreadsheet_formula, validate_csv
 from resolvelab_api.main import create_app
 from resolvelab_api.object_storage import (
@@ -56,6 +58,7 @@ class InMemoryDatasetRepository:
         self.uploads: dict[UUID, UploadDataset] = {}
         self.reports: dict[UUID, dict[str, object]] = {}
         self.redacted_rows: dict[UUID, tuple[dict[str, str], ...]] = {}
+        self.approvals: list[PrivacyApprovalRecord] = []
 
     def create_upload(
         self,
@@ -110,12 +113,24 @@ class InMemoryDatasetRepository:
         assert isinstance(mapping, dict)
         assert isinstance(content_hash, str)
         assert isinstance(validation_status, str)
+        invalidates_privacy = (
+            upload.content_hash != content_hash
+            or upload.mapping != mapping
+            or validation_status != "valid"
+        )
         self.uploads[dataset_id] = replace(
             upload,
             content_hash=content_hash,
             mapping=mapping,
             validation_status=validation_status,
+            privacy_status="pending" if invalidates_privacy else upload.privacy_status,
+            redaction_version=None if invalidates_privacy else upload.redaction_version,
+            privacy_scan_mapping_hash=(
+                None if invalidates_privacy else upload.privacy_scan_mapping_hash
+            ),
         )
+        if invalidates_privacy:
+            self.redacted_rows.pop(dataset_id, None)
         return True
 
     def save_privacy_scan(self, **values: object) -> bool:
@@ -132,9 +147,36 @@ class InMemoryDatasetRepository:
         self.redacted_rows[dataset_id] = rows
         self.reports[dataset_id] = report
         self.uploads[dataset_id] = replace(
-            self.uploads[dataset_id], privacy_status="awaiting_approval"
+            self.uploads[dataset_id],
+            privacy_status="awaiting_approval",
+            redaction_version=str(values["detector_version"]),
+            privacy_scan_mapping_hash=_mapping_hash(values["mapping"]),
         )
         return True
+
+    def approve_privacy(
+        self, *, workspace_id: UUID, dataset_id: UUID, approver_user_id: str
+    ) -> PrivacyApprovalRecord | None:
+        upload = self.get_upload(workspace_id, dataset_id)
+        if (
+            upload is None
+            or upload.privacy_status != "awaiting_approval"
+            or upload.content_hash is None
+            or upload.redaction_version is None
+            or upload.privacy_scan_mapping_hash != _mapping_hash(upload.mapping)
+        ):
+            return None
+        approval = PrivacyApprovalRecord(
+            dataset_id=dataset_id,
+            approved_at=datetime.now(UTC),
+            approver_user_id=approver_user_id,
+            dataset_hash=upload.content_hash,
+            mapping_hash=upload.privacy_scan_mapping_hash,
+            redaction_version=upload.redaction_version,
+        )
+        self.approvals.append(approval)
+        self.uploads[dataset_id] = replace(upload, privacy_status="approved")
+        return approval
 
     def close(self) -> None:
         pass
@@ -412,10 +454,43 @@ async def test_privacy_scan_returns_only_redacted_examples_and_counts() -> None:
             headers={"Authorization": "Bearer owner-a-token"},
             json={"column_mapping": {}},
         )
+        premature_approval = await client.post(
+            f"/api/v1/datasets/{dataset_id}/privacy/approve",
+            headers={"Authorization": "Bearer owner-a-token"},
+            json={
+                "confirm_mapping": True,
+                "confirm_redacted_preview": True,
+                "accept_residual_risk": True,
+            },
+        )
         scanned = await client.post(
             f"/api/v1/datasets/{dataset_id}/privacy/scan",
             headers={"Authorization": "Bearer owner-a-token"},
             json={"acknowledge_synthetic_only": True},
+        )
+        approved = await client.post(
+            f"/api/v1/datasets/{dataset_id}/privacy/approve",
+            headers={"Authorization": "Bearer owner-a-token"},
+            json={
+                "confirm_mapping": True,
+                "confirm_redacted_preview": True,
+                "accept_residual_risk": True,
+            },
+        )
+        redacted_snapshot = str(datasets.redacted_rows[dataset_id])
+        changed_mapping = await client.post(
+            f"/api/v1/datasets/{dataset_id}/validate",
+            headers={"Authorization": "Bearer owner-a-token"},
+            json={"column_mapping": {"body": "body"}},
+        )
+        stale_approval = await client.post(
+            f"/api/v1/datasets/{dataset_id}/privacy/approve",
+            headers={"Authorization": "Bearer owner-a-token"},
+            json={
+                "confirm_mapping": True,
+                "confirm_redacted_preview": True,
+                "accept_residual_risk": True,
+            },
         )
         cross_workspace = await client.post(
             f"/api/v1/datasets/{dataset_id}/privacy/scan",
@@ -424,9 +499,23 @@ async def test_privacy_scan_returns_only_redacted_examples_and_counts() -> None:
         )
 
     assert validated.status_code == 200
+    assert premature_approval.status_code == 409
     assert scanned.status_code == 200
     assert scanned.json()["entity_counts"] == {"email": 1}
     assert canary not in scanned.text
     assert "cannot guarantee" in scanned.json()["warning"]
-    assert canary not in str(datasets.redacted_rows[dataset_id])
+    assert canary not in redacted_snapshot
+    assert approved.status_code == 200
+    assert approved.json()["approver_user_id"] == "owner-a"
+    assert approved.json()["dataset_hash"] == validated.json()["content_hash"]
+    assert datasets.approvals[0].redaction_version == "presidio-regex-v1"
+    assert changed_mapping.status_code == 200
+    assert datasets.uploads[dataset_id].privacy_status == "pending"
+    assert stale_approval.status_code == 409
     assert cross_workspace.status_code == 404
+
+
+def _mapping_hash(value: object) -> str:
+    assert isinstance(value, dict)
+    payload = json.dumps(value, sort_keys=True, separators=(",", ":")).encode()
+    return hashlib.sha256(payload).hexdigest()

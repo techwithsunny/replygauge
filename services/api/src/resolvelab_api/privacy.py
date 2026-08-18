@@ -1,5 +1,6 @@
 """Wire-safe privacy scan contracts."""
 
+from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -30,3 +31,20 @@ class PrivacyScanResponse(StrictPrivacyModel):
     warning: Literal[
         "Automated detection reduces risk but cannot guarantee that all sensitive data was found."
     ] = "Automated detection reduces risk but cannot guarantee that all sensitive data was found."
+
+
+class PrivacyApprovalRequest(StrictPrivacyModel):
+    confirm_mapping: Literal[True]
+    confirm_redacted_preview: Literal[True]
+    accept_residual_risk: Literal[True]
+
+
+class PrivacyApprovalResponse(StrictPrivacyModel):
+    contract_version: Literal["1.0.0"] = "1.0.0"
+    dataset_id: UUID
+    status: Literal["approved"] = "approved"
+    approved_at: datetime
+    approver_user_id: Annotated[str, Field(min_length=1, max_length=255)]
+    dataset_hash: Annotated[str, Field(pattern=r"^[a-f0-9]{64}$")]
+    mapping_hash: Annotated[str, Field(pattern=r"^[a-f0-9]{64}$")]
+    redaction_version: Annotated[str, Field(min_length=1, max_length=80)]
