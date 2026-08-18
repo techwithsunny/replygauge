@@ -8,6 +8,7 @@ import {
   type OpportunityScoringReport,
   type WorkflowCandidateGenerationReport,
 } from "./category-explorer";
+import { EvaluationDashboard } from "./evaluation-dashboard";
 
 const maximumBytes = 10 * 1024 * 1024;
 const canonicalFields = [
@@ -817,6 +818,14 @@ export function UploadWizard() {
           key={scoring?.scoring_id ?? analysis.analysis_id}
           onBuildRecommendations={buildRecommendations}
           scoring={scoring}
+        />
+      ) : null}
+
+      {generation && datasetId.current ? (
+        <EvaluationDashboard
+          datasetId={datasetId.current}
+          generationId={generation.generation_id}
+          key={generation.generation_id}
         />
       ) : null}
     </div>
