@@ -52,6 +52,15 @@ from .evidence import (
     verify_citations,
 )
 from .health import DependencyProbe, HealthResponse, probe_dependencies
+from .held_out_evaluation import (
+    DeterministicRuleReplyJudge,
+    HeldOutEvaluationRepository,
+    HeldOutEvaluationRequest,
+    HeldOutEvaluationResponse,
+    PostgresHeldOutEvaluationRepository,
+    ReplyJudge,
+    evaluate_held_out,
+)
 from .ingestion import (
     MAXIMUM_UPLOAD_BYTES,
     RAW_DELETE_DEADLINE_HOURS,
@@ -116,6 +125,8 @@ def create_app(
     evidence_repository: EvidenceRepository | None = None,
     draft_decision_repository: DraftDecisionRepository | None = None,
     draft_generator: DraftGenerator | None = None,
+    held_out_evaluation_repository: HeldOutEvaluationRepository | None = None,
+    reply_judge: ReplyJudge | None = None,
     object_store: ObjectStore | None = None,
     privacy_service: PrivacyService | None = None,
 ) -> FastAPI:
@@ -166,12 +177,19 @@ def create_app(
         )
     else:
         resolved_draft_generator = draft_generator
+    resolved_held_out_evaluation_repository = (
+        held_out_evaluation_repository
+        or PostgresHeldOutEvaluationRepository(resolved_settings.database_url)
+    )
+    resolved_reply_judge = reply_judge or DeterministicRuleReplyJudge()
     resolved_object_store = object_store or MinioObjectStore(resolved_settings)
     bearer = HTTPBearer(auto_error=False)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         yield
+        resolved_reply_judge.close()
+        resolved_held_out_evaluation_repository.close()
         resolved_draft_generator.close()
         resolved_draft_decision_repository.close()
         resolved_evidence_repository.close()
@@ -874,6 +892,64 @@ def create_app(
         if existing is not None:
             return existing
         resolved_draft_decision_repository.save_decision(
+            workspace_id=workspace.workspace_id,
+            response=response,
+        )
+        return response
+
+    @app.post(
+        "/api/v1/datasets/{dataset_id}/held-out-evaluations",
+        response_model=HeldOutEvaluationResponse,
+        tags=["evaluation"],
+        summary="Evaluate a workflow candidate against the test split",
+    )
+    def create_held_out_evaluation(
+        dataset_id: UUID,
+        request: HeldOutEvaluationRequest,
+        workspace: Annotated[WorkspaceResponse, Depends(current_workspace)],
+    ) -> HeldOutEvaluationResponse:
+        upload = resolved_dataset_repository.get_upload(workspace.workspace_id, dataset_id)
+        if upload is None:
+            raise _resource_not_found()
+        if (
+            upload.privacy_status != "approved"
+            or upload.raw_deleted_at is None
+            or upload.content_hash is None
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Approved redacted data is required before held-out evaluation",
+            )
+        inputs = resolved_held_out_evaluation_repository.load_inputs(
+            workspace_id=workspace.workspace_id,
+            dataset_id=dataset_id,
+            generation_id=request.generation_id,
+        )
+        if inputs is None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="A generated workflow candidate is required before held-out evaluation",
+            )
+        context, cases = inputs
+        try:
+            response = evaluate_held_out(
+                context=context,
+                cases=cases,
+                request=request,
+                judge=resolved_reply_judge,
+            )
+        except ValueError as error:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=str(error),
+            ) from error
+        existing = resolved_held_out_evaluation_repository.get_evaluation(
+            workspace_id=workspace.workspace_id,
+            evaluation_id=response.evaluation_id,
+        )
+        if existing is not None:
+            return existing
+        resolved_held_out_evaluation_repository.save_evaluation(
             workspace_id=workspace.workspace_id,
             response=response,
         )

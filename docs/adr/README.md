@@ -26,6 +26,7 @@ Architecture decision records (ADRs) capture choices that are expensive to rever
 | [0018](0018-governed-model-gateway.md)                | Governed provider-neutral model gateway             | Accepted |
 | [0019](0019-train-only-evidence-citations.md)         | Train-only evidence retrieval and citation checks   | Accepted |
 | [0020](0020-deterministic-draft-decision-policy.md)   | Deterministic draft, abstain, and review policy     | Accepted |
+| [0021](0021-held-out-evaluation-metrics.md)           | Reproducible held-out evaluation metrics            | Accepted |
 
 ## Record format
 
@@ -96,6 +97,10 @@ citation resolution, and deterministic unsupported-claim checks in
 WP-4.3 records independent confidence-rubric calculation, mandatory-risk overrides, safe
 abstention, and active-citation reconstruction in
 [ADR-0020](0020-deterministic-draft-decision-policy.md).
+
+WP-4.4 records test-only evaluation, metric formulas and availability states, the separate judge
+boundary, and immutable baseline-versus-candidate configuration in
+[ADR-0021](0021-held-out-evaluation-metrics.md).
 
 ## Specification deviations
 
