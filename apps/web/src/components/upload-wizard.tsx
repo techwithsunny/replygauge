@@ -18,7 +18,8 @@ const canonicalFields = [
   ["knowledge_refs", "Knowledge references"],
 ] as const;
 
-type WizardState = "idle" | "uploading" | "validating" | "scanning" | "result" | "error";
+type WizardState =
+  "idle" | "uploading" | "validating" | "scanning" | "approving" | "result" | "error";
 
 interface UploadIntent {
   readonly dataset_id: string;
@@ -64,6 +65,16 @@ interface PrivacyScanReport {
   readonly warning: string;
 }
 
+interface PrivacyApprovalReport {
+  readonly dataset_id: string;
+  readonly status: "approved";
+  readonly approved_at: string;
+  readonly approver_user_id: string;
+  readonly dataset_hash: string;
+  readonly mapping_hash: string;
+  readonly redaction_version: string;
+}
+
 export function UploadWizard() {
   const inputId = useId();
   const [file, setFile] = useState<File | null>(null);
@@ -72,6 +83,12 @@ export function UploadWizard() {
   const [report, setReport] = useState<ValidationReport | null>(null);
   const [mapping, setMapping] = useState<Record<string, string>>({});
   const [privacy, setPrivacy] = useState<PrivacyScanReport | null>(null);
+  const [approval, setApproval] = useState<PrivacyApprovalReport | null>(null);
+  const [approvalChecks, setApprovalChecks] = useState({
+    mapping: false,
+    preview: false,
+    residualRisk: false,
+  });
   const datasetId = useRef<string | null>(null);
   const idempotencyKey = useRef(`upload-${crypto.randomUUID()}`);
 
@@ -87,6 +104,8 @@ export function UploadWizard() {
     setReport(null);
     setMapping({});
     setPrivacy(null);
+    setApproval(null);
+    setApprovalChecks({ mapping: false, preview: false, residualRisk: false });
     datasetId.current = null;
     idempotencyKey.current = `upload-${crypto.randomUUID()}`;
     setMessage("");
@@ -165,6 +184,8 @@ export function UploadWizard() {
     }
     setReport(parsed);
     setPrivacy(null);
+    setApproval(null);
+    setApprovalChecks({ mapping: false, preview: false, residualRisk: false });
     setMapping({ ...parsed.applied_mapping });
     setState("result");
     setMessage(
@@ -189,6 +210,8 @@ export function UploadWizard() {
         throw new Error("ResolveLab could not complete the privacy scan. Try again.");
       }
       setPrivacy(parsed);
+      setApproval(null);
+      setApprovalChecks({ mapping: false, preview: false, residualRisk: false });
       setState("result");
       setMessage(
         "Sensitive-data canaries were replaced. Human privacy approval is still required.",
@@ -197,6 +220,37 @@ export function UploadWizard() {
       setState("error");
       setMessage(
         error instanceof Error ? error.message : "The privacy scan could not be completed.",
+      );
+    }
+  }
+
+  async function approvePrivacy() {
+    if (!datasetId.current || !privacy) return;
+    setState("approving");
+    setMessage("Recording approval against the current hashes and detector version…");
+    try {
+      const response = await fetch(`/api/private/datasets/${datasetId.current}/privacy/approve`, {
+        body: JSON.stringify({
+          confirm_mapping: approvalChecks.mapping,
+          confirm_redacted_preview: approvalChecks.preview,
+          accept_residual_risk: approvalChecks.residualRisk,
+        }),
+        headers: { "Content-Type": "application/json" },
+        method: "POST",
+      });
+      const parsed = parsePrivacyApprovalReport(await response.json());
+      if (!response.ok || !parsed) {
+        throw new Error(
+          "Privacy evidence changed or approval could not be recorded. Rescan and retry.",
+        );
+      }
+      setApproval(parsed);
+      setState("result");
+      setMessage("Privacy approval recorded for this dataset version.");
+    } catch (error) {
+      setState("error");
+      setMessage(
+        error instanceof Error ? error.message : "Privacy approval could not be recorded.",
       );
     }
   }
@@ -216,9 +270,8 @@ export function UploadWizard() {
       <section className="upload-guardrail" aria-labelledby="upload-guardrail-title">
         <h2 id="upload-guardrail-title">Use synthetic CSV data only.</h2>
         <p>
-          WP‑2.2 proves private transport and structural validation. PII redaction, approval and
-          deletion enforcement arrive in the next packets, so real customer tickets remain
-          prohibited.
+          Private transport, validation, redaction and explicit approval are implemented. Raw-object
+          deletion enforcement arrives in WP‑2.5, so real customer tickets remain prohibited.
         </p>
         <dl>
           <div>
@@ -400,10 +453,16 @@ export function UploadWizard() {
           <header>
             <div>
               <span className="data-label">Privacy preview</span>
-              <h2 id="privacy-report-title">Redaction review required</h2>
+              <h2 id="privacy-report-title">
+                {approval ? "Redaction review approved" : "Redaction review required"}
+              </h2>
               <p>{privacy.warning}</p>
             </div>
-            <span className="validation-status validation-status-invalid">Awaiting approval</span>
+            <span
+              className={`validation-status validation-status-${approval ? "valid" : "invalid"}`}
+            >
+              {approval ? "Approved" : "Awaiting approval"}
+            </span>
           </header>
           <div className="privacy-report-layout">
             <div>
@@ -433,10 +492,83 @@ export function UploadWizard() {
               </ol>
             </div>
           </div>
+          {approval ? (
+            <div className="privacy-approved" role="status">
+              <span className="validation-status validation-status-valid">Approved</span>
+              <div>
+                <h3>Privacy approval recorded</h3>
+                <p>
+                  Bound to dataset <code>{approval.dataset_hash.slice(0, 12)}…</code>, mapping{" "}
+                  <code>{approval.mapping_hash.slice(0, 12)}…</code>, and detector{" "}
+                  <code>{approval.redaction_version}</code> at{" "}
+                  {new Date(approval.approved_at).toLocaleString()}.
+                </p>
+              </div>
+            </div>
+          ) : (
+            <fieldset className="privacy-approval">
+              <legend>Explicit privacy approval</legend>
+              <p>Confirm each control. Approval is invalidated if the file or mapping changes.</p>
+              <label>
+                <input
+                  checked={approvalChecks.mapping}
+                  onChange={(event) =>
+                    setApprovalChecks((current) => ({
+                      ...current,
+                      mapping: event.target.checked,
+                    }))
+                  }
+                  type="checkbox"
+                />
+                I reviewed the canonical column mapping.
+              </label>
+              <label>
+                <input
+                  checked={approvalChecks.preview}
+                  onChange={(event) =>
+                    setApprovalChecks((current) => ({
+                      ...current,
+                      preview: event.target.checked,
+                    }))
+                  }
+                  type="checkbox"
+                />
+                I reviewed the redacted examples and aggregate counts.
+              </label>
+              <label>
+                <input
+                  checked={approvalChecks.residualRisk}
+                  onChange={(event) =>
+                    setApprovalChecks((current) => ({
+                      ...current,
+                      residualRisk: event.target.checked,
+                    }))
+                  }
+                  type="checkbox"
+                />
+                I understand automated detection may miss sensitive data.
+              </label>
+              <button
+                className="button button-primary"
+                disabled={
+                  state === "approving" ||
+                  !approvalChecks.mapping ||
+                  !approvalChecks.preview ||
+                  !approvalChecks.residualRisk
+                }
+                onClick={approvePrivacy}
+                type="button"
+              >
+                {state === "approving" ? "Recording approval…" : "Approve privacy review"}
+              </button>
+            </fieldset>
+          )}
           <footer>
             Detector <code>{privacy.detector_version}</code> · Dataset hash{" "}
-            <code>{privacy.dataset_hash.slice(0, 12)}…</code>. Analysis remains locked until
-            explicit approval is implemented in WP‑2.4.
+            <code>{privacy.dataset_hash.slice(0, 12)}…</code>.
+            {approval
+              ? " Approval is valid for this evidence; raw deletion enforcement still follows in WP‑2.5."
+              : " Analysis remains locked until approval is recorded."}
           </footer>
         </section>
       ) : null}
@@ -503,6 +635,21 @@ function parsePrivacyScanReport(value: unknown): PrivacyScanReport | null {
     return null;
   }
   return value as unknown as PrivacyScanReport;
+}
+
+function parsePrivacyApprovalReport(value: unknown): PrivacyApprovalReport | null {
+  if (!isRecord(value) || value.status !== "approved") return null;
+  if (
+    typeof value.dataset_id !== "string" ||
+    typeof value.approved_at !== "string" ||
+    typeof value.approver_user_id !== "string" ||
+    typeof value.dataset_hash !== "string" ||
+    typeof value.mapping_hash !== "string" ||
+    typeof value.redaction_version !== "string"
+  ) {
+    return null;
+  }
+  return value as unknown as PrivacyApprovalReport;
 }
 
 function isValidationIssue(value: unknown): value is ValidationIssue {

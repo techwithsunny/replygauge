@@ -18,6 +18,7 @@ Architecture decision records (ADRs) capture choices that are expensive to rever
 | [0010](0010-auth-schema-and-workspace-enforcement.md) | Authentication schema and workspace enforcement     | Accepted |
 | [0011](0011-private-upload-and-validation.md)         | Private signed upload and validation boundary       | Accepted |
 | [0012](0012-presidio-redaction-boundary.md)           | Presidio redaction and safe-preview boundary        | Accepted |
+| [0013](0013-privacy-approval-evidence.md)             | Hash-bound privacy approval and invalidation        | Accepted |
 
 ## Record format
 
@@ -59,6 +60,9 @@ obligation in [ADR-0011](0011-private-upload-and-validation.md).
 
 WP-2.3 records the model-free Presidio recognisers, redacted-row location, and bounded privacy preview
 in [ADR-0012](0012-presidio-redaction-boundary.md).
+
+WP-2.4 records actor-bound approval evidence and stale-evidence invalidation in
+[ADR-0013](0013-privacy-approval-evidence.md).
 
 ## Specification deviations
 

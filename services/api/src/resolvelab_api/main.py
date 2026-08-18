@@ -32,7 +32,13 @@ from .ingestion import (
     validate_csv,
 )
 from .object_storage import MinioObjectStore, ObjectNotFound, ObjectStore
-from .privacy import PrivacyPreviewExample, PrivacyScanRequest, PrivacyScanResponse
+from .privacy import (
+    PrivacyApprovalRequest,
+    PrivacyApprovalResponse,
+    PrivacyPreviewExample,
+    PrivacyScanRequest,
+    PrivacyScanResponse,
+)
 from .workspaces import (
     DatasetResponse,
     PostgresWorkspaceRepository,
@@ -306,6 +312,37 @@ def create_app(
                 PrivacyPreviewExample(row_number=example.row_number, text=example.text)
                 for example in redacted.examples
             ],
+        )
+
+    @app.post(
+        "/api/v1/datasets/{dataset_id}/privacy/approve",
+        response_model=PrivacyApprovalResponse,
+        tags=["datasets"],
+        summary="Record explicit privacy approval for the current dataset evidence",
+    )
+    def approve_dataset_privacy(
+        dataset_id: UUID,
+        _: PrivacyApprovalRequest,
+        subject: Annotated[AuthenticatedSubject, Depends(authenticated_subject)],
+        workspace: Annotated[WorkspaceResponse, Depends(current_workspace)],
+    ) -> PrivacyApprovalResponse:
+        approval = resolved_dataset_repository.approve_privacy(
+            workspace_id=workspace.workspace_id,
+            dataset_id=dataset_id,
+            approver_user_id=subject.subject,
+        )
+        if approval is None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Privacy evidence is missing, stale, or already resolved",
+            )
+        return PrivacyApprovalResponse(
+            dataset_id=approval.dataset_id,
+            approved_at=approval.approved_at,
+            approver_user_id=approval.approver_user_id,
+            dataset_hash=approval.dataset_hash,
+            mapping_hash=approval.mapping_hash,
+            redaction_version=approval.redaction_version,
         )
 
     @app.get(

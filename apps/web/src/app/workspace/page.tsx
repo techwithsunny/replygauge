@@ -78,7 +78,7 @@ export default async function WorkspacePage() {
           <h2 id="workspace-next-title">Validate a synthetic support export.</h2>
           <p>
             Private local upload and structural validation are ready for synthetic CSVs. Real
-            customer tickets remain prohibited until redaction, approval and deletion controls have
+            customer tickets remain prohibited until raw deletion and retention controls have
             shipped.
           </p>
         </div>

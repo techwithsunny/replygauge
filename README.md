@@ -4,7 +4,7 @@ ResolveLab is an AI support-automation evaluator. It is designed to help a suppo
 
 This is a normal standalone software project. It runs from this repository with Docker Compose and is intended for conventional cloud infrastructure under its own domain.
 
-> **Current baseline — WP-2.3:** authenticated workspaces can privately upload, validate, and redact synthetic CSV exports. Presidio-backed custom recognisers replace configured PII and secret canaries, store only redacted ticket rows, and expose bounded redacted previews with aggregate counts. Privacy approval, deletion enforcement, model calls, and production business workflows remain absent, so real customer tickets are still prohibited.
+> **Current baseline — WP-2.4:** authenticated workspaces can privately upload, validate, redact, review, and explicitly approve synthetic CSV exports. Approval is bound to the approver, time, dataset hash, mapping hash, and detector version, and is invalidated by source or mapping changes. Deletion enforcement, model calls, and production business workflows remain absent, so real customer tickets are still prohibited.
 
 ## Why it exists
 
@@ -172,9 +172,10 @@ MinIO is pinned to its final community release and used only as the account-free
   synthetic person, email, phone, address, IP, payment, account, secret, tenant, and company/product
   patterns; deterministic fakes keep API tests fast. Only redacted rows enter PostgreSQL, and preview
   responses are limited to aggregate entity counts and three redacted examples.
-- Automated detection is explicitly presented as risk reduction, not a guarantee. Analysis remains
-  locked until WP-2.4 records human approval, and real customer data remains prohibited until WP-2.5
-  enforces raw deletion.
+- Automated detection is explicitly presented as risk reduction, not a guarantee. Three confirmations
+  are required before approval; the audit record binds actor, time, dataset and mapping hashes, and
+  detector version. Revalidation invalidates stale evidence and removes its redacted rows. Real
+  customer data remains prohibited until WP-2.5 enforces raw deletion.
 - Health responses expose stable component names and `available`/`unavailable` only—never hosts, ports, credentials, exceptions, or payloads.
 - The worker process exposes liveness and registers no durable workflow yet. Its package now owns the
   privacy-service implementation, invoked through the temporary in-process activity boundary allowed
@@ -182,9 +183,9 @@ MinIO is pinned to its final community release and used only as the account-free
 - The OpenTelemetry Collector exports to its local debug output only. Applications are not instrumented yet; redacted correlated instrumentation is WP-5.4.
 - Durable retries, activity timeouts, idempotency, cancellation, budgets, and dead-letter handling are specified but intentionally not claimed as implemented. They are delivered and tested in M5.
 
-See [`infra/README.md`](infra/README.md) for local-infrastructure boundaries. WP-2.3 accepts synthetic
-files for private structural validation and redaction review only. WP-2.4 and WP-2.5 must add explicit
-approval and deletion enforcement before real anonymised support exports can be considered.
+See [`infra/README.md`](infra/README.md) for local-infrastructure boundaries. WP-2.4 accepts synthetic
+files through explicit privacy approval only. WP-2.5 must add deletion and retention enforcement
+before real anonymised support exports can be considered.
 
 ## Production direction
 
@@ -192,10 +193,9 @@ The deployment targets and alternatives are recorded in [ADR-0002](docs/adr/0002
 
 ## Project status and licence
 
-WP-2.3 adds Presidio-backed custom recognisers, a provider-neutral privacy port, deterministic fakes,
-redacted PostgreSQL ticket rows, aggregate counts, bounded redacted previews, canary-survival tests,
-and an explicit detector-limit warning. Email verification, recovery, privacy approval, and deletion
-enforcement are not yet available. The public sample still makes zero model calls or paid-service
-requests.
+WP-2.4 adds a three-confirmation privacy gate, actor-bound approval evidence, a workspace-scoped audit
+event, dataset/mapping hash binding, and automatic invalidation when the source, validation, or mapping
+changes. Email verification, recovery, and deletion enforcement are not yet available. The public
+sample still makes zero model calls or paid-service requests.
 
 No open-source licence has been selected. All rights are reserved until the owner explicitly chooses one. The repository must remain private until its privacy, security, documentation, and release gates pass.

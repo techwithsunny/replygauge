@@ -1,5 +1,7 @@
 """Workspace-scoped persistence for upload lifecycle obligations."""
 
+import hashlib
+import json
 from dataclasses import dataclass, field
 from datetime import datetime
 from threading import Lock
@@ -25,6 +27,18 @@ class UploadDataset:
     content_hash: str | None = None
     mapping: dict[str, str] = field(default_factory=dict)
     privacy_status: str = "pending"
+    redaction_version: str | None = None
+    privacy_scan_mapping_hash: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class PrivacyApprovalRecord:
+    dataset_id: UUID
+    approved_at: datetime
+    approver_user_id: str
+    dataset_hash: str
+    mapping_hash: str
+    redaction_version: str
 
 
 class DatasetRepository(Protocol):
@@ -66,6 +80,10 @@ class DatasetRepository(Protocol):
         detector_version: str,
         report: dict[str, object],
     ) -> bool: ...
+
+    def approve_privacy(
+        self, *, workspace_id: UUID, dataset_id: UUID, approver_user_id: str
+    ) -> PrivacyApprovalRecord | None: ...
 
     def close(self) -> None: ...
 
@@ -137,7 +155,9 @@ class PostgresDatasetRepository:
                   validation_status,
                   content_hash,
                   mapping_json,
-                  privacy_status
+                  privacy_status,
+                  redaction_version,
+                  privacy_scan_mapping_hash
                 """,
                 (
                     dataset_id,
@@ -163,7 +183,9 @@ class PostgresDatasetRepository:
                       validation_status,
                       content_hash,
                       mapping_json,
-                      privacy_status
+                      privacy_status,
+                      redaction_version,
+                      privacy_scan_mapping_hash
                     FROM application.datasets
                     WHERE workspace_id = %s AND id = %s AND deleted_at IS NULL
                     """,
@@ -199,7 +221,9 @@ class PostgresDatasetRepository:
                   validation_status,
                   content_hash,
                   mapping_json,
-                  privacy_status
+                  privacy_status,
+                  redaction_version,
+                  privacy_scan_mapping_hash
                 FROM application.datasets
                 WHERE workspace_id = %s
                   AND id = %s
@@ -226,6 +250,22 @@ class PostgresDatasetRepository:
         self._ensure_open()
         with self._pool.connection() as connection, connection.transaction():
             self._set_workspace_context(connection, workspace_id)
+            current = connection.execute(
+                """
+                SELECT content_hash, mapping_json
+                FROM application.datasets
+                WHERE workspace_id = %s AND id = %s AND deleted_at IS NULL
+                FOR UPDATE
+                """,
+                (workspace_id, dataset_id),
+            ).fetchone()
+            if current is None:
+                return False
+            invalidates_privacy = (
+                current["content_hash"] != content_hash
+                or current["mapping_json"] != mapping
+                or validation_status != "valid"
+            )
             result = connection.execute(
                 """
                 UPDATE application.datasets
@@ -236,7 +276,22 @@ class PostgresDatasetRepository:
                     schema_version = '1.0.0',
                     mapping_json = %s,
                     validation_report_json = %s,
-                    validation_status = %s
+                    validation_status = %s,
+                    privacy_status = CASE WHEN %s THEN 'pending' ELSE privacy_status END,
+                    redaction_version = CASE WHEN %s THEN NULL ELSE redaction_version END,
+                    privacy_report_json = CASE WHEN %s THEN NULL ELSE privacy_report_json END,
+                    privacy_scanned_at = CASE WHEN %s THEN NULL ELSE privacy_scanned_at END,
+                    privacy_scan_mapping_hash = CASE
+                      WHEN %s THEN NULL ELSE privacy_scan_mapping_hash
+                    END,
+                    privacy_approved_at = CASE WHEN %s THEN NULL ELSE privacy_approved_at END,
+                    privacy_approved_by = CASE WHEN %s THEN NULL ELSE privacy_approved_by END,
+                    privacy_approved_dataset_hash = CASE
+                      WHEN %s THEN NULL ELSE privacy_approved_dataset_hash
+                    END,
+                    privacy_approved_mapping_hash = CASE
+                      WHEN %s THEN NULL ELSE privacy_approved_mapping_hash
+                    END
                 WHERE workspace_id = %s
                   AND id = %s
                   AND source_type = 'upload'
@@ -250,10 +305,24 @@ class PostgresDatasetRepository:
                     Jsonb(mapping),
                     Jsonb(report),
                     validation_status,
+                    invalidates_privacy,
+                    invalidates_privacy,
+                    invalidates_privacy,
+                    invalidates_privacy,
+                    invalidates_privacy,
+                    invalidates_privacy,
+                    invalidates_privacy,
+                    invalidates_privacy,
+                    invalidates_privacy,
                     workspace_id,
                     dataset_id,
                 ),
             )
+            if invalidates_privacy:
+                connection.execute(
+                    "DELETE FROM application.tickets WHERE workspace_id = %s AND dataset_id = %s",
+                    (workspace_id, dataset_id),
+                )
         return result.rowcount == 1
 
     def save_privacy_scan(
@@ -281,13 +350,24 @@ class PostgresDatasetRepository:
                 SET privacy_status = 'awaiting_approval',
                     redaction_version = %s,
                     privacy_report_json = %s,
-                    privacy_scanned_at = now()
+                    privacy_scanned_at = now(),
+                    privacy_scan_mapping_hash = %s,
+                    privacy_approved_at = NULL,
+                    privacy_approved_by = NULL,
+                    privacy_approved_dataset_hash = NULL,
+                    privacy_approved_mapping_hash = NULL
                 WHERE workspace_id = %s
                   AND id = %s
                   AND validation_status = 'valid'
                   AND deleted_at IS NULL
                 """,
-                (detector_version, Jsonb(report), workspace_id, dataset_id),
+                (
+                    detector_version,
+                    Jsonb(report),
+                    _mapping_hash(mapping),
+                    workspace_id,
+                    dataset_id,
+                ),
             )
             if updated.rowcount != 1:
                 return False
@@ -334,6 +414,90 @@ class PostgresDatasetRepository:
                 )
         return True
 
+    def approve_privacy(
+        self, *, workspace_id: UUID, dataset_id: UUID, approver_user_id: str
+    ) -> PrivacyApprovalRecord | None:
+        self._ensure_open()
+        with self._pool.connection() as connection, connection.transaction():
+            self._set_workspace_context(connection, workspace_id)
+            row = connection.execute(
+                """
+                SELECT
+                  content_hash,
+                  mapping_json,
+                  privacy_status,
+                  redaction_version,
+                  privacy_scan_mapping_hash
+                FROM application.datasets
+                WHERE workspace_id = %s
+                  AND id = %s
+                  AND validation_status = 'valid'
+                  AND deleted_at IS NULL
+                FOR UPDATE
+                """,
+                (workspace_id, dataset_id),
+            ).fetchone()
+            if (
+                row is None
+                or row["privacy_status"] != "awaiting_approval"
+                or row["content_hash"] is None
+                or row["redaction_version"] is None
+                or row["privacy_scan_mapping_hash"] != _mapping_hash(row["mapping_json"])
+            ):
+                return None
+            approved = connection.execute(
+                """
+                UPDATE application.datasets
+                SET privacy_status = 'approved',
+                    privacy_approved_at = now(),
+                    privacy_approved_by = %s,
+                    privacy_approved_dataset_hash = content_hash,
+                    privacy_approved_mapping_hash = privacy_scan_mapping_hash
+                WHERE workspace_id = %s AND id = %s
+                RETURNING
+                  privacy_approved_at,
+                  privacy_approved_dataset_hash,
+                  privacy_approved_mapping_hash,
+                  redaction_version
+                """,
+                (approver_user_id, workspace_id, dataset_id),
+            ).fetchone()
+            if approved is None:
+                return None
+            event_id = uuid5(
+                NAMESPACE_URL,
+                f"resolvelab:{dataset_id}:privacy-approved:{approved['privacy_approved_at'].isoformat()}",
+            )
+            connection.execute(
+                """
+                INSERT INTO application.audit_events (
+                  id, workspace_id, dataset_id, actor_user_id, event_type, evidence_json
+                )
+                VALUES (%s, %s, %s, %s, 'privacy.approved', %s)
+                """,
+                (
+                    event_id,
+                    workspace_id,
+                    dataset_id,
+                    approver_user_id,
+                    Jsonb(
+                        {
+                            "dataset_hash": approved["privacy_approved_dataset_hash"],
+                            "mapping_hash": approved["privacy_approved_mapping_hash"],
+                            "redaction_version": approved["redaction_version"],
+                        }
+                    ),
+                ),
+            )
+        return PrivacyApprovalRecord(
+            dataset_id=dataset_id,
+            approved_at=cast(datetime, approved["privacy_approved_at"]),
+            approver_user_id=approver_user_id,
+            dataset_hash=str(approved["privacy_approved_dataset_hash"]),
+            mapping_hash=str(approved["privacy_approved_mapping_hash"]),
+            redaction_version=str(approved["redaction_version"]),
+        )
+
     @staticmethod
     def _set_workspace_context(connection: Connection[dict[str, Any]], workspace_id: UUID) -> None:
         connection.execute(
@@ -358,8 +522,21 @@ def _upload_from_row(row: dict[str, Any]) -> UploadDataset:
         content_hash=(None if row["content_hash"] is None else str(row["content_hash"])),
         mapping=cast(dict[str, str], row["mapping_json"]),
         privacy_status=str(row["privacy_status"]),
+        redaction_version=(
+            None if row["redaction_version"] is None else str(row["redaction_version"])
+        ),
+        privacy_scan_mapping_hash=(
+            None
+            if row["privacy_scan_mapping_hash"] is None
+            else str(row["privacy_scan_mapping_hash"])
+        ),
     )
 
 
 def _ticket_id(dataset_id: UUID, row_number: int) -> UUID:
     return uuid5(NAMESPACE_URL, f"resolvelab:{dataset_id}:redacted-row:{row_number}")
+
+
+def _mapping_hash(mapping: dict[str, str]) -> str:
+    payload = json.dumps(mapping, sort_keys=True, separators=(",", ":")).encode()
+    return hashlib.sha256(payload).hexdigest()
