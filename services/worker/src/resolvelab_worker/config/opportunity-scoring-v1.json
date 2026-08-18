@@ -1,0 +1,14 @@
+{
+  "version": "opportunity-scoring-v1",
+  "weights": {
+    "volume": 0.18,
+    "repeatability": 0.17,
+    "resolution_consistency": 0.18,
+    "evidence_coverage": 0.18,
+    "estimated_effort": 0.12,
+    "value": 0.17
+  },
+  "risk_penalty_weight": 0.35,
+  "mandatory_review_score_cap": 0.19,
+  "volume_full_score_share": 0.25
+}
