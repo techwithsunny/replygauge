@@ -32,6 +32,14 @@ test("uploads and validates the synthetic fixture through private storage", asyn
   ).toBeVisible();
   await expect(page.getByRole("heading", { name: "Canonical column mapping" })).toBeVisible();
 
+  await page.getByRole("button", { name: "Scan and redact" }).click();
+  await expect(page.getByRole("heading", { name: "Redaction review required" })).toBeVisible({
+    timeout: 30_000,
+  });
+  await expect(page.getByText(/cannot guarantee that all sensitive data was found/i)).toBeVisible();
+  await expect(page.getByText("email", { exact: true })).toBeVisible();
+  await expect(page.getByText(/Analysis remains locked until explicit approval/)).toBeVisible();
+
   const developmentToolbar = page.locator("nextjs-portal");
   if ((await developmentToolbar.count()) > 0) {
     await developmentToolbar.evaluate((element) => element.remove());

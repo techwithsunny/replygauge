@@ -10,11 +10,13 @@ dependencies = [
     "pydantic==2.13.4",
     "pyjwt[crypto]==2.13.0",
     "resolvelab-contracts",
+    "resolvelab-worker",
     "uvicorn==0.51.0",
 ]
 
 [tool.uv.sources]
 resolvelab-contracts = { workspace = true }
+resolvelab-worker = { workspace = true }
 
 [build-system]
 requires = ["hatchling==1.31.0"]

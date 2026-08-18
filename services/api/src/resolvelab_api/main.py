@@ -8,6 +8,7 @@ from uuid import NAMESPACE_URL, UUID, uuid5
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Response, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from resolvelab_worker.privacy import PresidioPrivacyService, PrivacyService, redact_csv
 
 from .auth import AuthenticatedSubject, InvalidAccessToken, JwksTokenVerifier, TokenVerifier
 from .config import Settings
@@ -31,6 +32,7 @@ from .ingestion import (
     validate_csv,
 )
 from .object_storage import MinioObjectStore, ObjectNotFound, ObjectStore
+from .privacy import PrivacyPreviewExample, PrivacyScanRequest, PrivacyScanResponse
 from .workspaces import (
     DatasetResponse,
     PostgresWorkspaceRepository,
@@ -49,6 +51,7 @@ def create_app(
     workspace_repository: WorkspaceRepository | None = None,
     dataset_repository: DatasetRepository | None = None,
     object_store: ObjectStore | None = None,
+    privacy_service: PrivacyService | None = None,
 ) -> FastAPI:
     resolved_settings = settings or Settings.from_environment()
     resolved_evaluation_runner = evaluation_runner or InProcessEvaluationRunner()
@@ -64,6 +67,7 @@ def create_app(
         resolved_settings.database_url
     )
     resolved_object_store = object_store or MinioObjectStore(resolved_settings)
+    resolved_privacy_service = privacy_service or PresidioPrivacyService()
     bearer = HTTPBearer(auto_error=False)
 
     @asynccontextmanager
@@ -240,6 +244,69 @@ def create_app(
         if not saved:
             raise _resource_not_found()
         return result.response
+
+    @app.post(
+        "/api/v1/datasets/{dataset_id}/privacy/scan",
+        response_model=PrivacyScanResponse,
+        tags=["datasets"],
+        summary="Redact validated CSV rows and return a bounded safe preview",
+    )
+    def scan_dataset_privacy(
+        dataset_id: UUID,
+        _: PrivacyScanRequest,
+        workspace: Annotated[WorkspaceResponse, Depends(current_workspace)],
+    ) -> PrivacyScanResponse:
+        upload = resolved_dataset_repository.get_upload(workspace.workspace_id, dataset_id)
+        if upload is None:
+            raise _resource_not_found()
+        if upload.validation_status != "valid" or upload.content_hash is None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Dataset must pass structural validation before privacy scanning",
+            )
+        try:
+            raw_payload = resolved_object_store.read(
+                upload.raw_object_key, maximum_size_bytes=MAXIMUM_UPLOAD_BYTES
+            )
+        except ObjectNotFound as error:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="The validated raw object is no longer available",
+            ) from error
+        redacted = redact_csv(
+            payload=raw_payload,
+            mapping=upload.mapping,
+            service=resolved_privacy_service,
+        )
+        report: dict[str, object] = {
+            "dataset_hash": upload.content_hash,
+            "detector_version": redacted.detector_version,
+            "entity_counts": redacted.entity_counts,
+            "examples": [
+                {"row_number": example.row_number, "text": example.text}
+                for example in redacted.examples
+            ],
+        }
+        saved = resolved_dataset_repository.save_privacy_scan(
+            workspace_id=workspace.workspace_id,
+            dataset_id=dataset_id,
+            mapping=upload.mapping,
+            rows=redacted.rows,
+            detector_version=redacted.detector_version,
+            report=report,
+        )
+        if not saved:
+            raise _resource_not_found()
+        return PrivacyScanResponse(
+            dataset_id=dataset_id,
+            dataset_hash=upload.content_hash,
+            detector_version=redacted.detector_version,
+            entity_counts=redacted.entity_counts,
+            examples=[
+                PrivacyPreviewExample(row_number=example.row_number, text=example.text)
+                for example in redacted.examples
+            ],
+        )
 
     @app.get(
         "/api/v1/datasets/{dataset_id}",
