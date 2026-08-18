@@ -32,6 +32,16 @@ from .evaluation import (
     SampleEvaluationReport,
     SampleRunRequest,
 )
+from .evidence import (
+    CitationVerificationRequest,
+    CitationVerificationResponse,
+    EvidencePackResponse,
+    EvidenceRepository,
+    EvidenceRetrievalRequest,
+    PostgresEvidenceRepository,
+    retrieve_evidence,
+    verify_citations,
+)
 from .health import DependencyProbe, HealthResponse, probe_dependencies
 from .ingestion import (
     MAXIMUM_UPLOAD_BYTES,
@@ -93,6 +103,7 @@ def create_app(
     opportunity_repository: OpportunityRepository | None = None,
     workflow_candidate_repository: WorkflowCandidateRepository | None = None,
     workflow_proposal_provider: WorkflowProposalProvider | None = None,
+    evidence_repository: EvidenceRepository | None = None,
     object_store: ObjectStore | None = None,
     privacy_service: PrivacyService | None = None,
 ) -> FastAPI:
@@ -123,6 +134,9 @@ def create_app(
     resolved_workflow_proposal_provider = (
         workflow_proposal_provider or DeterministicWorkflowProposalProvider()
     )
+    resolved_evidence_repository = evidence_repository or PostgresEvidenceRepository(
+        resolved_settings.database_url
+    )
     resolved_object_store = object_store or MinioObjectStore(resolved_settings)
     resolved_privacy_service = privacy_service or PresidioPrivacyService()
     bearer = HTTPBearer(auto_error=False)
@@ -130,6 +144,7 @@ def create_app(
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         yield
+        resolved_evidence_repository.close()
         resolved_workflow_candidate_repository.close()
         resolved_opportunity_repository.close()
         resolved_category_repository.close()
@@ -642,6 +657,90 @@ def create_app(
             response=generated,
         )
         return generated
+
+    @app.post(
+        "/api/v1/datasets/{dataset_id}/evidence/retrieve",
+        response_model=EvidencePackResponse,
+        tags=["evaluation"],
+        summary="Retrieve allowed train evidence for one held-out ticket",
+    )
+    def retrieve_dataset_evidence(
+        dataset_id: UUID,
+        request: EvidenceRetrievalRequest,
+        workspace: Annotated[WorkspaceResponse, Depends(current_workspace)],
+    ) -> EvidencePackResponse:
+        upload = resolved_dataset_repository.get_upload(workspace.workspace_id, dataset_id)
+        if upload is None:
+            raise _resource_not_found()
+        if (
+            upload.privacy_status != "approved"
+            or upload.raw_deleted_at is None
+            or upload.content_hash is None
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Approved redacted data is required before evidence retrieval",
+            )
+        query, sources = resolved_evidence_repository.load_retrieval_inputs(
+            workspace_id=workspace.workspace_id,
+            dataset_id=dataset_id,
+            category_id=request.category_id,
+            ticket_id=request.ticket_id,
+        )
+        if query is None:
+            raise _resource_not_found()
+        try:
+            response, selected_sources = retrieve_evidence(
+                dataset_id=dataset_id,
+                category_id=request.category_id,
+                query=query,
+                sources=sources,
+                limit=request.limit,
+            )
+        except ValueError as error:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="No allowed train evidence is available for this category",
+            ) from error
+        existing = resolved_evidence_repository.get_pack(
+            workspace_id=workspace.workspace_id,
+            evidence_pack_id=response.evidence_pack_id,
+        )
+        if existing is not None:
+            return existing
+        resolved_evidence_repository.save_pack(
+            workspace_id=workspace.workspace_id,
+            sources=selected_sources,
+            response=response,
+        )
+        return response
+
+    @app.post(
+        "/api/v1/datasets/{dataset_id}/evidence/verify-citations",
+        response_model=CitationVerificationResponse,
+        tags=["evaluation"],
+        summary="Verify draft claim citations against active in-scope evidence",
+    )
+    def verify_dataset_citations(
+        dataset_id: UUID,
+        request: CitationVerificationRequest,
+        workspace: Annotated[WorkspaceResponse, Depends(current_workspace)],
+    ) -> CitationVerificationResponse:
+        upload = resolved_dataset_repository.get_upload(workspace.workspace_id, dataset_id)
+        if upload is None:
+            raise _resource_not_found()
+        active_evidence = resolved_evidence_repository.load_active_evidence(
+            workspace_id=workspace.workspace_id,
+            dataset_id=dataset_id,
+            evidence_pack_id=request.evidence_pack_id,
+        )
+        if active_evidence is None:
+            raise _resource_not_found()
+        return verify_citations(
+            evidence_pack_id=request.evidence_pack_id,
+            claims=request.claims,
+            active_evidence=active_evidence,
+        )
 
     @app.get(
         "/api/v1/datasets/{dataset_id}",

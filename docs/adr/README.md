@@ -24,6 +24,7 @@ Architecture decision records (ADRs) capture choices that are expensive to rever
 | [0016](0016-opportunity-scoring-policy.md)            | Train-only opportunity-scoring policy               | Accepted |
 | [0017](0017-workflow-candidate-generation.md)         | Typed workflow-candidate generation                 | Accepted |
 | [0018](0018-governed-model-gateway.md)                | Governed provider-neutral model gateway             | Accepted |
+| [0019](0019-train-only-evidence-citations.md)         | Train-only evidence retrieval and citation checks   | Accepted |
 
 ## Record format
 
@@ -86,6 +87,10 @@ workflow steps, and temporary M3 generation identity in
 WP-4.1 records typed gateway operations, immutable prompt assets, final outbound privacy scans,
 schema repair/retry, fingerprint idempotency, and provider-neutral usage accounting in
 [ADR-0018](0018-governed-model-gateway.md).
+
+WP-4.2 records held-out query/train-source separation, stable opaque evidence IDs, active-scope
+citation resolution, and deterministic unsupported-claim checks in
+[ADR-0019](0019-train-only-evidence-citations.md).
 
 ## Specification deviations
 
