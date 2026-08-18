@@ -153,7 +153,11 @@ flowchart LR
     Worker -. "future OTLP" .-> Collector
 ```
 
-Temporal uses the official embedded SQLite-backed development server; it is not yet executing ResolveLab workflows. PostgreSQL starts independently with pgvector enabled for future application state. [ADR-0005](docs/adr/0005-m1-orchestration.md) selects a temporary in-process M1 runner behind an application-owned port and preserves Temporal as the pre-public-beta durability target.
+Temporal uses the official embedded SQLite-backed development server. The worker registers the
+identifier-only `EvaluateDatasetWorkflow` and its typed activity boundary; the public sample remains
+deterministic and in-process so it needs no background infrastructure. PostgreSQL starts independently
+with pgvector enabled for application state. [ADR-0022](docs/adr/0022-temporal-workflow-boundary.md)
+records the workflow, retry, timeout, heartbeat, cancellation, and recovery boundary.
 
 MinIO is pinned to its final community release and used only as the account-free local S3 service. Its archived upstream distribution makes it unsuitable for production; production remains targeted at Cloudflare R2 through an internal S3-compatible boundary. [ADR-0002](docs/adr/0002-hosting-and-environments.md) and [ADR-0004](docs/adr/0004-data-location-and-retention.md) define that boundary and its revisit conditions.
 
@@ -189,11 +193,15 @@ MinIO is pinned to its final community release and used only as the account-free
   the taxonomy is fixed. Local 256-dimensional feature embeddings are cached by redacted-text hash,
   dataset, workspace, and provider version in pgvector and share the dataset's deletion deadline.
 - Health responses expose stable component names and `available`/`unavailable` only—never hosts, ports, credentials, exceptions, or payloads.
-- The worker process exposes liveness, owns the privacy implementation, and runs the independent
-  database-backed retention sweeper. It registers no Temporal evaluation workflow yet and calls no
-  external provider.
+- The worker process exposes liveness, owns the privacy implementation, runs the independent
+  database-backed retention sweeper, and registers the Temporal evaluation workflow. Temporal history
+  contains run, workspace, dataset, configuration, stage, and result identifiers only. Long activities
+  heartbeat; cancellation prevents later expensive stages from being scheduled. No external provider
+  is called by this milestone.
 - The OpenTelemetry Collector exports to its local debug output only. Applications are not instrumented yet; redacted correlated instrumentation is WP-5.4.
-- Durable retries, activity timeouts, idempotency, cancellation, budgets, and dead-letter handling are specified but intentionally not claimed as implemented. They are delivered and tested in M5.
+- Durable worker recovery, cancellation, activity timeouts, and retry profiles are implemented and
+  exercised against the local Temporal server. Database-backed idempotency and dead-letter records are
+  WP-5.2; budgets are WP-5.3; correlated telemetry is WP-5.4.
 
 See [`infra/README.md`](infra/README.md) for local-infrastructure boundaries. WP-2.5 completes the M2
 synthetic-data exit gate, but real anonymised support exports remain prohibited until the production
@@ -205,9 +213,9 @@ The deployment targets and alternatives are recorded in [ADR-0002](docs/adr/0002
 
 ## Project status and licence
 
-WP-3.1 adds deterministic category discovery, versioned train-only naming, stability-based human-review
-fallbacks, representative redacted evidence, and embedding-cache deletion propagation. Opportunity
-scoring, workflow generation, email verification, and recovery are not yet available. The public
-sample and upload pipeline still make zero external model calls or paid-service requests.
+Through WP-4.5, ResolveLab provides deterministic opportunity scoring, typed workflow candidates,
+evidence-backed draft decisions, held-out evaluation, and a threshold-sensitive evaluation dashboard.
+WP-5.1 adds the durable Temporal control plane and recovery tests. The public sample still makes zero
+external model calls or paid-service requests.
 
 No open-source licence has been selected. All rights are reserved until the owner explicitly chooses one. The repository must remain private until its privacy, security, documentation, and release gates pass.

@@ -1,4 +1,4 @@
-"""Idle WP-0.1 worker process with a privacy-safe liveness endpoint."""
+"""Temporal worker process with a privacy-safe liveness endpoint."""
 
 import json
 import os
@@ -9,6 +9,8 @@ from types import FrameType
 
 from .health import health_payload
 from .retention import run_retention_loop
+from .temporal_activity import IdentifierStageExecutor
+from .temporal_worker import run_worker_thread
 
 
 class HealthHandler(BaseHTTPRequestHandler):
@@ -30,7 +32,7 @@ class HealthHandler(BaseHTTPRequestHandler):
 
 
 def run() -> None:
-    """Serve liveness only; Temporal workflow registration starts in WP-5.1."""
+    """Serve liveness while Temporal and retention workers run in background threads."""
 
     host = os.getenv("RESOLVELAB_WORKER_HEALTH_HOST", "127.0.0.1")
     port = int(os.getenv("RESOLVELAB_WORKER_HEALTH_PORT", "8010"))
@@ -43,6 +45,13 @@ def run() -> None:
         name="retention-sweeper",
     )
     retention_thread.start()
+    temporal_thread = threading.Thread(
+        target=run_worker_thread,
+        args=(retention_stop, IdentifierStageExecutor()),
+        daemon=True,
+        name="temporal-evaluation-worker",
+    )
+    temporal_thread.start()
 
     def request_shutdown(_: int, __: FrameType | None) -> None:
         retention_stop.set()
@@ -53,6 +62,7 @@ def run() -> None:
     server.serve_forever()
     retention_stop.set()
     retention_thread.join(timeout=5)
+    temporal_thread.join(timeout=15)
 
 
 if __name__ == "__main__":

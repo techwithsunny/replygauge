@@ -27,6 +27,7 @@ Architecture decision records (ADRs) capture choices that are expensive to rever
 | [0019](0019-train-only-evidence-citations.md)         | Train-only evidence retrieval and citation checks   | Accepted |
 | [0020](0020-deterministic-draft-decision-policy.md)   | Deterministic draft, abstain, and review policy     | Accepted |
 | [0021](0021-held-out-evaluation-metrics.md)           | Reproducible held-out evaluation metrics            | Accepted |
+| [0022](0022-temporal-workflow-boundary.md)            | Temporal identifier-only workflow boundary          | Accepted |
 
 ## Record format
 
@@ -102,10 +103,18 @@ WP-4.4 records test-only evaluation, metric formulas and availability states, th
 boundary, and immutable baseline-versus-candidate configuration in
 [ADR-0021](0021-held-out-evaluation-metrics.md).
 
+WP-5.1 records the Temporal workflow sequence, identifier-only history boundary, explicit retry and
+timeout profiles, heartbeat recovery, and prompt cancellation behavior in
+[ADR-0022](0022-temporal-workflow-boundary.md).
+
 ## Specification deviations
 
-There is one intentional, time-bounded implementation-sequencing deviation:
+There is one historical, time-bounded implementation-sequencing deviation:
 
-- The target architecture uses Temporal for durable workflows, while the pre-beta implementation begins with an in-process implementation of the same orchestration port. [ADR-0005](0005-m1-orchestration.md) confines M1 to deterministic synthetic work, gives upload deletion an independent durable deadline path, and requires Temporal recovery tests before public beta or production.
+- The target architecture uses Temporal for durable workflows, while the pre-beta implementation began
+  with an in-process implementation of the same orchestration port. [ADR-0005](0005-m1-orchestration.md)
+  confined M1 to deterministic synthetic work. WP-5.1 closes this deviation for private evaluation
+  control flow through [ADR-0022](0022-temporal-workflow-boundary.md); the public synthetic sample stays
+  intentionally in-process and account-free.
 
 The other accepted records refine the specification without changing its product or trust-boundary requirements. Local MinIO is a development-only S3-compatible adapter, not a production-hosting deviation.

@@ -165,6 +165,9 @@ services:
       RESOLVELAB_S3_PORT: "9000"
       RESOLVELAB_S3_SECRET_KEY: resolvelab-local-only
       RESOLVELAB_S3_SECURE: "false"
+      RESOLVELAB_TEMPORAL_ADDRESS: temporal:7233
+      RESOLVELAB_TEMPORAL_NAMESPACE: default
+      RESOLVELAB_TEMPORAL_TASK_QUEUE: resolvelab-evaluations-v1
     healthcheck:
       test:
         [
