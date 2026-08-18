@@ -43,6 +43,7 @@ export default defineConfig({
       cwd: repositoryRoot,
       env: {
         ...process.env,
+        LOKY_MAX_CPU_COUNT: "8",
         PYTHONPATH: pythonPath,
         RESOLVELAB_AUTH_AUDIENCE: "resolvelab-api",
         RESOLVELAB_AUTH_ISSUER: baseURL,

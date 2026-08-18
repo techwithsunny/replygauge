@@ -173,6 +173,16 @@ class PostgresRetentionRepository:
         with psycopg.connect(self._database_url, row_factory=dict_row) as connection:
             _set_workspace_context(connection, obligation.workspace_id)
             connection.execute(
+                "DELETE FROM application.category_analyses "
+                "WHERE workspace_id = %s AND dataset_id = %s",
+                (obligation.workspace_id, obligation.dataset_id),
+            )
+            connection.execute(
+                "DELETE FROM application.embedding_cache "
+                "WHERE workspace_id = %s AND dataset_id = %s",
+                (obligation.workspace_id, obligation.dataset_id),
+            )
+            connection.execute(
                 "DELETE FROM application.tickets WHERE workspace_id = %s AND dataset_id = %s",
                 (obligation.workspace_id, obligation.dataset_id),
             )

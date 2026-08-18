@@ -4,7 +4,7 @@ ResolveLab is an AI support-automation evaluator. It is designed to help a suppo
 
 This is a normal standalone software project. It runs from this repository with Docker Compose and is intended for conventional cloud infrastructure under its own domain.
 
-> **Current baseline — WP-2.5:** authenticated workspaces can privately upload, validate, redact, review, approve, and delete synthetic CSV exports. Raw uploads are deleted immediately after redaction, an independent worker retries deadline obligations, redacted rows expire after seven days, and deletion returns a primary-storage receipt with the documented backup window. Model calls and production business workflows remain absent, so real customer tickets are still prohibited.
+> **Current baseline — WP-3.1:** approved redacted datasets can run a deterministic category-discovery pipeline with stratified train/validation/test splits, local provider-neutral feature embeddings, dataset-scoped pgvector caching, stability diagnostics, versioned names, and representative train-only redacted evidence. Raw deletion and seven-day retention remain enforced. External model calls and production business workflows remain absent, so real customer tickets are still prohibited.
 
 ## Why it exists
 
@@ -24,7 +24,7 @@ The authoritative documents are [`docs/spec.md`](docs/spec.md) and [`docs/roadma
 | -------------------- | ----------------------------------------------------------------------- |
 | `apps/web`           | Next.js product shell, sample dashboard, and self-hosted authentication |
 | `services/api`       | FastAPI evaluation API, JWT verification, and workspace authorization   |
-| `services/worker`    | Python privacy activities and independent retention/deletion worker     |
+| `services/worker`    | Python privacy, retention, embedding, and category-analysis activities  |
 | `packages/contracts` | TypeScript/Python wire contracts, validators, and state transitions     |
 | `infra`              | Local PostgreSQL migration, S3 setup, and OpenTelemetry configuration   |
 | `fixtures`           | Synthetic contract fixtures and reproducible 300-ticket sample data     |
@@ -145,6 +145,7 @@ flowchart LR
     API --> Temporal["Temporal dev server"]
     Temporal --> Worker["Worker process"]
     API -->|"temporary in-process privacy port"| Worker
+    API -->|"temporary in-process category port"| Worker
     Worker -->|"deadline sweeps"| Postgres
     Worker -->|"raw deletion"| S3
     Web -. "future OTLP" .-> Collector["OpenTelemetry Collector"]
@@ -182,6 +183,11 @@ MinIO is pinned to its final community release and used only as the account-free
   records content-free overdue evidence. Redacted rows expire after seven days. User deletion removes
   primary rows and objects immediately and discloses that encrypted backups may remain inaccessible
   until the rolling seven-day restore window expires.
+- Category discovery accepts only approved redacted rows. A recorded seed assigns a 70/15/15 split,
+  stratified by the optional historical category. Clustering, naming, stability decisions, and
+  representative evidence use train tickets only; validation and test tickets are assigned only after
+  the taxonomy is fixed. Local 256-dimensional feature embeddings are cached by redacted-text hash,
+  dataset, workspace, and provider version in pgvector and share the dataset's deletion deadline.
 - Health responses expose stable component names and `available`/`unavailable` only—never hosts, ports, credentials, exceptions, or payloads.
 - The worker process exposes liveness, owns the privacy implementation, and runs the independent
   database-backed retention sweeper. It registers no Temporal evaluation workflow yet and calls no
@@ -199,9 +205,9 @@ The deployment targets and alternatives are recorded in [ADR-0002](docs/adr/0002
 
 ## Project status and licence
 
-WP-2.5 adds immediate post-redaction raw deletion, a database-backed hard-deadline sweeper, seven-day
-redacted-row expiry, user-triggered deletion, content-free audit evidence, and deletion failure retry
-state. Email verification and recovery are not yet available. The public sample still makes zero
-model calls or paid-service requests.
+WP-3.1 adds deterministic category discovery, versioned train-only naming, stability-based human-review
+fallbacks, representative redacted evidence, and embedding-cache deletion propagation. Opportunity
+scoring, workflow generation, email verification, and recovery are not yet available. The public
+sample and upload pipeline still make zero external model calls or paid-service requests.
 
 No open-source licence has been selected. All rights are reserved until the owner explicitly chooses one. The repository must remain private until its privacy, security, documentation, and release gates pass.
