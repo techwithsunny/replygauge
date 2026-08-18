@@ -31,6 +31,7 @@ Architecture decision records (ADRs) capture choices that are expensive to rever
 | [0023](0023-idempotency-and-dead-letters.md)             | Activity idempotency and redacted dead letters      | Accepted |
 | [0024](0024-budget-reservations-and-sample-admission.md) | Atomic budgets and public-sample admission          | Accepted |
 | [0025](0025-application-telemetry-boundary.md)           | Privacy-safe application telemetry                  | Accepted |
+| [0026](0026-deterministic-failure-lab.md)                | Deterministic public failure lab                    | Accepted |
 
 ## Record format
 
@@ -119,6 +120,9 @@ and salted public-sample admission in [ADR-0024](0024-budget-reservations-and-sa
 
 WP-5.4 records the implemented SDK lifecycle, application allowlist, one-way workspace correlation,
 and collector defense-in-depth in [ADR-0025](0025-application-telemetry-boundary.md).
+
+WP-5.5 records the closed synthetic scenario catalogue, declarative retry machine, and content-free
+public trace contract in [ADR-0026](0026-deterministic-failure-lab.md).
 
 ## Specification deviations
 
