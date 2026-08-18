@@ -72,6 +72,15 @@ test("uploads and validates the synthetic fixture through private storage", asyn
   await expect(page.getByText("No draft was presented as an answer.")).toBeVisible();
   await expect(page.getByText(/policy inputs, not model probabilities/i)).toBeVisible();
 
+  await page.getByRole("button", { name: "Run held-out evaluation" }).click();
+  await expect(page.getByRole("heading", { name: "Candidate evidence under load" })).toBeVisible({
+    timeout: 30_000,
+  });
+  await expect(page.getByRole("heading", { name: "Quality versus coverage" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Confusion view" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Recorded candidate economics" })).toBeVisible();
+  await expect(page.getByText(/not actual deflection/i).first()).toBeVisible();
+
   const developmentToolbar = page.locator("nextjs-portal");
   if ((await developmentToolbar.count()) > 0) {
     await developmentToolbar.evaluate((element) => element.remove());
