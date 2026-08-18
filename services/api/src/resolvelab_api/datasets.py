@@ -29,6 +29,8 @@ class UploadDataset:
     privacy_status: str = "pending"
     redaction_version: str | None = None
     privacy_scan_mapping_hash: str | None = None
+    raw_deleted_at: datetime | None = None
+    retention_delete_due_at: datetime | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -39,6 +41,13 @@ class PrivacyApprovalRecord:
     dataset_hash: str
     mapping_hash: str
     redaction_version: str
+
+
+@dataclass(frozen=True, slots=True)
+class DatasetDeletionRecord:
+    dataset_id: UUID
+    completed_at: datetime
+    raw_object_deleted: bool
 
 
 class DatasetRepository(Protocol):
@@ -84,6 +93,18 @@ class DatasetRepository(Protocol):
     def approve_privacy(
         self, *, workspace_id: UUID, dataset_id: UUID, approver_user_id: str
     ) -> PrivacyApprovalRecord | None: ...
+
+    def mark_raw_deleted(
+        self, *, workspace_id: UUID, dataset_id: UUID, reason: str, actor_user_id: str
+    ) -> datetime | None: ...
+
+    def mark_privacy_failed(
+        self, *, workspace_id: UUID, dataset_id: UUID, failure_code: str
+    ) -> bool: ...
+
+    def delete_dataset(
+        self, *, workspace_id: UUID, dataset_id: UUID, actor_user_id: str
+    ) -> DatasetDeletionRecord | None: ...
 
     def close(self) -> None: ...
 
@@ -157,7 +178,9 @@ class PostgresDatasetRepository:
                   mapping_json,
                   privacy_status,
                   redaction_version,
-                  privacy_scan_mapping_hash
+                  privacy_scan_mapping_hash,
+                  raw_deleted_at,
+                  retention_delete_due_at
                 """,
                 (
                     dataset_id,
@@ -185,7 +208,9 @@ class PostgresDatasetRepository:
                       mapping_json,
                       privacy_status,
                       redaction_version,
-                      privacy_scan_mapping_hash
+                      privacy_scan_mapping_hash,
+                      raw_deleted_at,
+                      retention_delete_due_at
                     FROM application.datasets
                     WHERE workspace_id = %s AND id = %s AND deleted_at IS NULL
                     """,
@@ -223,7 +248,9 @@ class PostgresDatasetRepository:
                   mapping_json,
                   privacy_status,
                   redaction_version,
-                  privacy_scan_mapping_hash
+                  privacy_scan_mapping_hash,
+                  raw_deleted_at,
+                  retention_delete_due_at
                 FROM application.datasets
                 WHERE workspace_id = %s
                   AND id = %s
@@ -352,6 +379,7 @@ class PostgresDatasetRepository:
                     privacy_report_json = %s,
                     privacy_scanned_at = now(),
                     privacy_scan_mapping_hash = %s,
+                    retention_delete_due_at = now() + interval '7 days',
                     privacy_approved_at = NULL,
                     privacy_approved_by = NULL,
                     privacy_approved_dataset_hash = NULL,
@@ -432,6 +460,7 @@ class PostgresDatasetRepository:
                 WHERE workspace_id = %s
                   AND id = %s
                   AND validation_status = 'valid'
+                  AND raw_deleted_at IS NOT NULL
                   AND deleted_at IS NULL
                 FOR UPDATE
                 """,
@@ -498,6 +527,128 @@ class PostgresDatasetRepository:
             redaction_version=str(approved["redaction_version"]),
         )
 
+    def mark_raw_deleted(
+        self, *, workspace_id: UUID, dataset_id: UUID, reason: str, actor_user_id: str
+    ) -> datetime | None:
+        self._ensure_open()
+        with self._pool.connection() as connection, connection.transaction():
+            self._set_workspace_context(connection, workspace_id)
+            row = connection.execute(
+                """
+                UPDATE application.datasets
+                SET raw_deleted_at = COALESCE(raw_deleted_at, now()),
+                    deletion_last_error_code = NULL
+                WHERE workspace_id = %s AND id = %s AND deleted_at IS NULL
+                RETURNING raw_deleted_at
+                """,
+                (workspace_id, dataset_id),
+            ).fetchone()
+            if row is None:
+                return None
+            deleted_at = cast(datetime, row["raw_deleted_at"])
+            event_id = uuid5(NAMESPACE_URL, f"resolvelab:{dataset_id}:raw-deleted:{reason}")
+            connection.execute(
+                """
+                INSERT INTO application.audit_events (
+                  id, workspace_id, dataset_id, actor_user_id, event_type, evidence_json
+                )
+                VALUES (%s, %s, %s, %s, 'raw.deleted', %s)
+                ON CONFLICT (id) DO NOTHING
+                """,
+                (
+                    event_id,
+                    workspace_id,
+                    dataset_id,
+                    actor_user_id,
+                    Jsonb({"reason": reason, "status": "complete"}),
+                ),
+            )
+        return deleted_at
+
+    def mark_privacy_failed(
+        self, *, workspace_id: UUID, dataset_id: UUID, failure_code: str
+    ) -> bool:
+        self._ensure_open()
+        with self._pool.connection() as connection, connection.transaction():
+            self._set_workspace_context(connection, workspace_id)
+            connection.execute(
+                "DELETE FROM application.tickets WHERE workspace_id = %s AND dataset_id = %s",
+                (workspace_id, dataset_id),
+            )
+            result = connection.execute(
+                """
+                UPDATE application.datasets
+                SET privacy_status = 'rejected',
+                    privacy_report_json = NULL,
+                    deletion_last_error_code = %s
+                WHERE workspace_id = %s AND id = %s AND deleted_at IS NULL
+                """,
+                (failure_code, workspace_id, dataset_id),
+            )
+        return result.rowcount == 1
+
+    def delete_dataset(
+        self, *, workspace_id: UUID, dataset_id: UUID, actor_user_id: str
+    ) -> DatasetDeletionRecord | None:
+        self._ensure_open()
+        with self._pool.connection() as connection, connection.transaction():
+            self._set_workspace_context(connection, workspace_id)
+            connection.execute(
+                "DELETE FROM application.tickets WHERE workspace_id = %s AND dataset_id = %s",
+                (workspace_id, dataset_id),
+            )
+            row = connection.execute(
+                """
+                UPDATE application.datasets
+                SET name = 'Deleted dataset',
+                    deleted_at = now(),
+                    deletion_requested_at = COALESCE(deletion_requested_at, now()),
+                    deletion_completed_at = now(),
+                    raw_deleted_at = COALESCE(raw_deleted_at, now()),
+                    privacy_status = 'deleted',
+                    validation_status = 'pending',
+                    content_hash = NULL,
+                    row_count = NULL,
+                    column_count = NULL,
+                    mapping_json = '{}'::jsonb,
+                    validation_report_json = NULL,
+                    privacy_report_json = NULL,
+                    privacy_approved_at = NULL,
+                    privacy_approved_by = NULL,
+                    privacy_approved_dataset_hash = NULL,
+                    privacy_approved_mapping_hash = NULL,
+                    deletion_last_error_code = NULL
+                WHERE workspace_id = %s AND id = %s AND deleted_at IS NULL
+                RETURNING deletion_completed_at
+                """,
+                (workspace_id, dataset_id),
+            ).fetchone()
+            if row is None:
+                return None
+            completed_at = cast(datetime, row["deletion_completed_at"])
+            event_id = uuid5(NAMESPACE_URL, f"resolvelab:{dataset_id}:dataset-deleted")
+            connection.execute(
+                """
+                INSERT INTO application.audit_events (
+                  id, workspace_id, dataset_id, actor_user_id, event_type, evidence_json
+                )
+                VALUES (%s, %s, %s, %s, 'dataset.deleted', %s)
+                ON CONFLICT (id) DO NOTHING
+                """,
+                (
+                    event_id,
+                    workspace_id,
+                    dataset_id,
+                    actor_user_id,
+                    Jsonb({"status": "complete", "scope": "primary_storage"}),
+                ),
+            )
+        return DatasetDeletionRecord(
+            dataset_id=dataset_id,
+            completed_at=completed_at,
+            raw_object_deleted=True,
+        )
+
     @staticmethod
     def _set_workspace_context(connection: Connection[dict[str, Any]], workspace_id: UUID) -> None:
         connection.execute(
@@ -530,6 +681,8 @@ def _upload_from_row(row: dict[str, Any]) -> UploadDataset:
             if row["privacy_scan_mapping_hash"] is None
             else str(row["privacy_scan_mapping_hash"])
         ),
+        raw_deleted_at=cast(datetime | None, row["raw_deleted_at"]),
+        retention_delete_due_at=cast(datetime | None, row["retention_delete_due_at"]),
     )
 
 

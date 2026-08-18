@@ -19,6 +19,7 @@ Architecture decision records (ADRs) capture choices that are expensive to rever
 | [0011](0011-private-upload-and-validation.md)         | Private signed upload and validation boundary       | Accepted |
 | [0012](0012-presidio-redaction-boundary.md)           | Presidio redaction and safe-preview boundary        | Accepted |
 | [0013](0013-privacy-approval-evidence.md)             | Hash-bound privacy approval and invalidation        | Accepted |
+| [0014](0014-retention-enforcement-and-deletion.md)    | Durable retention and deletion enforcement          | Accepted |
 
 ## Record format
 
@@ -63,6 +64,9 @@ in [ADR-0012](0012-presidio-redaction-boundary.md).
 
 WP-2.4 records actor-bound approval evidence and stale-evidence invalidation in
 [ADR-0013](0013-privacy-approval-evidence.md).
+
+WP-2.5 records immediate raw deletion, the independent database-backed sweeper, redacted-row expiry,
+and user-visible deletion evidence in [ADR-0014](0014-retention-enforcement-and-deletion.md).
 
 ## Specification deviations
 

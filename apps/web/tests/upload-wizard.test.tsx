@@ -10,8 +10,8 @@ describe("upload wizard", () => {
     expect(html).toContain("Use synthetic CSV data only.");
     expect(html).toContain("UTF‑8 CSV, 10 MB maximum");
     expect(html).toContain("100–5,000 rows");
-    expect(html).toContain("real customer tickets remain prohibited");
+    expect(html).toContain("Continue to use synthetic data");
     expect(html).toContain('accept=".csv,text/csv"');
-    expect(html).toContain("deletion enforcement follows in WP‑2.5");
+    expect(html).toContain("Immediate after redaction; 24-hour hard limit");
   });
 });

@@ -19,7 +19,15 @@ const canonicalFields = [
 ] as const;
 
 type WizardState =
-  "idle" | "uploading" | "validating" | "scanning" | "approving" | "result" | "error";
+  | "idle"
+  | "uploading"
+  | "validating"
+  | "scanning"
+  | "approving"
+  | "deleting"
+  | "deleted"
+  | "result"
+  | "error";
 
 interface UploadIntent {
   readonly dataset_id: string;
@@ -75,6 +83,15 @@ interface PrivacyApprovalReport {
   readonly redaction_version: string;
 }
 
+interface DatasetDeletionReport {
+  readonly dataset_id: string;
+  readonly status: "deleted";
+  readonly completed_at: string;
+  readonly raw_object_deleted: boolean;
+  readonly primary_storage: "deleted";
+  readonly backup_erasure: string;
+}
+
 export function UploadWizard() {
   const inputId = useId();
   const [file, setFile] = useState<File | null>(null);
@@ -84,6 +101,8 @@ export function UploadWizard() {
   const [mapping, setMapping] = useState<Record<string, string>>({});
   const [privacy, setPrivacy] = useState<PrivacyScanReport | null>(null);
   const [approval, setApproval] = useState<PrivacyApprovalReport | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deletion, setDeletion] = useState<DatasetDeletionReport | null>(null);
   const [approvalChecks, setApprovalChecks] = useState({
     mapping: false,
     preview: false,
@@ -105,6 +124,8 @@ export function UploadWizard() {
     setMapping({});
     setPrivacy(null);
     setApproval(null);
+    setConfirmDelete(false);
+    setDeletion(null);
     setApprovalChecks({ mapping: false, preview: false, residualRisk: false });
     datasetId.current = null;
     idempotencyKey.current = `upload-${crypto.randomUUID()}`;
@@ -265,13 +286,68 @@ export function UploadWizard() {
     }
   }
 
+  async function deleteDataset() {
+    if (!datasetId.current) return;
+    setState("deleting");
+    setMessage("Deleting dataset content from primary storage…");
+    try {
+      const response = await fetch(`/api/private/datasets/${datasetId.current}`, {
+        method: "DELETE",
+      });
+      const parsed = parseDatasetDeletionReport(await response.json());
+      if (!response.ok || !parsed) {
+        throw new Error("ResolveLab could not complete deletion. The retention worker will retry.");
+      }
+      setDeletion(parsed);
+      setFile(null);
+      setReport(null);
+      setMapping({});
+      setPrivacy(null);
+      setApproval(null);
+      setConfirmDelete(false);
+      datasetId.current = null;
+      setState("deleted");
+      setMessage("Primary data deletion completed.");
+    } catch (error) {
+      setState("error");
+      setMessage(error instanceof Error ? error.message : "Dataset deletion could not complete.");
+    }
+  }
+
+  if (deletion) {
+    return (
+      <section className="deletion-receipt" aria-labelledby="deletion-receipt-title">
+        <span className="data-label">Deletion receipt</span>
+        <h2 id="deletion-receipt-title">Primary data deleted</h2>
+        <p>
+          ResolveLab removed the raw object and redacted ticket rows from primary storage at{" "}
+          {new Date(deletion.completed_at).toLocaleString()}.
+        </p>
+        <dl>
+          <div>
+            <dt>Primary storage</dt>
+            <dd>{deletion.primary_storage}</dd>
+          </div>
+          <div>
+            <dt>Raw object</dt>
+            <dd>{deletion.raw_object_deleted ? "deleted" : "retry queued"}</dd>
+          </div>
+        </dl>
+        <p className="deletion-backup-note">{deletion.backup_erasure}</p>
+        <a className="button button-primary" href="/workspace">
+          Return to workspace
+        </a>
+      </section>
+    );
+  }
+
   return (
     <div className="upload-workbench">
       <section className="upload-guardrail" aria-labelledby="upload-guardrail-title">
         <h2 id="upload-guardrail-title">Use synthetic CSV data only.</h2>
         <p>
-          Private transport, validation, redaction and explicit approval are implemented. Raw-object
-          deletion enforcement arrives in WP‑2.5, so real customer tickets remain prohibited.
+          Private transport, validation, redaction, approval and bounded deletion are enforced.
+          Continue to use synthetic data while ResolveLab remains in private development.
         </p>
         <dl>
           <div>
@@ -284,7 +360,7 @@ export function UploadWizard() {
           </div>
           <div>
             <dt>Raw deadline</dt>
-            <dd>Recorded at upload; deletion enforcement follows in WP‑2.5</dd>
+            <dd>Immediate after redaction; 24-hour hard limit</dd>
           </div>
         </dl>
       </section>
@@ -370,6 +446,7 @@ export function UploadWizard() {
                 <label key={field}>
                   <span>{label}</span>
                   <select
+                    disabled={privacy !== null}
                     onChange={(event) => {
                       const value = event.target.value;
                       setMapping((current) => {
@@ -399,7 +476,7 @@ export function UploadWizard() {
             </div>
             <button
               className="button button-secondary"
-              disabled={state === "validating"}
+              disabled={state === "validating" || privacy !== null}
               onClick={revalidateMapping}
               type="button"
             >
@@ -426,7 +503,7 @@ export function UploadWizard() {
           ) : (
             <p className="validation-clear">No structural findings.</p>
           )}
-          {report.status === "valid" ? (
+          {report.status === "valid" && !privacy ? (
             <div className="privacy-scan-action">
               <div>
                 <h3>Run the privacy boundary</h3>
@@ -493,18 +570,63 @@ export function UploadWizard() {
             </div>
           </div>
           {approval ? (
-            <div className="privacy-approved" role="status">
-              <span className="validation-status validation-status-valid">Approved</span>
-              <div>
-                <h3>Privacy approval recorded</h3>
-                <p>
-                  Bound to dataset <code>{approval.dataset_hash.slice(0, 12)}…</code>, mapping{" "}
-                  <code>{approval.mapping_hash.slice(0, 12)}…</code>, and detector{" "}
-                  <code>{approval.redaction_version}</code> at{" "}
-                  {new Date(approval.approved_at).toLocaleString()}.
-                </p>
+            <>
+              <div className="privacy-approved" role="status">
+                <span className="validation-status validation-status-valid">Approved</span>
+                <div>
+                  <h3>Privacy approval recorded</h3>
+                  <p>
+                    Bound to dataset <code>{approval.dataset_hash.slice(0, 12)}…</code>, mapping{" "}
+                    <code>{approval.mapping_hash.slice(0, 12)}…</code>, and detector{" "}
+                    <code>{approval.redaction_version}</code> at{" "}
+                    {new Date(approval.approved_at).toLocaleString()}.
+                  </p>
+                </div>
               </div>
-            </div>
+              <div className="dataset-delete-control">
+                <div>
+                  <h3>Delete this dataset</h3>
+                  <p>
+                    Remove redacted rows and any remaining primary-storage objects. Content-free
+                    audit evidence is retained.
+                  </p>
+                </div>
+                {confirmDelete ? (
+                  <div className="dataset-delete-confirm" role="alert">
+                    <p>
+                      Encrypted backup copies may remain inaccessible until the rolling seven-day
+                      restore window expires.
+                    </p>
+                    <div>
+                      <button
+                        className="button button-secondary"
+                        disabled={state === "deleting"}
+                        onClick={() => setConfirmDelete(false)}
+                        type="button"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        className="button button-danger"
+                        disabled={state === "deleting"}
+                        onClick={deleteDataset}
+                        type="button"
+                      >
+                        {state === "deleting" ? "Deleting…" : "Permanently delete dataset"}
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <button
+                    className="button button-secondary"
+                    onClick={() => setConfirmDelete(true)}
+                    type="button"
+                  >
+                    Delete dataset now
+                  </button>
+                )}
+              </div>
+            </>
           ) : (
             <fieldset className="privacy-approval">
               <legend>Explicit privacy approval</legend>
@@ -567,7 +689,7 @@ export function UploadWizard() {
             Detector <code>{privacy.detector_version}</code> · Dataset hash{" "}
             <code>{privacy.dataset_hash.slice(0, 12)}…</code>.
             {approval
-              ? " Approval is valid for this evidence; raw deletion enforcement still follows in WP‑2.5."
+              ? " Approval is valid for this evidence. The raw upload has already been deleted."
               : " Analysis remains locked until approval is recorded."}
           </footer>
         </section>
@@ -650,6 +772,20 @@ function parsePrivacyApprovalReport(value: unknown): PrivacyApprovalReport | nul
     return null;
   }
   return value as unknown as PrivacyApprovalReport;
+}
+
+function parseDatasetDeletionReport(value: unknown): DatasetDeletionReport | null {
+  if (!isRecord(value) || value.status !== "deleted") return null;
+  if (
+    typeof value.dataset_id !== "string" ||
+    typeof value.completed_at !== "string" ||
+    typeof value.raw_object_deleted !== "boolean" ||
+    value.primary_storage !== "deleted" ||
+    typeof value.backup_erasure !== "string"
+  ) {
+    return null;
+  }
+  return value as unknown as DatasetDeletionReport;
 }
 
 function isValidationIssue(value: unknown): value is ValidationIssue {

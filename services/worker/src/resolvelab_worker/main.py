@@ -8,6 +8,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from types import FrameType
 
 from .health import health_payload
+from .retention import run_retention_loop
 
 
 class HealthHandler(BaseHTTPRequestHandler):
@@ -34,13 +35,24 @@ def run() -> None:
     host = os.getenv("RESOLVELAB_WORKER_HEALTH_HOST", "127.0.0.1")
     port = int(os.getenv("RESOLVELAB_WORKER_HEALTH_PORT", "8010"))
     server = ThreadingHTTPServer((host, port), HealthHandler)
+    retention_stop = threading.Event()
+    retention_thread = threading.Thread(
+        target=run_retention_loop,
+        args=(retention_stop,),
+        daemon=True,
+        name="retention-sweeper",
+    )
+    retention_thread.start()
 
     def request_shutdown(_: int, __: FrameType | None) -> None:
+        retention_stop.set()
         threading.Thread(target=server.shutdown, daemon=True).start()
 
     signal.signal(signal.SIGINT, request_shutdown)
     signal.signal(signal.SIGTERM, request_shutdown)
     server.serve_forever()
+    retention_stop.set()
+    retention_thread.join(timeout=5)
 
 
 if __name__ == "__main__":

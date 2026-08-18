@@ -45,7 +45,7 @@ test("uploads and validates the synthetic fixture through private storage", asyn
   await page.getByLabel("I understand automated detection may miss sensitive data.").check();
   await page.getByRole("button", { name: "Approve privacy review" }).click();
   await expect(page.getByRole("heading", { name: "Privacy approval recorded" })).toBeVisible();
-  await expect(page.getByText(/raw deletion enforcement still follows in WP‑2.5/)).toBeVisible();
+  await expect(page.getByText(/raw upload has already been deleted/)).toBeVisible();
 
   const developmentToolbar = page.locator("nextjs-portal");
   if ((await developmentToolbar.count()) > 0) {
@@ -58,8 +58,10 @@ test("uploads and validates the synthetic fixture through private storage", asyn
     contentType: "image/png",
   });
 
-  await page.getByLabel("Ticket ID").selectOption("");
-  await page.getByRole("button", { name: "Revalidate mapping" }).click();
-  await expect(page.getByRole("heading", { name: "Privacy approval recorded" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Scan and redact" })).toBeVisible();
+  await page.getByRole("button", { name: "Delete dataset now" }).click();
+  await expect(page.getByText(/rolling seven-day restore window expires/)).toBeVisible();
+  await page.getByRole("button", { name: "Permanently delete dataset" }).click();
+  await expect(page.getByRole("heading", { name: "Primary data deleted" })).toBeVisible();
+  await expect(page.getByText(/rolling seven-day restore window expires/)).toBeVisible();
+  await expect(page.getByRole("link", { name: "Return to workspace" })).toBeVisible();
 });

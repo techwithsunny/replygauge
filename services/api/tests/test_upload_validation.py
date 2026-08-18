@@ -9,7 +9,7 @@ from uuid import UUID
 import pytest
 from httpx import ASGITransport, AsyncClient
 from resolvelab_api.auth import AuthenticatedSubject, InvalidAccessToken
-from resolvelab_api.datasets import PrivacyApprovalRecord, UploadDataset
+from resolvelab_api.datasets import DatasetDeletionRecord, PrivacyApprovalRecord, UploadDataset
 from resolvelab_api.ingestion import escape_spreadsheet_formula, validate_csv
 from resolvelab_api.main import create_app
 from resolvelab_api.object_storage import (
@@ -163,6 +163,7 @@ class InMemoryDatasetRepository:
             or upload.privacy_status != "awaiting_approval"
             or upload.content_hash is None
             or upload.redaction_version is None
+            or upload.raw_deleted_at is None
             or upload.privacy_scan_mapping_hash != _mapping_hash(upload.mapping)
         ):
             return None
@@ -177,6 +178,45 @@ class InMemoryDatasetRepository:
         self.approvals.append(approval)
         self.uploads[dataset_id] = replace(upload, privacy_status="approved")
         return approval
+
+    def mark_raw_deleted(
+        self, *, workspace_id: UUID, dataset_id: UUID, reason: str, actor_user_id: str
+    ) -> datetime | None:
+        del reason, actor_user_id
+        upload = self.get_upload(workspace_id, dataset_id)
+        if upload is None:
+            return None
+        deleted_at = datetime.now(UTC)
+        self.uploads[dataset_id] = replace(upload, raw_deleted_at=deleted_at)
+        return deleted_at
+
+    def mark_privacy_failed(
+        self, *, workspace_id: UUID, dataset_id: UUID, failure_code: str
+    ) -> bool:
+        del failure_code
+        upload = self.get_upload(workspace_id, dataset_id)
+        if upload is None:
+            return False
+        self.uploads[dataset_id] = replace(upload, privacy_status="rejected")
+        self.redacted_rows.pop(dataset_id, None)
+        return True
+
+    def delete_dataset(
+        self, *, workspace_id: UUID, dataset_id: UUID, actor_user_id: str
+    ) -> DatasetDeletionRecord | None:
+        del actor_user_id
+        upload = self.get_upload(workspace_id, dataset_id)
+        if upload is None:
+            return None
+        completed_at = datetime.now(UTC)
+        self.uploads.pop(dataset_id)
+        self.redacted_rows.pop(dataset_id, None)
+        self.reports.pop(dataset_id, None)
+        return DatasetDeletionRecord(
+            dataset_id=dataset_id,
+            completed_at=completed_at,
+            raw_object_deleted=True,
+        )
 
     def close(self) -> None:
         pass
@@ -478,24 +518,19 @@ async def test_privacy_scan_returns_only_redacted_examples_and_counts() -> None:
             },
         )
         redacted_snapshot = str(datasets.redacted_rows[dataset_id])
-        changed_mapping = await client.post(
-            f"/api/v1/datasets/{dataset_id}/validate",
-            headers={"Authorization": "Bearer owner-a-token"},
-            json={"column_mapping": {"body": "body"}},
-        )
-        stale_approval = await client.post(
-            f"/api/v1/datasets/{dataset_id}/privacy/approve",
-            headers={"Authorization": "Bearer owner-a-token"},
-            json={
-                "confirm_mapping": True,
-                "confirm_redacted_preview": True,
-                "accept_residual_risk": True,
-            },
-        )
         cross_workspace = await client.post(
             f"/api/v1/datasets/{dataset_id}/privacy/scan",
             headers={"Authorization": "Bearer owner-b-token"},
             json={"acknowledge_synthetic_only": True},
+        )
+        deleted = await client.delete(
+            f"/api/v1/datasets/{dataset_id}",
+            headers={"Authorization": "Bearer owner-a-token"},
+        )
+        after_delete = await client.post(
+            f"/api/v1/datasets/{dataset_id}/validate",
+            headers={"Authorization": "Bearer owner-a-token"},
+            json={"column_mapping": {}},
         )
 
     assert validated.status_code == 200
@@ -509,10 +544,61 @@ async def test_privacy_scan_returns_only_redacted_examples_and_counts() -> None:
     assert approved.json()["approver_user_id"] == "owner-a"
     assert approved.json()["dataset_hash"] == validated.json()["content_hash"]
     assert datasets.approvals[0].redaction_version == "presidio-regex-v1"
-    assert changed_mapping.status_code == 200
-    assert datasets.uploads[dataset_id].privacy_status == "pending"
-    assert stale_approval.status_code == 409
+    assert objects.objects == {}
     assert cross_workspace.status_code == 404
+    assert deleted.status_code == 200
+    assert deleted.json()["raw_object_deleted"] is True
+    assert "seven-day restore window" in deleted.json()["backup_erasure"]
+    assert after_delete.status_code == 404
+
+
+class ExplodingPrivacyService:
+    def redact_text(self, text: str) -> tuple[str, tuple[str, ...]]:
+        del text
+        raise RuntimeError("synthetic detector failure")
+
+
+@pytest.mark.anyio
+async def test_redaction_failure_deletes_raw_object_without_leaking_failure() -> None:
+    datasets = InMemoryDatasetRepository()
+    objects = InMemoryObjectStore()
+    app = create_app(
+        token_verifier=FakeTokenVerifier(),
+        workspace_repository=InMemoryWorkspaceRepository(),
+        dataset_repository=datasets,
+        object_store=objects,
+        privacy_service=ExplodingPrivacyService(),
+    )
+    csv_payload = synthetic_csv()
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        intent = await client.post(
+            "/api/v1/datasets/upload-url",
+            headers={
+                "Authorization": "Bearer owner-a-token",
+                "Idempotency-Key": "synthetic-redaction-failure",
+            },
+            json={"declared_size_bytes": len(csv_payload), "content_type": "text/csv"},
+        )
+        dataset_id = UUID(intent.json()["dataset_id"])
+        objects.objects[intent.json()["form_fields"]["key"]] = (csv_payload, "text/csv")
+        await client.post(
+            f"/api/v1/datasets/{dataset_id}/validate",
+            headers={"Authorization": "Bearer owner-a-token"},
+            json={"column_mapping": {}},
+        )
+        response = await client.post(
+            f"/api/v1/datasets/{dataset_id}/privacy/scan",
+            headers={"Authorization": "Bearer owner-a-token"},
+            json={"acknowledge_synthetic_only": True},
+        )
+
+    assert response.status_code == 422
+    assert response.json() == {
+        "detail": "Privacy processing could not complete; the raw object was deleted"
+    }
+    assert objects.objects == {}
+    assert datasets.uploads[dataset_id].raw_deleted_at is not None
+    assert datasets.uploads[dataset_id].privacy_status == "rejected"
 
 
 def _mapping_hash(value: object) -> str:
