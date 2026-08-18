@@ -18,6 +18,10 @@ The public-beta n8n artifact is a disabled implementation template, not deployed
 6. An export remains downloadable even when the user's installed n8n is newer, but ResolveLab claims compatibility only with 2.33.1 until an additional version passes the same test matrix.
 7. n8n is not added to the WP-0.2 Compose stack or as an application dependency. The pin records a future compatibility target only.
 
+WP-6.2 resolved the official multi-platform `n8nio/n8n:2.33.1` manifest to
+`sha256:5dcddc592d31f3a2b5e778097c161fe7d7e323dbd852a4b64a9be5931fd20fc0` on
+2026-08-18 and records the implemented safety boundary in [ADR-0028](0028-disabled-n8n-template-boundary.md).
+
 ## Consequences
 
 ### Positive
