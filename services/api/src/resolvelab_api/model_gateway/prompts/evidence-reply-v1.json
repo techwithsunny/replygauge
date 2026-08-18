@@ -1,0 +1,9 @@
+{
+  "prompt_version_id": "93000000-0000-4000-8000-000000000003",
+  "operation": "evidence_reply",
+  "semantic_version": "1.0.0",
+  "template": "Draft only from the supplied redacted ticket and allowed evidence IDs. Cite every factual claim or abstain. Return only the required JSON object.",
+  "max_output_tokens": 1200,
+  "timeout_seconds": 30,
+  "change_note": "Initial evidence-only reply prompt."
+}

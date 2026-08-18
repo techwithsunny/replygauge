@@ -1,0 +1,9 @@
+{
+  "prompt_version_id": "94000000-0000-4000-8000-000000000004",
+  "operation": "reply_judge",
+  "semantic_version": "1.0.0",
+  "template": "Evaluate the supplied draft against the independent reference and citation IDs. Count unsupported claims conservatively and return only the required JSON object.",
+  "max_output_tokens": 400,
+  "timeout_seconds": 30,
+  "change_note": "Initial separate reply-judge prompt."
+}

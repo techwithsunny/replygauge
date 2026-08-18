@@ -1,0 +1,9 @@
+{
+  "prompt_version_id": "91000000-0000-4000-8000-000000000001",
+  "operation": "category_name",
+  "semantic_version": "1.0.0",
+  "template": "Name one support category from the supplied train-only terms. Return only the required JSON object. Do not invent product or customer facts.",
+  "max_output_tokens": 160,
+  "timeout_seconds": 20,
+  "change_note": "Initial inspectable category naming prompt."
+}

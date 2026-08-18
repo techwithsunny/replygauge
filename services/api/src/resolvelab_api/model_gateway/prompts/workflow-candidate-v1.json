@@ -1,0 +1,9 @@
+{
+  "prompt_version_id": "92000000-0000-4000-8000-000000000002",
+  "operation": "workflow_candidate",
+  "semantic_version": "1.0.0",
+  "template": "Propose one typed support workflow from the supplied scored category. Mandatory-review risk must produce human-only treatment. Include reasons against automation and return only the required JSON object.",
+  "max_output_tokens": 1400,
+  "timeout_seconds": 30,
+  "change_note": "Initial constrained workflow-candidate prompt."
+}

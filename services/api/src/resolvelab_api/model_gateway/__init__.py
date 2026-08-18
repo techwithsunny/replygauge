@@ -1,0 +1,58 @@
+"""Public provider-neutral gateway surface."""
+
+from .gateway import (
+    DeterministicFakeProvider,
+    MalformedModelOutput,
+    ModelBudgetExceeded,
+    ModelCallTimedOut,
+    ModelGateway,
+    ModelGatewayError,
+    ModelProvider,
+    OutboundPrivacyBlocked,
+    PromptRegistry,
+    ProviderConfiguration,
+    ProviderRequest,
+    ProviderResponse,
+)
+from .models import (
+    CategoryNameInput,
+    CategoryNameOutput,
+    EvidenceItemInput,
+    EvidenceReplyInput,
+    GatewayRequest,
+    GatewayResult,
+    ModelOperation,
+    NormalizedUsage,
+    ReplyJudgeInput,
+    ReplyJudgeOutput,
+    WorkflowCandidateInput,
+)
+from .repository import InMemoryGatewayRepository, PostgresGatewayRepository
+
+__all__ = [
+    "CategoryNameInput",
+    "CategoryNameOutput",
+    "DeterministicFakeProvider",
+    "EvidenceItemInput",
+    "EvidenceReplyInput",
+    "GatewayRequest",
+    "GatewayResult",
+    "InMemoryGatewayRepository",
+    "MalformedModelOutput",
+    "ModelBudgetExceeded",
+    "ModelCallTimedOut",
+    "ModelGateway",
+    "ModelGatewayError",
+    "ModelOperation",
+    "ModelProvider",
+    "NormalizedUsage",
+    "OutboundPrivacyBlocked",
+    "PostgresGatewayRepository",
+    "PromptRegistry",
+    "ProviderConfiguration",
+    "ProviderRequest",
+    "ProviderResponse",
+    "ReplyJudgeInput",
+    "ReplyJudgeOutput",
+    "WorkflowCandidateInput",
+]
