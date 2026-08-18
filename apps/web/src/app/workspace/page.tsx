@@ -75,14 +75,15 @@ export default async function WorkspacePage() {
 
       <section className="workspace-next" aria-labelledby="workspace-next-title">
         <div>
-          <h2 id="workspace-next-title">Evaluate the public synthetic baseline.</h2>
+          <h2 id="workspace-next-title">Validate a synthetic support export.</h2>
           <p>
-            Uploads remain unavailable until validation and deletion controls are in place. Until
-            then, the public synthetic evaluation is safe to explore without private ticket data.
+            Private local upload and structural validation are ready for synthetic CSVs. Real
+            customer tickets remain prohibited until redaction, approval and deletion controls have
+            shipped.
           </p>
         </div>
-        <Link className="button button-primary" href="/sample?autostart=1" prefetch={false}>
-          Run synthetic sample
+        <Link className="button button-primary" href="/workspace/new">
+          Validate synthetic CSV
         </Link>
       </section>
     </main>

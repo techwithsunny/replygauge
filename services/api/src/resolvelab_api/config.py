@@ -17,6 +17,11 @@ class Settings:
     postgres_port: int = 5432
     s3_host: str = "object-store"
     s3_port: int = 9000
+    s3_access_key: str = "resolvelab-local"
+    s3_secret_key: str = "resolvelab-local-only"  # noqa: S105 - isolated Compose fixture
+    s3_bucket: str = "resolvelab-local"
+    s3_public_endpoint: str = "localhost:9000"
+    s3_secure: bool = False
     temporal_host: str = "temporal"
     temporal_port: int = 7233
 
@@ -35,6 +40,11 @@ class Settings:
             postgres_port=_port("RESOLVELAB_POSTGRES_PORT", 5432),
             s3_host=os.getenv("RESOLVELAB_S3_HOST", "object-store"),
             s3_port=_port("RESOLVELAB_S3_PORT", 9000),
+            s3_access_key=os.getenv("RESOLVELAB_S3_ACCESS_KEY", "resolvelab-local"),
+            s3_secret_key=os.getenv("RESOLVELAB_S3_SECRET_KEY", "resolvelab-local-only"),
+            s3_bucket=os.getenv("RESOLVELAB_S3_BUCKET", "resolvelab-local"),
+            s3_public_endpoint=os.getenv("RESOLVELAB_S3_PUBLIC_ENDPOINT", "localhost:9000"),
+            s3_secure=_boolean("RESOLVELAB_S3_SECURE", False),
             temporal_host=os.getenv("RESOLVELAB_TEMPORAL_HOST", "temporal"),
             temporal_port=_port("RESOLVELAB_TEMPORAL_PORT", 7233),
         )
@@ -45,3 +55,15 @@ def _port(name: str, default: int) -> int:
     if not 1 <= value <= 65535:
         raise ValueError(f"{name} must be between 1 and 65535")
     return value
+
+
+def _boolean(name: str, default: bool) -> bool:
+    raw = os.getenv(name)
+    if raw is None:
+        return default
+    value = raw.strip().lower()
+    if value in {"1", "true", "yes"}:
+        return True
+    if value in {"0", "false", "no"}:
+        return False
+    raise ValueError(f"{name} must be true or false")

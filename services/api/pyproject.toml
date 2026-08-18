@@ -5,6 +5,7 @@ description = "ResolveLab application and evaluation API"
 requires-python = ">=3.13,<3.14"
 dependencies = [
     "fastapi==0.140.0",
+    "minio==7.2.20",
     "psycopg[binary,pool]==3.3.4",
     "pydantic==2.13.4",
     "pyjwt[crypto]==2.13.0",
