@@ -4,7 +4,7 @@ ResolveLab is an AI support-automation evaluator. It is designed to help a suppo
 
 This is a normal standalone software project. It runs from this repository with Docker Compose and is intended for conventional cloud infrastructure under its own domain.
 
-> **Current baseline — WP-1.2:** the product shell and deterministic synthetic sample runner are available. The runner returns aggregate categories, one scored workflow candidate, held-out baseline metrics, and privacy-safe activity traces without a model provider. Uploads, authentication, PII processing, model calls, and production business workflows remain deliberately absent.
+> **Current baseline — WP-1.3:** the product shell, deterministic synthetic sample runner, and responsive results dashboard are available. The dashboard qualifies every metric, keeps security and refund work in mandatory human review, and exposes an aggregate-only activity trace. Uploads, authentication, PII processing, model calls, and production business workflows remain deliberately absent.
 
 ## Why it exists
 
@@ -22,7 +22,7 @@ The authoritative documents are [`docs/spec.md`](docs/spec.md) and [`docs/roadma
 
 | Path                 | Responsibility                                                          |
 | -------------------- | ----------------------------------------------------------------------- |
-| `apps/web`           | Next.js web product and web health route                                |
+| `apps/web`           | Next.js product shell, sample results dashboard, and web health route   |
 | `services/api`       | FastAPI application/evaluation API and dependency readiness             |
 | `services/worker`    | Python worker process; intentionally idle until workflow implementation |
 | `packages/contracts` | TypeScript/Python wire contracts, validators, and state transitions     |
@@ -50,7 +50,7 @@ The initial image download and builds can take several minutes. Compose waits fo
 
 | Service       | Local address                        | Purpose                         |
 | ------------- | ------------------------------------ | ------------------------------- |
-| Web           | <http://localhost:3000>              | Product shell and onboarding    |
+| Web           | <http://localhost:3000>              | Product shell and sample report |
 | API docs      | <http://localhost:8000/api/docs>     | FastAPI OpenAPI UI              |
 | API liveness  | <http://localhost:8000/health/live>  | Process-only health             |
 | API readiness | <http://localhost:8000/health/ready> | Redacted dependency state       |
@@ -61,7 +61,7 @@ The initial image download and builds can take several minutes. Compose waits fo
 Run the reproducible sample evaluation with:
 
 ```bash
-curl --request POST http://localhost:8000/api/v1/sample-runs \
+curl --request POST http://localhost:8000/api/v1/sample/runs \
   --header 'content-type: application/json' \
   --data '{}'
 ```
@@ -142,6 +142,6 @@ The deployment targets and alternatives are recorded in [ADR-0002](docs/adr/0002
 
 ## Project status and licence
 
-WP-1.2 adds the deterministic in-process evaluation runner behind the application-owned orchestration port selected in ADR-0005. It validates and splits the checked-in fixture, loads a versioned baseline taxonomy, evaluates one candidate on held-out tickets, and emits aggregate report data with seven inspectable activity traces. It does not claim production accuracy or make any paid model call.
+WP-1.3 renders the sample runner's validated aggregate response as an executive summary, five qualified metric cards, responsive category evidence, a ranked baseline opportunity list, an explicit mandatory-review register, one proposed workflow, and a seven-step trace drawer. Empty, loading, partial, and failed states avoid presenting unavailable evidence as zero. The report does not claim production accuracy or make any paid model call.
 
 No open-source licence has been selected. All rights are reserved until the owner explicitly chooses one. The repository must remain private until its privacy, security, documentation, and release gates pass.

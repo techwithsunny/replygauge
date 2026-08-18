@@ -44,7 +44,7 @@ def create_app(
         )
 
     @app.post(
-        "/api/v1/sample-runs",
+        "/api/v1/sample/runs",
         response_model=SampleEvaluationReport,
         status_code=status.HTTP_200_OK,
         tags=["evaluation"],

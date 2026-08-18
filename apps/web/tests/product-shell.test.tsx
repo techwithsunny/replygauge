@@ -50,19 +50,19 @@ describe("product shell", () => {
     expect(html).toContain("not a benchmark or production recommendation");
   });
 
-  it("keeps methodology claims and the sample handoff honest", () => {
+  it("keeps methodology claims and the sample handoff honest", async () => {
     const methodology = renderToStaticMarkup(<MethodologyPage />);
-    const sample = renderToStaticMarkup(<SamplePage />);
+    const sample = renderToStaticMarkup(await SamplePage());
 
     expect(methodology).toContain("Measured");
     expect(methodology).toContain("Projected");
     expect(methodology).toContain("Heuristic");
     expect(methodology).toContain("mandatory human-review paths");
-    expect(sample).toContain("sample workspace is ready");
-    expect(sample).toContain("when the local evaluation runner is connected");
+    expect(sample).toContain("Start with a report you can inspect");
+    expect(sample).toContain("No account, upload, model provider, or paid service");
     expect(sample).not.toContain("WP‑1.2");
     expect(sample).not.toContain("next work packet");
-    expect(sample).not.toContain("evaluation complete");
+    expect(sample).not.toContain("actual deflection");
   });
 
   it("meets WCAG AA contrast for core text and action pairs", () => {
