@@ -18,7 +18,7 @@ const canonicalFields = [
   ["knowledge_refs", "Knowledge references"],
 ] as const;
 
-type WizardState = "idle" | "uploading" | "validating" | "result" | "error";
+type WizardState = "idle" | "uploading" | "validating" | "scanning" | "result" | "error";
 
 interface UploadIntent {
   readonly dataset_id: string;
@@ -49,6 +49,21 @@ interface ValidationReport {
   readonly issues: readonly ValidationIssue[];
 }
 
+interface PrivacyPreviewExample {
+  readonly row_number: number;
+  readonly text: string;
+}
+
+interface PrivacyScanReport {
+  readonly dataset_id: string;
+  readonly dataset_hash: string;
+  readonly detector_version: string;
+  readonly status: "awaiting_approval";
+  readonly entity_counts: Readonly<Record<string, number>>;
+  readonly examples: readonly PrivacyPreviewExample[];
+  readonly warning: string;
+}
+
 export function UploadWizard() {
   const inputId = useId();
   const [file, setFile] = useState<File | null>(null);
@@ -56,6 +71,7 @@ export function UploadWizard() {
   const [message, setMessage] = useState("");
   const [report, setReport] = useState<ValidationReport | null>(null);
   const [mapping, setMapping] = useState<Record<string, string>>({});
+  const [privacy, setPrivacy] = useState<PrivacyScanReport | null>(null);
   const datasetId = useRef<string | null>(null);
   const idempotencyKey = useRef(`upload-${crypto.randomUUID()}`);
 
@@ -70,6 +86,7 @@ export function UploadWizard() {
   function chooseFile(selected: File | null) {
     setReport(null);
     setMapping({});
+    setPrivacy(null);
     datasetId.current = null;
     idempotencyKey.current = `upload-${crypto.randomUUID()}`;
     setMessage("");
@@ -147,6 +164,7 @@ export function UploadWizard() {
       throw new Error("ResolveLab could not validate the uploaded CSV. Try again.");
     }
     setReport(parsed);
+    setPrivacy(null);
     setMapping({ ...parsed.applied_mapping });
     setState("result");
     setMessage(
@@ -154,6 +172,33 @@ export function UploadWizard() {
         ? "The file passed structural validation. Analysis remains locked until privacy controls are complete."
         : "The file is private, but it needs corrections before privacy processing can begin.",
     );
+  }
+
+  async function scanPrivacy() {
+    if (!datasetId.current || report?.status !== "valid") return;
+    setState("scanning");
+    setMessage("Scanning all cells and storing only redacted ticket rows…");
+    try {
+      const response = await fetch(`/api/private/datasets/${datasetId.current}/privacy/scan`, {
+        body: JSON.stringify({ acknowledge_synthetic_only: true }),
+        headers: { "Content-Type": "application/json" },
+        method: "POST",
+      });
+      const parsed = parsePrivacyScanReport(await response.json());
+      if (!response.ok || !parsed) {
+        throw new Error("ResolveLab could not complete the privacy scan. Try again.");
+      }
+      setPrivacy(parsed);
+      setState("result");
+      setMessage(
+        "Sensitive-data canaries were replaced. Human privacy approval is still required.",
+      );
+    } catch (error) {
+      setState("error");
+      setMessage(
+        error instanceof Error ? error.message : "The privacy scan could not be completed.",
+      );
+    }
   }
 
   async function revalidateMapping() {
@@ -328,6 +373,71 @@ export function UploadWizard() {
           ) : (
             <p className="validation-clear">No structural findings.</p>
           )}
+          {report.status === "valid" ? (
+            <div className="privacy-scan-action">
+              <div>
+                <h3>Run the privacy boundary</h3>
+                <p>
+                  Scan every cell, replace detected PII and secrets, and persist only redacted
+                  ticket rows for the next review step.
+                </p>
+              </div>
+              <button
+                className="button button-primary"
+                disabled={state === "scanning"}
+                onClick={scanPrivacy}
+                type="button"
+              >
+                {state === "scanning" ? "Scanning…" : "Scan and redact"}
+              </button>
+            </div>
+          ) : null}
+        </section>
+      ) : null}
+
+      {privacy ? (
+        <section className="privacy-report" aria-labelledby="privacy-report-title">
+          <header>
+            <div>
+              <span className="data-label">Privacy preview</span>
+              <h2 id="privacy-report-title">Redaction review required</h2>
+              <p>{privacy.warning}</p>
+            </div>
+            <span className="validation-status validation-status-invalid">Awaiting approval</span>
+          </header>
+          <div className="privacy-report-layout">
+            <div>
+              <h3>Detected entities</h3>
+              {Object.keys(privacy.entity_counts).length ? (
+                <dl className="privacy-counts">
+                  {Object.entries(privacy.entity_counts).map(([entity, count]) => (
+                    <div key={entity}>
+                      <dt>{entity.replaceAll("_", " ")}</dt>
+                      <dd>{count}</dd>
+                    </div>
+                  ))}
+                </dl>
+              ) : (
+                <p>No configured entity patterns were detected.</p>
+              )}
+            </div>
+            <div>
+              <h3>Redacted examples</h3>
+              <ol className="redacted-examples">
+                {privacy.examples.map((example) => (
+                  <li key={example.row_number}>
+                    <span>Row {example.row_number}</span>
+                    <p>{example.text}</p>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          </div>
+          <footer>
+            Detector <code>{privacy.detector_version}</code> · Dataset hash{" "}
+            <code>{privacy.dataset_hash.slice(0, 12)}…</code>. Analysis remains locked until
+            explicit approval is implemented in WP‑2.4.
+          </footer>
         </section>
       ) : null}
     </div>
@@ -374,6 +484,27 @@ function parseValidationReport(value: unknown): ValidationReport | null {
   return value as unknown as ValidationReport;
 }
 
+function parsePrivacyScanReport(value: unknown): PrivacyScanReport | null {
+  if (!isRecord(value) || value.status !== "awaiting_approval") return null;
+  if (
+    typeof value.dataset_id !== "string" ||
+    typeof value.dataset_hash !== "string" ||
+    typeof value.detector_version !== "string" ||
+    typeof value.warning !== "string" ||
+    !isNumberRecord(value.entity_counts) ||
+    !Array.isArray(value.examples) ||
+    !value.examples.every(
+      (example) =>
+        isRecord(example) &&
+        typeof example.row_number === "number" &&
+        typeof example.text === "string",
+    )
+  ) {
+    return null;
+  }
+  return value as unknown as PrivacyScanReport;
+}
+
 function isValidationIssue(value: unknown): value is ValidationIssue {
   return (
     isRecord(value) &&
@@ -390,4 +521,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function isStringRecord(value: unknown): value is Record<string, string> {
   return isRecord(value) && Object.values(value).every((item) => typeof item === "string");
+}
+
+function isNumberRecord(value: unknown): value is Record<string, number> {
+  return isRecord(value) && Object.values(value).every((item) => typeof item === "number");
 }

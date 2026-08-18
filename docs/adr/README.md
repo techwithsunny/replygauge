@@ -17,6 +17,7 @@ Architecture decision records (ADRs) capture choices that are expensive to rever
 | [0009](0009-cross-language-contract-conformance.md)   | Cross-language contract ownership and conformance   | Accepted |
 | [0010](0010-auth-schema-and-workspace-enforcement.md) | Authentication schema and workspace enforcement     | Accepted |
 | [0011](0011-private-upload-and-validation.md)         | Private signed upload and validation boundary       | Accepted |
+| [0012](0012-presidio-redaction-boundary.md)           | Presidio redaction and safe-preview boundary        | Accepted |
 
 ## Record format
 
@@ -55,6 +56,9 @@ local migrations in [ADR-0010](0010-auth-schema-and-workspace-enforcement.md).
 
 WP-2.2 records the direct-upload trust boundary, safe validation reports, and time-bounded raw-object
 obligation in [ADR-0011](0011-private-upload-and-validation.md).
+
+WP-2.3 records the model-free Presidio recognisers, redacted-row location, and bounded privacy preview
+in [ADR-0012](0012-presidio-redaction-boundary.md).
 
 ## Specification deviations
 

@@ -23,7 +23,7 @@ browser tests therefore cannot overwrite development identities or signing keys.
 local private MinIO bucket, uses opaque workspace-scoped object keys, and Compose removes test objects
 with its volumes in CI.
 
-Temporal uses its embedded SQLite persistence locally. [ADR-0005](../docs/adr/0005-m1-orchestration.md) selects an in-process implementation of the application orchestration port for M1 and retains Temporal as the durable pre-public-beta target; the worker does not register workflows yet.
+Temporal uses its embedded SQLite persistence locally. [ADR-0005](../docs/adr/0005-m1-orchestration.md) selects an in-process implementation of the application orchestration port through M4 and retains Temporal as the durable pre-public-beta target. The worker does not register workflows yet; its package owns the Presidio privacy activity and FastAPI invokes that activity through the temporary in-process port.
 
 MinIO is pinned to its final community release and is a local test dependency only. It requires no cloud account, external service, or paid licence. Its bucket is explicitly private, and local CORS permits only the normal web origin and the isolated browser-test origin. Signed browser POSTs expire after five minutes and constrain key, content type, and declared size. Its archived distribution makes it unsuitable for deployment. Maintained broader emulators and storage servers add licensing, configuration, or operational surface without improving the current behavior under test, so the local pin remains until object behavior expands. The application must use the S3-compatible boundary in [ADR-0004](../docs/adr/0004-data-location-and-retention.md); Cloudflare R2 remains the production target.
 

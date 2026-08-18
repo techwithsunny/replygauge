@@ -1789,6 +1789,134 @@ h2 {
   font-weight: 740;
 }
 
+.privacy-scan-action {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 32px;
+  padding: 26px 28px;
+  border-top: 1px solid var(--line-strong);
+  background: var(--accent-soft);
+}
+
+.privacy-scan-action h3,
+.privacy-report h3 {
+  margin-bottom: 7px;
+  font-size: 0.95rem;
+}
+
+.privacy-scan-action p,
+.privacy-report header p,
+.privacy-report footer {
+  color: var(--muted);
+  font-size: 0.8rem;
+  line-height: 1.55;
+}
+
+.privacy-scan-action p {
+  max-width: 680px;
+  margin: 0;
+}
+
+.privacy-report {
+  border: 1px solid var(--review);
+  background: var(--panel);
+}
+
+.privacy-report > header {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 28px;
+  border-bottom: 1px solid var(--line-strong);
+}
+
+.privacy-report h2 {
+  margin: 16px 0 10px;
+  font-size: clamp(2.1rem, 4vw, 3.25rem);
+}
+
+.privacy-report header p {
+  max-width: 720px;
+  margin: 0;
+}
+
+.privacy-report-layout {
+  display: grid;
+  grid-template-columns: minmax(260px, 0.55fr) minmax(0, 1fr);
+}
+
+.privacy-report-layout > div {
+  padding: 28px;
+}
+
+.privacy-report-layout > div + div {
+  border-left: 1px solid var(--line-strong);
+}
+
+.privacy-counts {
+  margin: 20px 0 0;
+}
+
+.privacy-counts div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 20px;
+  padding-block: 9px;
+  border-bottom: 1px solid var(--line);
+}
+
+.privacy-counts dt {
+  color: var(--muted);
+  font-size: 0.7rem;
+  font-weight: 780;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.privacy-counts dd {
+  margin: 0;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 1.35rem;
+}
+
+.redacted-examples {
+  margin: 20px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.redacted-examples li {
+  padding-block: 13px;
+  border-bottom: 1px solid var(--line);
+}
+
+.redacted-examples span {
+  color: var(--muted);
+  font-size: 0.68rem;
+  font-weight: 780;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.redacted-examples p {
+  margin: 6px 0 0;
+  font-size: 0.8rem;
+  line-height: 1.55;
+}
+
+.privacy-report > footer {
+  padding: 22px 28px;
+  border-top: 1px solid var(--line-strong);
+  background: var(--review-soft);
+}
+
+.privacy-report code {
+  font-size: 0.75rem;
+}
+
 .auth-intro > p {
   max-width: 620px;
   margin-bottom: 44px;
@@ -2115,8 +2243,14 @@ h2 {
   }
 
   .upload-page-heading,
-  .upload-guardrail {
+  .upload-guardrail,
+  .privacy-report-layout {
     grid-template-columns: 1fr;
+  }
+
+  .privacy-report-layout > div + div {
+    border-top: 1px solid var(--line-strong);
+    border-left: 0;
   }
 
   .mapping-grid {
@@ -2285,7 +2419,8 @@ h2 {
   }
 
   .upload-action-row,
-  .validation-report > header {
+  .validation-report > header,
+  .privacy-scan-action {
     grid-template-columns: 1fr;
   }
 
@@ -2301,6 +2436,26 @@ h2 {
 
   .validation-report > header {
     display: grid;
+  }
+
+  .privacy-scan-action {
+    gap: 18px;
+    padding: 22px 18px;
+  }
+
+  .privacy-scan-action .button {
+    width: 100%;
+  }
+
+  .privacy-report > header {
+    align-items: start;
+    flex-direction: column;
+    padding: 22px 18px;
+  }
+
+  .privacy-report-layout > div,
+  .privacy-report > footer {
+    padding: 22px 18px;
   }
 
   .validation-status {

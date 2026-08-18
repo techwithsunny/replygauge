@@ -1,10 +1,10 @@
 """Workspace-scoped persistence for upload lifecycle obligations."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from threading import Lock
 from typing import Any, Protocol, cast
-from uuid import UUID
+from uuid import NAMESPACE_URL, UUID, uuid5
 
 from psycopg import Connection
 from psycopg.rows import dict_row
@@ -22,6 +22,9 @@ class UploadDataset:
     content_type: str
     raw_delete_due_at: datetime
     validation_status: str
+    content_hash: str | None = None
+    mapping: dict[str, str] = field(default_factory=dict)
+    privacy_status: str = "pending"
 
 
 class DatasetRepository(Protocol):
@@ -51,6 +54,17 @@ class DatasetRepository(Protocol):
         mapping: dict[str, str],
         report: dict[str, object],
         validation_status: str,
+    ) -> bool: ...
+
+    def save_privacy_scan(
+        self,
+        *,
+        workspace_id: UUID,
+        dataset_id: UUID,
+        mapping: dict[str, str],
+        rows: tuple[dict[str, str], ...],
+        detector_version: str,
+        report: dict[str, object],
     ) -> bool: ...
 
     def close(self) -> None: ...
@@ -120,7 +134,10 @@ class PostgresDatasetRepository:
                   declared_size_bytes,
                   content_type,
                   raw_delete_due_at,
-                  validation_status
+                  validation_status,
+                  content_hash,
+                  mapping_json,
+                  privacy_status
                 """,
                 (
                     dataset_id,
@@ -143,7 +160,10 @@ class PostgresDatasetRepository:
                       declared_size_bytes,
                       content_type,
                       raw_delete_due_at,
-                      validation_status
+                      validation_status,
+                      content_hash,
+                      mapping_json,
+                      privacy_status
                     FROM application.datasets
                     WHERE workspace_id = %s AND id = %s AND deleted_at IS NULL
                     """,
@@ -176,7 +196,10 @@ class PostgresDatasetRepository:
                   declared_size_bytes,
                   content_type,
                   raw_delete_due_at,
-                  validation_status
+                  validation_status,
+                  content_hash,
+                  mapping_json,
+                  privacy_status
                 FROM application.datasets
                 WHERE workspace_id = %s
                   AND id = %s
@@ -233,6 +256,84 @@ class PostgresDatasetRepository:
             )
         return result.rowcount == 1
 
+    def save_privacy_scan(
+        self,
+        *,
+        workspace_id: UUID,
+        dataset_id: UUID,
+        mapping: dict[str, str],
+        rows: tuple[dict[str, str], ...],
+        detector_version: str,
+        report: dict[str, object],
+    ) -> bool:
+        self._ensure_open()
+        body_header = mapping["body"]
+        ticket_id_header = mapping.get("ticket_id")
+        subject_header = mapping.get("subject")
+        reply_header = mapping.get("agent_reply")
+        resolution_header = mapping.get("resolution_text")
+        canonical_headers = set(mapping.values())
+        with self._pool.connection() as connection, connection.transaction():
+            self._set_workspace_context(connection, workspace_id)
+            updated = connection.execute(
+                """
+                UPDATE application.datasets
+                SET privacy_status = 'awaiting_approval',
+                    redaction_version = %s,
+                    privacy_report_json = %s,
+                    privacy_scanned_at = now()
+                WHERE workspace_id = %s
+                  AND id = %s
+                  AND validation_status = 'valid'
+                  AND deleted_at IS NULL
+                """,
+                (detector_version, Jsonb(report), workspace_id, dataset_id),
+            )
+            if updated.rowcount != 1:
+                return False
+            connection.execute(
+                "DELETE FROM application.tickets WHERE workspace_id = %s AND dataset_id = %s",
+                (workspace_id, dataset_id),
+            )
+            with connection.cursor() as cursor:
+                cursor.executemany(
+                    """
+                    INSERT INTO application.tickets (
+                      id,
+                      workspace_id,
+                      dataset_id,
+                      source_ticket_id,
+                      subject,
+                      body,
+                      agent_reply,
+                      resolution_text,
+                      metadata_json
+                    )
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+                    """,
+                    (
+                        (
+                            _ticket_id(dataset_id, row_number),
+                            workspace_id,
+                            dataset_id,
+                            row.get(ticket_id_header) if ticket_id_header else None,
+                            row.get(subject_header) if subject_header else None,
+                            row[body_header],
+                            row.get(reply_header) if reply_header else None,
+                            row.get(resolution_header) if resolution_header else None,
+                            Jsonb(
+                                {
+                                    header: value
+                                    for header, value in row.items()
+                                    if header not in canonical_headers
+                                }
+                            ),
+                        )
+                        for row_number, row in enumerate(rows, start=1)
+                    ),
+                )
+        return True
+
     @staticmethod
     def _set_workspace_context(connection: Connection[dict[str, Any]], workspace_id: UUID) -> None:
         connection.execute(
@@ -254,4 +355,11 @@ def _upload_from_row(row: dict[str, Any]) -> UploadDataset:
         content_type=str(row["content_type"]),
         raw_delete_due_at=cast(datetime, row["raw_delete_due_at"]),
         validation_status=str(row["validation_status"]),
+        content_hash=(None if row["content_hash"] is None else str(row["content_hash"])),
+        mapping=cast(dict[str, str], row["mapping_json"]),
+        privacy_status=str(row["privacy_status"]),
     )
+
+
+def _ticket_id(dataset_id: UUID, row_number: int) -> UUID:
+    return uuid5(NAMESPACE_URL, f"resolvelab:{dataset_id}:redacted-row:{row_number}")

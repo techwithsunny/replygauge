@@ -16,6 +16,7 @@ const databaseUrl =
   `postgresql://resolvelab:resolvelab-local-only@127.0.0.1:${databasePort}/resolvelab_e2e`;
 const pythonPath = [
   path.join(repositoryRoot, "services/api/src"),
+  path.join(repositoryRoot, "services/worker/src"),
   path.join(repositoryRoot, "packages/contracts/python/src"),
 ].join(path.delimiter);
 

@@ -1,4 +1,5 @@
 import csv
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from io import StringIO
 from uuid import UUID
@@ -15,6 +16,7 @@ from resolvelab_api.object_storage import (
     StoredObjectMetadata,
 )
 from resolvelab_api.workspaces import WorkspaceResponse
+from resolvelab_worker.privacy import DeterministicPrivacyService
 
 WORKSPACE_A = UUID("10000000-0000-4000-8000-000000000001")
 WORKSPACE_B = UUID("20000000-0000-4000-8000-000000000002")
@@ -53,6 +55,7 @@ class InMemoryDatasetRepository:
     def __init__(self) -> None:
         self.uploads: dict[UUID, UploadDataset] = {}
         self.reports: dict[UUID, dict[str, object]] = {}
+        self.redacted_rows: dict[UUID, tuple[dict[str, str], ...]] = {}
 
     def create_upload(
         self,
@@ -100,6 +103,37 @@ class InMemoryDatasetRepository:
         report = values["report"]
         assert isinstance(report, dict)
         self.reports[dataset_id] = report
+        upload = self.uploads[dataset_id]
+        mapping = values["mapping"]
+        content_hash = values["content_hash"]
+        validation_status = values["validation_status"]
+        assert isinstance(mapping, dict)
+        assert isinstance(content_hash, str)
+        assert isinstance(validation_status, str)
+        self.uploads[dataset_id] = replace(
+            upload,
+            content_hash=content_hash,
+            mapping=mapping,
+            validation_status=validation_status,
+        )
+        return True
+
+    def save_privacy_scan(self, **values: object) -> bool:
+        dataset_id = values["dataset_id"]
+        workspace_id = values["workspace_id"]
+        rows = values["rows"]
+        report = values["report"]
+        assert isinstance(dataset_id, UUID)
+        assert isinstance(workspace_id, UUID)
+        assert isinstance(rows, tuple)
+        assert isinstance(report, dict)
+        if self.get_upload(workspace_id, dataset_id) is None:
+            return False
+        self.redacted_rows[dataset_id] = rows
+        self.reports[dataset_id] = report
+        self.uploads[dataset_id] = replace(
+            self.uploads[dataset_id], privacy_status="awaiting_approval"
+        )
         return True
 
     def close(self) -> None:
@@ -343,3 +377,56 @@ async def test_upload_intent_rejects_unsupported_type_and_declared_size(
         )
 
     assert response.status_code == 422
+
+
+@pytest.mark.anyio
+async def test_privacy_scan_returns_only_redacted_examples_and_counts() -> None:
+    datasets = InMemoryDatasetRepository()
+    objects = InMemoryObjectStore()
+    canary = "privacy-canary@example.invalid"
+    app = create_app(
+        token_verifier=FakeTokenVerifier(),
+        workspace_repository=InMemoryWorkspaceRepository(),
+        dataset_repository=datasets,
+        object_store=objects,
+        privacy_service=DeterministicPrivacyService({canary: "email"}),
+    )
+    csv_payload = synthetic_csv().replace(b"Synthetic issue 0", canary.encode())
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        intent = await client.post(
+            "/api/v1/datasets/upload-url",
+            headers={
+                "Authorization": "Bearer owner-a-token",
+                "Idempotency-Key": "synthetic-privacy-scan-0001",
+            },
+            json={
+                "declared_size_bytes": len(csv_payload),
+                "content_type": "text/csv",
+                "dataset_name": "Synthetic privacy fixture",
+            },
+        )
+        dataset_id = UUID(intent.json()["dataset_id"])
+        objects.objects[intent.json()["form_fields"]["key"]] = (csv_payload, "text/csv")
+        validated = await client.post(
+            f"/api/v1/datasets/{dataset_id}/validate",
+            headers={"Authorization": "Bearer owner-a-token"},
+            json={"column_mapping": {}},
+        )
+        scanned = await client.post(
+            f"/api/v1/datasets/{dataset_id}/privacy/scan",
+            headers={"Authorization": "Bearer owner-a-token"},
+            json={"acknowledge_synthetic_only": True},
+        )
+        cross_workspace = await client.post(
+            f"/api/v1/datasets/{dataset_id}/privacy/scan",
+            headers={"Authorization": "Bearer owner-b-token"},
+            json={"acknowledge_synthetic_only": True},
+        )
+
+    assert validated.status_code == 200
+    assert scanned.status_code == 200
+    assert scanned.json()["entity_counts"] == {"email": 1}
+    assert canary not in scanned.text
+    assert "cannot guarantee" in scanned.json()["warning"]
+    assert canary not in str(datasets.redacted_rows[dataset_id])
+    assert cross_workspace.status_code == 404
