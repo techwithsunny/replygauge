@@ -60,6 +60,17 @@ from .privacy import (
     PrivacyScanResponse,
 )
 from .retention import DatasetDeletionResponse
+from .workflow_candidates import (
+    DeterministicWorkflowProposalProvider,
+    InvalidWorkflowCandidate,
+    PostgresWorkflowCandidateRepository,
+    WorkflowCandidateRepository,
+    WorkflowCandidateRequest,
+    WorkflowCandidateResponse,
+    WorkflowProposalProvider,
+    candidate_generation_id,
+    generate_candidates,
+)
 from .workspaces import (
     DatasetResponse,
     PostgresWorkspaceRepository,
@@ -80,6 +91,8 @@ def create_app(
     category_repository: CategoryRepository | None = None,
     category_pipeline: CategoryPipeline | None = None,
     opportunity_repository: OpportunityRepository | None = None,
+    workflow_candidate_repository: WorkflowCandidateRepository | None = None,
+    workflow_proposal_provider: WorkflowProposalProvider | None = None,
     object_store: ObjectStore | None = None,
     privacy_service: PrivacyService | None = None,
 ) -> FastAPI:
@@ -103,6 +116,13 @@ def create_app(
     resolved_opportunity_repository = opportunity_repository or PostgresOpportunityRepository(
         resolved_settings.database_url
     )
+    resolved_workflow_candidate_repository = (
+        workflow_candidate_repository
+        or PostgresWorkflowCandidateRepository(resolved_settings.database_url)
+    )
+    resolved_workflow_proposal_provider = (
+        workflow_proposal_provider or DeterministicWorkflowProposalProvider()
+    )
     resolved_object_store = object_store or MinioObjectStore(resolved_settings)
     resolved_privacy_service = privacy_service or PresidioPrivacyService()
     bearer = HTTPBearer(auto_error=False)
@@ -110,6 +130,7 @@ def create_app(
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         yield
+        resolved_workflow_candidate_repository.close()
         resolved_opportunity_repository.close()
         resolved_category_repository.close()
         resolved_dataset_repository.close()
@@ -569,6 +590,58 @@ def create_app(
             response=response,
         )
         return response
+
+    @app.post(
+        "/api/v1/datasets/{dataset_id}/workflow-candidates/generate",
+        response_model=WorkflowCandidateResponse,
+        tags=["analysis"],
+        summary="Generate typed workflow candidates from scored opportunities",
+    )
+    def generate_dataset_workflow_candidates(
+        dataset_id: UUID,
+        request: WorkflowCandidateRequest,
+        workspace: Annotated[WorkspaceResponse, Depends(current_workspace)],
+    ) -> WorkflowCandidateResponse:
+        upload = resolved_dataset_repository.get_upload(workspace.workspace_id, dataset_id)
+        if upload is None:
+            raise _resource_not_found()
+        if (
+            upload.privacy_status != "approved"
+            or upload.raw_deleted_at is None
+            or upload.content_hash is None
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Approved redacted data is required before candidate generation",
+            )
+        scoring = resolved_workflow_candidate_repository.get_scoring(
+            workspace_id=workspace.workspace_id,
+            dataset_id=dataset_id,
+            scoring_id=request.scoring_id,
+        )
+        if scoring is None:
+            raise _resource_not_found()
+        existing = resolved_workflow_candidate_repository.get_generation(
+            workspace_id=workspace.workspace_id,
+            generation_id=candidate_generation_id(scoring.scoring_id),
+        )
+        if existing is not None:
+            return existing
+        try:
+            generated = generate_candidates(
+                scoring=scoring,
+                provider=resolved_workflow_proposal_provider,
+            )
+        except InvalidWorkflowCandidate as error:
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail="Workflow proposal failed schema validation",
+            ) from error
+        resolved_workflow_candidate_repository.save_generation(
+            workspace_id=workspace.workspace_id,
+            response=generated,
+        )
+        return generated
 
     @app.get(
         "/api/v1/datasets/{dataset_id}",

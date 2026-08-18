@@ -22,6 +22,7 @@ Architecture decision records (ADRs) capture choices that are expensive to rever
 | [0014](0014-retention-enforcement-and-deletion.md)    | Durable retention and deletion enforcement          | Accepted |
 | [0015](0015-category-discovery-baseline.md)           | Train-only category-discovery baseline              | Accepted |
 | [0016](0016-opportunity-scoring-policy.md)            | Train-only opportunity-scoring policy               | Accepted |
+| [0017](0017-workflow-candidate-generation.md)         | Typed workflow-candidate generation                 | Accepted |
 
 ## Record format
 
@@ -76,6 +77,10 @@ pgvector caching, stability handling, and versioned naming in
 
 WP-3.2 records train-only component scoring, versioned weights, deterministic ranking, and the
 mandatory-review override in [ADR-0016](0016-opportunity-scoring-policy.md).
+
+WP-3.3 records the strict candidate-validation boundary, deterministic account-free provider, typed
+workflow steps, and temporary M3 generation identity in
+[ADR-0017](0017-workflow-candidate-generation.md).
 
 ## Specification deviations
 
