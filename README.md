@@ -148,9 +148,9 @@ flowchart LR
     API -->|"temporary in-process category port"| Worker
     Worker -->|"deadline sweeps"| Postgres
     Worker -->|"raw deletion"| S3
-    Web -. "future OTLP" .-> Collector["OpenTelemetry Collector"]
-    API -. "future OTLP" .-> Collector
-    Worker -. "future OTLP" .-> Collector
+    Web -. "privacy-safe OTLP" .-> Collector["OpenTelemetry Collector"]
+    API -. "privacy-safe OTLP" .-> Collector
+    Worker -. "privacy-safe OTLP" .-> Collector
 ```
 
 Temporal uses the official embedded SQLite-backed development server. The worker registers the
@@ -198,7 +198,9 @@ MinIO is pinned to its final community release and used only as the account-free
   contains run, workspace, dataset, configuration, stage, and result identifiers only. Long activities
   heartbeat; cancellation prevents later expensive stages from being scheduled. No external provider
   is called by this milestone.
-- The OpenTelemetry Collector exports to its local debug output only. Applications are not instrumented yet; redacted correlated instrumentation is WP-5.4.
+- The web server, API, model gateway, database budget ledger, object-store adapter, and Temporal
+  activities emit allowlisted OpenTelemetry data through the local Collector debug exporter. The
+  application boundary rejects free-form attributes and never records raw exception messages.
 - Durable worker recovery, cancellation, activity timeouts, and retry profiles are implemented and
   exercised against the local Temporal server. Every evaluation stage is claimed through a unique,
   versioned database idempotency key before work starts. Its result and optional normalized billable
@@ -206,7 +208,8 @@ MinIO is pinned to its final community release and used only as the account-free
   `failed` or `completed_with_warnings`. Provider dispatch now reserves a conservative maximum cost
   atomically before work starts, enforcing run ceilings and workspace daily quotas across workers.
   Settled costs reconcile with one persisted model call, while the public zero-cost sample is cached
-  and rate-limited using salted client-identity hashes. Correlated telemetry is WP-5.4.
+  and rate-limited using salted client-identity hashes. Workspace telemetry correlation uses a
+  separate environment-scoped salt and never emits the workspace identifier itself.
 
 See [`infra/README.md`](infra/README.md) for local-infrastructure boundaries. WP-2.5 completes the M2
 synthetic-data exit gate, but real anonymised support exports remain prohibited until the production
@@ -222,7 +225,8 @@ Through WP-4.5, ResolveLab provides deterministic opportunity scoring, typed wor
 evidence-backed draft decisions, held-out evaluation, and a threshold-sensitive evaluation dashboard.
 WP-5.1 adds the durable Temporal control plane and recovery tests; WP-5.2 adds transactional activity
 idempotency, usage deduplication, and redacted dead-letter records. WP-5.3 adds atomic run budgets,
-workspace daily quotas, deterministic sample caching, and privacy-safe rate limiting. The public
-sample still makes zero external model calls or paid-service requests.
+workspace daily quotas, and deterministic public-sample admission. WP-5.4 adds backend-neutral OTLP
+traces and aggregate metrics with an application allowlist and a second collector-side deletion pass.
+The public sample still makes zero external model calls or paid-service requests.
 
 No open-source licence has been selected. All rights are reserved until the owner explicitly chooses one. The repository must remain private until its privacy, security, documentation, and release gates pass.

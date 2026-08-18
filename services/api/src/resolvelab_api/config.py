@@ -28,15 +28,25 @@ class Settings:
     sample_rate_limit_requests: int = 10
     sample_rate_limit_window_seconds: int = 60
     sample_cache_seconds: int = 3600
+    otel_exporter_otlp_endpoint: str | None = None
+    telemetry_hash_salt: str = "resolvelab-local-telemetry-salt"
 
     @classmethod
     def from_environment(cls) -> "Settings":
         environment = os.getenv("RESOLVELAB_ENVIRONMENT", "development")
         rate_limit_hash_salt = os.getenv("RESOLVELAB_RATE_LIMIT_HASH_SALT")
-        if environment in {"staging", "production"} and not rate_limit_hash_salt:
-            raise ValueError(
-                "RESOLVELAB_RATE_LIMIT_HASH_SALT is required outside local development"
-            )
+        telemetry_hash_salt = os.getenv("RESOLVELAB_TELEMETRY_HASH_SALT")
+        if environment in {"staging", "production"}:
+            missing = [
+                name
+                for name, value in (
+                    ("RESOLVELAB_RATE_LIMIT_HASH_SALT", rate_limit_hash_salt),
+                    ("RESOLVELAB_TELEMETRY_HASH_SALT", telemetry_hash_salt),
+                )
+                if not value
+            ]
+            if missing:
+                raise ValueError(f"{', '.join(missing)} required outside local development")
         return cls(
             environment=environment,
             auth_audience=os.getenv("RESOLVELAB_AUTH_AUDIENCE", "resolvelab-api"),
@@ -63,6 +73,10 @@ class Settings:
                 "RESOLVELAB_SAMPLE_RATE_LIMIT_WINDOW_SECONDS", 60
             ),
             sample_cache_seconds=_positive_int("RESOLVELAB_SAMPLE_CACHE_SECONDS", 3600),
+            otel_exporter_otlp_endpoint=(
+                os.getenv("RESOLVELAB_OTEL_EXPORTER_OTLP_ENDPOINT") or None
+            ),
+            telemetry_hash_salt=(telemetry_hash_salt or "resolvelab-local-telemetry-salt"),
         )
 
 

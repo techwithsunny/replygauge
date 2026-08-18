@@ -1,8 +1,24 @@
 import { headers } from "next/headers";
 
 import { getAuth } from "./auth-config";
+import { withServerSpan } from "./telemetry";
 
 export async function forwardPrivateApi(
+  path: string,
+  init: {
+    readonly body?: string;
+    readonly idempotencyKey?: string;
+    readonly method: "DELETE" | "POST";
+  },
+): Promise<Response> {
+  return withServerSpan(
+    "web.private_api.forward",
+    { "http.request.method": init.method, "http.route": "private_api_proxy" },
+    () => forwardAuthenticatedRequest(path, init),
+  );
+}
+
+async function forwardAuthenticatedRequest(
   path: string,
   init: {
     readonly body?: string;

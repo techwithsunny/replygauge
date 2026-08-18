@@ -3,10 +3,14 @@ packages:
   - packages/*
 
 allowBuilds:
+  protobufjs: true
   sharp: true
   unrs-resolver: true
 
 catalog:
+  "@opentelemetry/api": 1.9.1
+  "@opentelemetry/exporter-trace-otlp-http": 0.221.0
+  "@opentelemetry/sdk-node": 0.221.0
   "@playwright/test": 1.62.1
   "@types/pg": 8.15.6
   "@types/node": 24.13.3

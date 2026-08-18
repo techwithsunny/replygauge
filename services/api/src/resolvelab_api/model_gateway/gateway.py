@@ -27,6 +27,7 @@ from resolvelab_contracts import (
     WorkflowTreatment,
 )
 from resolvelab_worker.privacy import PrivacyService
+from resolvelab_worker.telemetry import Telemetry, inert_telemetry, safe_attributes, workspace_hash
 
 from .budgets import (
     BudgetLedger,
@@ -148,14 +149,46 @@ class ModelGateway:
         provider: ModelProvider,
         registry: PromptRegistry | None = None,
         budget_ledger: BudgetLedger | None = None,
+        telemetry: Telemetry | None = None,
+        telemetry_hash_salt: str = "resolvelab-local-telemetry-salt",
     ) -> None:
         self._repository = repository
         self._privacy_service = privacy_service
         self._provider = provider
         self._registry = registry or PromptRegistry.load()
         self._budget_ledger = budget_ledger or NoopBudgetLedger()
+        self._telemetry = telemetry or inert_telemetry("resolvelab-api")
+        self._telemetry_hash_salt = telemetry_hash_salt
 
     def execute(self, request: GatewayRequest) -> GatewayResult:
+        attributes = {
+            "model.activity.id": str(request.activity_id),
+            "model.configuration.id": self._provider.configuration.configuration_id,
+            "model.operation.name": request.operation.value,
+            "resolvelab.run.id": str(request.run_id),
+            "resolvelab.workspace.hash": workspace_hash(
+                str(request.workspace_id), self._telemetry_hash_salt
+            ),
+        }
+        with self._telemetry.measured_span(
+            "model.gateway.execute", attributes, kind="model"
+        ) as span:
+            result = self._execute(request)
+            span.set_attributes(
+                safe_attributes(
+                    {
+                        "model.attempts": result.attempts,
+                        "model.cached": result.cached,
+                        "model.cost.usd": result.usage.cost_usd,
+                        "model.input.tokens": result.usage.input_tokens,
+                        "model.output.tokens": result.usage.output_tokens,
+                        "resolvelab.result.class": "success",
+                    }
+                )
+            )
+            return result
+
+    def _execute(self, request: GatewayRequest) -> GatewayResult:
         prompt = self._registry.for_operation(request.operation)
         output_type = _output_type(request.operation)
         input_payload = request.input.model_dump(mode="json")

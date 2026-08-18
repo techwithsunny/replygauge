@@ -1,6 +1,6 @@
 """FastAPI application factory."""
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
 from typing import Annotated
@@ -15,6 +15,7 @@ from resolvelab_worker.categories import (
 )
 from resolvelab_worker.opportunities import score_opportunities as calculate_opportunities
 from resolvelab_worker.privacy import PresidioPrivacyService, PrivacyService, redact_csv
+from resolvelab_worker.telemetry import Telemetry, safe_attributes
 
 from .auth import AuthenticatedSubject, InvalidAccessToken, JwksTokenVerifier, TokenVerifier
 from .categories import (
@@ -140,8 +141,14 @@ def create_app(
     object_store: ObjectStore | None = None,
     privacy_service: PrivacyService | None = None,
     sample_admission_store: SampleAdmissionStore | None = None,
+    telemetry: Telemetry | None = None,
 ) -> FastAPI:
     resolved_settings = settings or Settings.from_environment()
+    resolved_telemetry = telemetry or Telemetry.create(
+        service_name="resolvelab-api",
+        environment=resolved_settings.environment,
+        endpoint=resolved_settings.otel_exporter_otlp_endpoint,
+    )
     resolved_evaluation_runner = evaluation_runner or InProcessEvaluationRunner()
     resolved_sample_admission_store = sample_admission_store or (
         InMemorySampleAdmissionStore()
@@ -196,7 +203,13 @@ def create_app(
                 repository=gateway_repository,
                 privacy_service=resolved_privacy_service,
                 provider=DeterministicFakeProvider(),
-                budget_ledger=PostgresBudgetLedger(resolved_settings.database_url),
+                budget_ledger=PostgresBudgetLedger(
+                    resolved_settings.database_url,
+                    telemetry=resolved_telemetry,
+                    telemetry_hash_salt=resolved_settings.telemetry_hash_salt,
+                ),
+                telemetry=resolved_telemetry,
+                telemetry_hash_salt=resolved_settings.telemetry_hash_salt,
             ),
             gateway_repository,
         )
@@ -207,7 +220,9 @@ def create_app(
         or PostgresHeldOutEvaluationRepository(resolved_settings.database_url)
     )
     resolved_reply_judge = reply_judge or DeterministicRuleReplyJudge()
-    resolved_object_store = object_store or MinioObjectStore(resolved_settings)
+    resolved_object_store = object_store or MinioObjectStore(
+        resolved_settings, telemetry=resolved_telemetry
+    )
     bearer = HTTPBearer(auto_error=False)
 
     @asynccontextmanager
@@ -224,6 +239,7 @@ def create_app(
         resolved_category_repository.close()
         resolved_dataset_repository.close()
         resolved_workspace_repository.close()
+        resolved_telemetry.shutdown()
 
     app = FastAPI(
         docs_url="/api/docs",
@@ -233,6 +249,28 @@ def create_app(
         version="0.1.0",
         lifespan=lifespan,
     )
+
+    @app.middleware("http")
+    async def record_http_request(
+        request: Request, call_next: Callable[[Request], Awaitable[Response]]
+    ) -> Response:
+        with resolved_telemetry.measured_span(
+            "http.server.request",
+            {"http.request.method": request.method},
+            kind="http",
+        ) as span:
+            response = await call_next(request)
+            route = request.scope.get("route")
+            route_template = getattr(route, "path", "unmatched")
+            span.set_attributes(
+                safe_attributes(
+                    {
+                        "http.route": route_template,
+                        "http.response.status_code": response.status_code,
+                    }
+                )
+            )
+            return response
 
     def authenticated_subject(
         credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
