@@ -15,6 +15,7 @@ export function SiteHeader() {
         <nav className="primary-navigation" aria-label="Primary navigation">
           <Link href="/">Overview</Link>
           <Link href="/methodology">Methodology</Link>
+          <Link href="/workspace">Workspace</Link>
           <Link className="nav-action" href="/sample?autostart=1">
             Try sample data
           </Link>

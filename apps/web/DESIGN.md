@@ -117,6 +117,12 @@ typography:
     fontWeight: 760
     lineHeight: 1.3
     letterSpacing: "-0.02em"
+  form-title:
+    fontFamily: "Georgia, Times New Roman, serif"
+    fontSize: "clamp(2rem, 3.4vw, 3rem)"
+    fontWeight: 400
+    lineHeight: 1.02
+    letterSpacing: "-0.045em"
   body:
     fontFamily: "Inter, ui-sans-serif, system-ui, sans-serif"
     fontSize: "1rem"
@@ -190,6 +196,7 @@ spacing:
   xs: "8px"
   sm: "12px"
   md: "18px"
+  form-gap: "20px"
   lg: "24px"
   metric-cell: "25px"
   report-panel: "26px"
@@ -278,6 +285,33 @@ components:
     textColor: "{colors.ink}"
     rounded: "{rounded.square}"
     padding: "24px 26px"
+  auth-panel:
+    backgroundColor: "{colors.panel}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.square}"
+    padding: "clamp(28px, 4vw, 46px)"
+  field-default:
+    backgroundColor: "{colors.white}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.square}"
+    padding: "10px 12px"
+    height: "48px"
+  mode-switch:
+    backgroundColor: "transparent"
+    textColor: "{colors.muted-ink}"
+    rounded: "{rounded.square}"
+    height: "44px"
+  mode-switch-selected:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.white}"
+    rounded: "{rounded.square}"
+    height: "44px"
+  text-button:
+    backgroundColor: "transparent"
+    textColor: "{colors.audit-green}"
+    rounded: "{rounded.square}"
+    padding: "2px 0"
+    height: "28px"
 ---
 
 # Design System: ResolveLab Web
@@ -365,6 +399,8 @@ Spacing is generous at the section level and compact inside evidence structures.
 
 Metric groups use a connected 12-column hairline grid rather than detached cards: lead cells may span six columns and supporting cells four, then resolve to two columns below 900px and one column below 700px. Evidence tables stay tabular while the comparison remains legible; at compact widths, each row becomes its own bounded record and repeats the hidden column labels beside each value.
 
+Short operational entry flows may pair boundary-setting context with one bounded task panel in an asymmetric two-column grid. Keep the task panel singular, align it within the reading field, cap it at 620px after stacking below 900px, and let its controls fill the available width on compact screens.
+
 ## Elevation & Depth
 
 The system is flat. Resting surfaces use no drop shadow, blur, gradient, or simulated lift. Depth comes from the contrast between Warm Paper and Clean Panel, one-pixel hairlines, dark inverse fields, and the occasional inset audit-green state rail.
@@ -410,13 +446,35 @@ The form language is deliberately square. Buttons, tags, evidence panels, progre
 - **Connected Metrics:** Metric cells share Strong Hairline edges; they do not float as independent cards.
 - **Review Register:** Review Wash with a Review Amber boundary and Deep Review Ink supporting copy.
 
+### Inputs / Fields
+
+- **Field:** White, square, and at least 48px tall with a one-pixel Strong Hairline border and compact horizontal padding.
+- **Label:** Always visible above the field in compact semibold sans-serif text; placeholders do not replace labels.
+- **Focus:** Shift the border to Focus Amber and add a three-pixel Focus Amber outline with a two-pixel offset.
+- **Help / Error:** Keep concise help beneath the relevant field. Reserve a message row before the submit action so errors do not move the form, and use Review Amber text without adding a decorative error container.
+- **Disabled / Pending:** Preserve the form structure, reduce opacity to 65%, use the waiting cursor, and replace the action label with a direct progress phrase.
+
+### Mode Switch
+
+Authentication modes use a two-cell segmented control inside one Strong Hairline frame. Cells are square, at least 44px tall, divided by one hairline, and use pressed-state semantics. The selected cell inverts to Ledger Ink with white text; the other remains transparent with Muted Ledger Ink.
+
 ### Navigation
 
-Navigation uses compact semibold sans-serif links in Muted Ledger Ink. Hover moves ordinary links to Audit Green. The primary navigation action stays square with a one-pixel Ledger Ink border and inverts to Ledger Ink with white text on hover. At small widths the navigation wraps beneath the brand and gains a hairline top boundary rather than collapsing into an unimplemented menu pattern.
+Navigation uses compact semibold sans-serif links in Muted Ledger Ink. Hover moves ordinary links to Audit Green. Operational destinations such as Workspace stay in the same neutral link rhythm instead of becoming a second call-to-action. The primary navigation action stays square with a one-pixel Ledger Ink border and inverts to Ledger Ink with white text on hover. At small widths the navigation wraps beneath the brand and gains a hairline top boundary rather than collapsing into an unimplemented menu pattern.
 
 ### Evidence Ledger
 
 The evidence ledger is the signature container: a square Clean Panel with a Strong Hairline outer border, compact sans-serif heading, provenance tag, separated evidence rows, and an optional dark summary band. Candidate and mandatory-review treatments use their semantic tag families, and every state remains written in full.
+
+### Access and Ownership Ledgers
+
+Access screens reuse the evidence ledger to explain public, private, and scoped boundaries beside one form panel. Authenticated workspace summaries use the same language for owner/session metadata and zero-state counts: a compact ownership cell, a Strong Hairline ledger, large serif values, and one honest next action. Text buttons are transparent, Audit Green, underlined by their bottom border, and at least 28px tall.
+
+Failures use the existing page-state composition and state only what the user can safely know and do next. Empty states show confirmed counts and an available action; they do not stage disabled controls for capabilities that are not yet safe to use.
+
+**The Safe Boundary Rule.** Explain public, private, and scoped access explicitly, but never expose account lookup, private content, or backend detail through authentication and workspace errors.
+
+**The Honest Empty State Rule.** When a private capability is unavailable, show confirmed ownership facts and a safe existing action instead of a disabled or premature control.
 
 ### Results Report
 
@@ -428,7 +486,7 @@ Results surfaces extend the evidence-ledger model instead of introducing a dashb
 
 ### Focus and Motion
 
-All links, buttons, and disclosure summaries use the same visible Focus Amber outline. Transitions are limited to brief color changes and small directional-arrow shifts. Loading progress may use the implemented 1.8-second width pulse; under reduced-motion preference, smooth scrolling is disabled and animation and transition durations collapse to 0.01ms with a single iteration.
+All links, buttons, and disclosure summaries use the same visible Focus Amber outline with a four-pixel offset; fields use the same outline with a tighter two-pixel offset and matching border. Transitions are limited to brief color changes and small directional-arrow shifts. Loading progress may use the implemented 1.8-second width pulse; under reduced-motion preference, smooth scrolling is disabled and animation and transition durations collapse to 0.01ms with a single iteration.
 
 ## Do's and Don'ts
 
@@ -440,6 +498,8 @@ All links, buttons, and disclosure summaries use the same visible Focus Amber ou
 - **Do** preserve visible three-pixel focus outlines and reduced-motion behavior in every interactive addition.
 - **Do** stack multi-column structures and expand primary buttons to full width on small screens.
 - **Do** render unavailable metrics as unavailable and switch the executive summary to non-numeric copy.
+- **Do** pair every field with a visible label, relevant autocomplete metadata, and nearby help or error text.
+- **Do** keep private empty states honest and point to an action that is already safe and available.
 
 ### Don't:
 
@@ -449,3 +509,5 @@ All links, buttons, and disclosure summaries use the same visible Focus Amber ou
 - **Don't** turn a page-specific hero, sample message, or roadmap state into a global component rule.
 - **Don't** animate layout or content for spectacle; keep motion to brief state feedback and disable it when reduced motion is requested.
 - **Don't** make metric status definitions hover-only or rely on a title tooltip for keyboard and touch access.
+- **Don't** reveal account existence, private records, or backend detail in authentication and workspace errors.
+- **Don't** render disabled future controls merely to imply roadmap progress.

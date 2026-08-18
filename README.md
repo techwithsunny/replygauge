@@ -4,7 +4,7 @@ ResolveLab is an AI support-automation evaluator. It is designed to help a suppo
 
 This is a normal standalone software project. It runs from this repository with Docker Compose and is intended for conventional cloud infrastructure under its own domain.
 
-> **Current baseline — WP-1.4:** the product shell, deterministic synthetic sample runner, and responsive results dashboard are available. A real-browser test now covers the sample CTA, visible progress, completed evidence, and all aggregate trace steps at desktop and mobile viewports. Uploads, authentication, PII processing, model calls, and production business workflows remain deliberately absent.
+> **Current baseline — WP-2.1:** the anonymous synthetic evaluation remains available, while local email/password authentication now owns an isolated private workspace. FastAPI verifies short-lived JWTs and applies workspace scope to every private dataset/run lookup. Uploads, PII processing, model calls, and production business workflows remain deliberately absent.
 
 ## Why it exists
 
@@ -22,8 +22,8 @@ The authoritative documents are [`docs/spec.md`](docs/spec.md) and [`docs/roadma
 
 | Path                 | Responsibility                                                          |
 | -------------------- | ----------------------------------------------------------------------- |
-| `apps/web`           | Next.js product shell, sample results dashboard, and web health route   |
-| `services/api`       | FastAPI application/evaluation API and dependency readiness             |
+| `apps/web`           | Next.js product shell, sample dashboard, and self-hosted authentication |
+| `services/api`       | FastAPI evaluation API, JWT verification, and workspace authorization   |
 | `services/worker`    | Python worker process; intentionally idle until workflow implementation |
 | `packages/contracts` | TypeScript/Python wire contracts, validators, and state transitions     |
 | `infra`              | Local PostgreSQL migration, S3 setup, and OpenTelemetry configuration   |
@@ -43,20 +43,30 @@ No paid service, cloud account, model API, or private dataset is required.
 From the repository root:
 
 ```bash
+cp .env.example .env
+openssl rand -base64 48
+```
+
+Paste the generated value after `BETTER_AUTH_SECRET=` in the ignored `.env` file, then start the
+stack:
+
+```bash
 docker compose up --build
 ```
 
-The initial image download and builds can take several minutes. Compose waits for PostgreSQL, Temporal, and S3 readiness before starting the API, then waits for the API before starting the web app.
+The initial image download and builds can take several minutes. Compose applies tracked PostgreSQL
+migrations, waits for Temporal and S3 readiness, starts the API, and then starts the web app. No email,
+cloud identity service, or paid account is used by the local sign-in flow.
 
-| Service       | Local address                        | Purpose                         |
-| ------------- | ------------------------------------ | ------------------------------- |
-| Web           | <http://localhost:3000>              | Product shell and sample report |
-| API docs      | <http://localhost:8000/api/docs>     | FastAPI OpenAPI UI              |
-| API liveness  | <http://localhost:8000/health/live>  | Process-only health             |
-| API readiness | <http://localhost:8000/health/ready> | Redacted dependency state       |
-| Temporal UI   | <http://localhost:8233>              | Embedded local Temporal service |
-| Local S3      | <http://localhost:9000>              | MinIO S3 endpoint               |
-| MinIO console | <http://localhost:9001>              | Local object-store console      |
+| Service       | Local address                        | Purpose                             |
+| ------------- | ------------------------------------ | ----------------------------------- |
+| Web           | <http://localhost:3000>              | Public sample and private workspace |
+| API docs      | <http://localhost:8000/api/docs>     | FastAPI OpenAPI UI                  |
+| API liveness  | <http://localhost:8000/health/live>  | Process-only health                 |
+| API readiness | <http://localhost:8000/health/ready> | Redacted dependency state           |
+| Temporal UI   | <http://localhost:8233>              | Embedded local Temporal service     |
+| Local S3      | <http://localhost:9000>              | MinIO S3 endpoint                   |
+| MinIO console | <http://localhost:9001>              | Local object-store console          |
 
 Run the reproducible sample evaluation with:
 
@@ -100,13 +110,17 @@ Install the pinned Playwright Chromium build once, then run the first end-to-end
 
 ```bash
 pnpm --filter @resolvelab/web exec playwright install chromium
+docker compose up --detach postgres postgres-e2e-migrate
+docker compose wait postgres-e2e-migrate
 pnpm run test:e2e
 ```
 
-The test starts or reuses local API and web development servers, checks visible product outcomes and
-all seven trace steps, and attaches full-page screenshots for the 1440px desktop and 360px mobile
-projects. Local browser artifacts are written under ignored `artifacts/playwright/`; CI retains them
-for 14 days for pull-request review.
+The tests start or reuse local API and web development servers, check the anonymous sample and private
+account/workspace journeys, verify repeat sign-in, and attach full-page screenshots for the 1440px
+desktop and 360px mobile projects. Local browser artifacts are written under ignored
+`artifacts/playwright/`; CI retains them for 14 days for pull-request review.
+Browser tests use the separate `resolvelab_e2e` database and a public test-fixture signing key, so
+they never add identities or signing keys to the normal local-development database.
 
 Regenerate the checked-in synthetic product fixture with:
 
@@ -122,8 +136,8 @@ Use `pnpm run format` to apply JavaScript/TypeScript and Python formatting. CI i
 
 ```mermaid
 flowchart LR
-    Browser["Browser"] --> Web["Next.js web"]
-    Web --> API["FastAPI service"]
+    Browser["Browser"] --> Web["Next.js web + Better Auth"]
+    Web -->|"short-lived JWT"| API["FastAPI service"]
     API --> Postgres[("PostgreSQL + pgvector")]
     API --> S3["MinIO S3"]
     API --> Temporal["Temporal dev server"]
@@ -141,12 +155,18 @@ MinIO is pinned to its final community release and used only as the account-free
 
 - Only synthetic data belongs in the repository, tests, fixtures, screenshots, or logs.
 - `.env` files, uploads, provider responses, reports, and common credential formats are ignored.
+- Better Auth owns the `auth` schema; ResolveLab owns workspace authorization in the `application`
+  schema. The API trusts only verified identity, then loads workspace ownership itself.
+- Private datasets and runs use explicit workspace predicates plus forced PostgreSQL row-level
+  security. A cross-workspace lookup returns the same response as a missing resource.
 - Health responses expose stable component names and `available`/`unavailable` only—never hosts, ports, credentials, exceptions, or payloads.
 - The worker exposes liveness but registers no workflow, calls no provider, and processes no ticket data yet.
 - The OpenTelemetry Collector exports to its local debug output only. Applications are not instrumented yet; redacted correlated instrumentation is WP-5.4.
 - Durable retries, activity timeouts, idempotency, cancellation, budgets, and dead-letter handling are specified but intentionally not claimed as implemented. They are delivered and tested in M5.
 
-See [`infra/README.md`](infra/README.md) for local-infrastructure boundaries. Before upload work begins, M2 must implement validation, redaction approval, deletion, retention, and isolation together.
+See [`infra/README.md`](infra/README.md) for local-infrastructure boundaries. WP-2.1 establishes
+authentication and isolation only; WP-2.2 must add upload validation and object cleanup before the UI
+accepts a private file, and later M2 packets must add redaction approval, retention, and deletion.
 
 ## Production direction
 
@@ -154,6 +174,9 @@ The deployment targets and alternatives are recorded in [ADR-0002](docs/adr/0002
 
 ## Project status and licence
 
-WP-1.4 verifies the complete synthetic sample journey in Chromium at desktop and mobile viewports. The test follows the visible CTA through the progress state, completed report, mandatory-review register, and seven-step trace, then captures review screenshots. Empty, loading, partial, and failed states avoid presenting unavailable evidence as zero. The report does not claim production accuracy or make any paid model call.
+WP-2.1 adds local account creation, repeat sign-in, an owner workspace, short-lived Ed25519 API tokens,
+workspace-scoped private resource routes, database row policies, and non-revealing cross-workspace tests.
+Email verification and recovery are not yet available, no private upload is accepted, and the public
+sample still makes zero model calls or paid-service requests.
 
 No open-source licence has been selected. All rights are reserved until the owner explicitly chooses one. The repository must remain private until its privacy, security, documentation, and release gates pass.

@@ -4,17 +4,18 @@ Architecture decision records (ADRs) capture choices that are expensive to rever
 
 ## Decision index
 
-| ADR                                                 | Decision                                            | Status   |
-| --------------------------------------------------- | --------------------------------------------------- | -------- |
-| [0001](0001-authentication.md)                      | Authentication and anonymous sample access          | Accepted |
-| [0002](0002-hosting-and-environments.md)            | Hosting targets and environment isolation           | Accepted |
-| [0003](0003-model-provider-and-gateway.md)          | Model provider and gateway boundary                 | Accepted |
-| [0004](0004-data-location-and-retention.md)         | Data location, retention, and deletion propagation  | Accepted |
-| [0005](0005-m1-orchestration.md)                    | Temporary M1 runner and Temporal migration boundary | Accepted |
-| [0006](0006-telemetry-backend.md)                   | OpenTelemetry pipeline and telemetry backend        | Accepted |
-| [0007](0007-n8n-export-version.md)                  | Pinned n8n export/import contract                   | Accepted |
-| [0008](0008-evaluation-release-thresholds.md)       | Initial synthetic evaluation release thresholds     | Accepted |
-| [0009](0009-cross-language-contract-conformance.md) | Cross-language contract ownership and conformance   | Accepted |
+| ADR                                                   | Decision                                            | Status   |
+| ----------------------------------------------------- | --------------------------------------------------- | -------- |
+| [0001](0001-authentication.md)                        | Authentication and anonymous sample access          | Accepted |
+| [0002](0002-hosting-and-environments.md)              | Hosting targets and environment isolation           | Accepted |
+| [0003](0003-model-provider-and-gateway.md)            | Model provider and gateway boundary                 | Accepted |
+| [0004](0004-data-location-and-retention.md)           | Data location, retention, and deletion propagation  | Accepted |
+| [0005](0005-m1-orchestration.md)                      | Temporary M1 runner and Temporal migration boundary | Accepted |
+| [0006](0006-telemetry-backend.md)                     | OpenTelemetry pipeline and telemetry backend        | Accepted |
+| [0007](0007-n8n-export-version.md)                    | Pinned n8n export/import contract                   | Accepted |
+| [0008](0008-evaluation-release-thresholds.md)         | Initial synthetic evaluation release thresholds     | Accepted |
+| [0009](0009-cross-language-contract-conformance.md)   | Cross-language contract ownership and conformance   | Accepted |
+| [0010](0010-auth-schema-and-workspace-enforcement.md) | Authentication schema and workspace enforcement     | Accepted |
 
 ## Record format
 
@@ -47,6 +48,9 @@ The decisions requested by [specification section 24](../spec.md#24-decisions-to
 WP-0.2 additionally records the M1 orchestration sequence in [ADR-0005](0005-m1-orchestration.md) and the telemetry backend in [ADR-0006](0006-telemetry-backend.md), as required by the [roadmap](../roadmap.md#wp-02--record-architecture-decisions).
 
 WP-0.3 records the cross-runtime schema strategy in [ADR-0009](0009-cross-language-contract-conformance.md).
+
+WP-2.1 records identity-schema ownership, private-route enforcement, row-level security, and tracked
+local migrations in [ADR-0010](0010-auth-schema-and-workspace-enforcement.md).
 
 ## Specification deviations
 

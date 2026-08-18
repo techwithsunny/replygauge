@@ -61,3 +61,4 @@ temp/
 
 # Local visual-review evidence
 /.impeccable/review/
+/apps/web/.impeccable/review/
