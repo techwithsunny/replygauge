@@ -4,7 +4,7 @@ ResolveLab is an AI support-automation evaluator. It is designed to help a suppo
 
 This is a normal standalone software project. It runs from this repository with Docker Compose and is intended for conventional cloud infrastructure under its own domain.
 
-> **Current baseline — WP-0.4:** the engineering foundation runs, strict cross-language contracts are tested, and a reproducible 300-ticket synthetic dataset is available for upcoming sample analysis. Ticket analysis, uploads, authentication, PII processing, model calls, and business workflows remain deliberately absent.
+> **Current baseline — WP-1.1:** the responsive product shell, one-click synthetic sample entry point, and methodology preview are available. The sample workspace is intentionally pre-evaluation until WP-1.2 connects the deterministic runner. Uploads, authentication, PII processing, model calls, and production business workflows remain deliberately absent.
 
 ## Why it exists
 
@@ -50,7 +50,7 @@ The initial image download and builds can take several minutes. Compose waits fo
 
 | Service       | Local address                        | Purpose                         |
 | ------------- | ------------------------------------ | ------------------------------- |
-| Web           | <http://localhost:3000>              | Foundation product shell        |
+| Web           | <http://localhost:3000>              | Product shell and onboarding    |
 | API docs      | <http://localhost:8000/api/docs>     | FastAPI OpenAPI UI              |
 | API liveness  | <http://localhost:8000/health/live>  | Process-only health             |
 | API readiness | <http://localhost:8000/health/ready> | Redacted dependency state       |
@@ -132,6 +132,6 @@ The deployment targets and alternatives are recorded in [ADR-0002](docs/adr/0002
 
 ## Project status and licence
 
-WP-0.4 provides the deterministic synthetic evaluation fixture and completes milestone M0. The next packet is WP-1.1, the product shell and onboarding experience; it is not implemented in this branch.
+WP-1.1 provides the responsive product shell, methodology preview, and a one-click handoff into the synthetic sample workspace. WP-1.2 is the next packet and will connect the deterministic in-process evaluation runner; analysis is not claimed in this branch.
 
 No open-source licence has been selected. All rights are reserved until the owner explicitly chooses one. The repository must remain private until its privacy, security, documentation, and release gates pass.
