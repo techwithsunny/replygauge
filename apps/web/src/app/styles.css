@@ -269,6 +269,16 @@ h2 {
   background: var(--accent-strong);
 }
 
+.button-danger {
+  border-color: #8d2f27;
+  color: #fff;
+  background: #8d2f27;
+}
+
+.button-danger:hover {
+  background: #6f211b;
+}
+
 .button-inverse {
   border-color: #fff;
   color: var(--ink);
@@ -1981,6 +1991,96 @@ h2 {
   line-height: 1.55;
 }
 
+.dataset-delete-control {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 24px;
+  padding: 26px 28px;
+  border-top: 1px solid var(--line-strong);
+}
+
+.dataset-delete-control h3,
+.dataset-delete-control p {
+  margin: 0;
+}
+
+.dataset-delete-control p {
+  max-width: 640px;
+  margin-top: 7px;
+  color: var(--muted);
+  font-size: 0.8rem;
+  line-height: 1.55;
+}
+
+.dataset-delete-confirm {
+  display: grid;
+  max-width: 520px;
+  gap: 14px;
+}
+
+.dataset-delete-confirm > p {
+  margin-top: 0;
+  color: #6f211b;
+}
+
+.dataset-delete-confirm > div {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.deletion-receipt {
+  padding: clamp(28px, 6vw, 64px);
+  border: 1px solid var(--accent);
+  background: var(--accent-soft);
+}
+
+.deletion-receipt h2 {
+  margin: 18px 0 12px;
+  font-size: clamp(2.2rem, 5vw, 4rem);
+}
+
+.deletion-receipt > p {
+  max-width: 720px;
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+.deletion-receipt dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 220px));
+  margin: 32px 0;
+}
+
+.deletion-receipt dl div {
+  padding: 18px;
+  border: 1px solid var(--line-strong);
+}
+
+.deletion-receipt dl div + div {
+  border-left: 0;
+}
+
+.deletion-receipt dt {
+  color: var(--muted);
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.deletion-receipt dd {
+  margin: 10px 0 0;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 1.35rem;
+}
+
+.deletion-backup-note {
+  margin-bottom: 28px;
+  font-size: 0.8rem;
+}
+
 .auth-intro > p {
   max-width: 620px;
   margin-bottom: 44px;
@@ -2530,6 +2630,25 @@ h2 {
 
   .privacy-approved {
     grid-template-columns: 1fr;
+  }
+
+  .dataset-delete-control {
+    grid-template-columns: 1fr;
+    padding: 22px 18px;
+  }
+
+  .dataset-delete-confirm > div {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .deletion-receipt dl {
+    grid-template-columns: 1fr;
+  }
+
+  .deletion-receipt dl div + div {
+    border-top: 0;
+    border-left: 1px solid var(--line-strong);
   }
 
   .validation-status {

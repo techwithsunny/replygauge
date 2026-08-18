@@ -39,6 +39,7 @@ from .privacy import (
     PrivacyScanRequest,
     PrivacyScanResponse,
 )
+from .retention import DatasetDeletionResponse
 from .workspaces import (
     DatasetResponse,
     PostgresWorkspaceRepository,
@@ -279,11 +280,35 @@ def create_app(
                 status_code=status.HTTP_409_CONFLICT,
                 detail="The validated raw object is no longer available",
             ) from error
-        redacted = redact_csv(
-            payload=raw_payload,
-            mapping=upload.mapping,
-            service=resolved_privacy_service,
-        )
+        try:
+            redacted = redact_csv(
+                payload=raw_payload,
+                mapping=upload.mapping,
+                service=resolved_privacy_service,
+            )
+        except Exception:
+            resolved_dataset_repository.mark_privacy_failed(
+                workspace_id=workspace.workspace_id,
+                dataset_id=dataset_id,
+                failure_code="redaction_failed",
+            )
+            try:
+                resolved_object_store.delete(upload.raw_object_key)
+            except Exception:
+                raise HTTPException(
+                    status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                    detail="Privacy processing failed; raw deletion remains queued for retry",
+                ) from None
+            resolved_dataset_repository.mark_raw_deleted(
+                workspace_id=workspace.workspace_id,
+                dataset_id=dataset_id,
+                reason="redaction_failed",
+                actor_user_id="system:privacy-activity",
+            )
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail="Privacy processing could not complete; the raw object was deleted",
+            ) from None
         report: dict[str, object] = {
             "dataset_hash": upload.content_hash,
             "detector_version": redacted.detector_version,
@@ -302,6 +327,21 @@ def create_app(
             report=report,
         )
         if not saved:
+            raise _resource_not_found()
+        try:
+            resolved_object_store.delete(upload.raw_object_key)
+        except Exception:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Redaction completed; raw deletion remains queued for retry",
+            ) from None
+        deleted_at = resolved_dataset_repository.mark_raw_deleted(
+            workspace_id=workspace.workspace_id,
+            dataset_id=dataset_id,
+            reason="redaction_complete",
+            actor_user_id="system:privacy-activity",
+        )
+        if deleted_at is None:
             raise _resource_not_found()
         return PrivacyScanResponse(
             dataset_id=dataset_id,
@@ -343,6 +383,40 @@ def create_app(
             dataset_hash=approval.dataset_hash,
             mapping_hash=approval.mapping_hash,
             redaction_version=approval.redaction_version,
+        )
+
+    @app.delete(
+        "/api/v1/datasets/{dataset_id}",
+        response_model=DatasetDeletionResponse,
+        tags=["datasets"],
+        summary="Delete a dataset and its primary private data",
+    )
+    def delete_dataset(
+        dataset_id: UUID,
+        subject: Annotated[AuthenticatedSubject, Depends(authenticated_subject)],
+        workspace: Annotated[WorkspaceResponse, Depends(current_workspace)],
+    ) -> DatasetDeletionResponse:
+        upload = resolved_dataset_repository.get_upload(workspace.workspace_id, dataset_id)
+        if upload is None:
+            raise _resource_not_found()
+        try:
+            resolved_object_store.delete(upload.raw_object_key)
+        except Exception:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Dataset deletion is queued for retry",
+            ) from None
+        deleted = resolved_dataset_repository.delete_dataset(
+            workspace_id=workspace.workspace_id,
+            dataset_id=dataset_id,
+            actor_user_id=subject.subject,
+        )
+        if deleted is None:
+            raise _resource_not_found()
+        return DatasetDeletionResponse(
+            dataset_id=deleted.dataset_id,
+            completed_at=deleted.completed_at,
+            raw_object_deleted=deleted.raw_object_deleted,
         )
 
     @app.get(

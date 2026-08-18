@@ -4,7 +4,11 @@ import { getAuth } from "./auth-config";
 
 export async function forwardPrivateApi(
   path: string,
-  init: { readonly body?: string; readonly idempotencyKey?: string; readonly method: "POST" },
+  init: {
+    readonly body?: string;
+    readonly idempotencyKey?: string;
+    readonly method: "DELETE" | "POST";
+  },
 ): Promise<Response> {
   const requestHeaders = await headers();
   const auth = getAuth();

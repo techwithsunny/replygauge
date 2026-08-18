@@ -978,14 +978,18 @@ name = "resolvelab-worker"
 version = "0.1.0"
 source = { editable = "services/worker" }
 dependencies = [
+    { name = "minio" },
     { name = "presidio-analyzer" },
     { name = "presidio-anonymizer" },
+    { name = "psycopg", extra = ["binary"] },
 ]
 
 [package.metadata]
 requires-dist = [
+    { name = "minio", specifier = "==7.2.20" },
     { name = "presidio-analyzer", specifier = "==2.2.364" },
     { name = "presidio-anonymizer", specifier = "==2.2.364" },
+    { name = "psycopg", extras = ["binary"], specifier = "==3.3.4" },
 ]
 
 [[package]]

@@ -4,7 +4,7 @@ ResolveLab is an AI support-automation evaluator. It is designed to help a suppo
 
 This is a normal standalone software project. It runs from this repository with Docker Compose and is intended for conventional cloud infrastructure under its own domain.
 
-> **Current baseline — WP-2.4:** authenticated workspaces can privately upload, validate, redact, review, and explicitly approve synthetic CSV exports. Approval is bound to the approver, time, dataset hash, mapping hash, and detector version, and is invalidated by source or mapping changes. Deletion enforcement, model calls, and production business workflows remain absent, so real customer tickets are still prohibited.
+> **Current baseline — WP-2.5:** authenticated workspaces can privately upload, validate, redact, review, approve, and delete synthetic CSV exports. Raw uploads are deleted immediately after redaction, an independent worker retries deadline obligations, redacted rows expire after seven days, and deletion returns a primary-storage receipt with the documented backup window. Model calls and production business workflows remain absent, so real customer tickets are still prohibited.
 
 ## Why it exists
 
@@ -24,7 +24,7 @@ The authoritative documents are [`docs/spec.md`](docs/spec.md) and [`docs/roadma
 | -------------------- | ----------------------------------------------------------------------- |
 | `apps/web`           | Next.js product shell, sample dashboard, and self-hosted authentication |
 | `services/api`       | FastAPI evaluation API, JWT verification, and workspace authorization   |
-| `services/worker`    | Python privacy activity/domain package and worker-process scaffold      |
+| `services/worker`    | Python privacy activities and independent retention/deletion worker     |
 | `packages/contracts` | TypeScript/Python wire contracts, validators, and state transitions     |
 | `infra`              | Local PostgreSQL migration, S3 setup, and OpenTelemetry configuration   |
 | `fixtures`           | Synthetic contract fixtures and reproducible 300-ticket sample data     |
@@ -143,8 +143,10 @@ flowchart LR
     API --> Postgres[("PostgreSQL + pgvector")]
     API --> S3["MinIO S3"]
     API --> Temporal["Temporal dev server"]
-    Temporal --> Worker["Worker process scaffold"]
+    Temporal --> Worker["Worker process"]
     API -->|"temporary in-process privacy port"| Worker
+    Worker -->|"deadline sweeps"| Postgres
+    Worker -->|"raw deletion"| S3
     Web -. "future OTLP" .-> Collector["OpenTelemetry Collector"]
     API -. "future OTLP" .-> Collector
     Worker -. "future OTLP" .-> Collector
@@ -174,18 +176,22 @@ MinIO is pinned to its final community release and used only as the account-free
   responses are limited to aggregate entity counts and three redacted examples.
 - Automated detection is explicitly presented as risk reduction, not a guarantee. Three confirmations
   are required before approval; the audit record binds actor, time, dataset and mapping hashes, and
-  detector version. Revalidation invalidates stale evidence and removes its redacted rows. Real
-  customer data remains prohibited until WP-2.5 enforces raw deletion.
+  detector version. Revalidation invalidates stale evidence and removes its redacted rows.
+- Successful redaction deletes the raw object before approval can be recorded. Failed, abandoned, or
+  interrupted attempts retain a durable 24-hour deadline; the independent worker retries deletion and
+  records content-free overdue evidence. Redacted rows expire after seven days. User deletion removes
+  primary rows and objects immediately and discloses that encrypted backups may remain inaccessible
+  until the rolling seven-day restore window expires.
 - Health responses expose stable component names and `available`/`unavailable` only—never hosts, ports, credentials, exceptions, or payloads.
-- The worker process exposes liveness and registers no durable workflow yet. Its package now owns the
-  privacy-service implementation, invoked through the temporary in-process activity boundary allowed
-  by ADR-0005; it calls no external provider.
+- The worker process exposes liveness, owns the privacy implementation, and runs the independent
+  database-backed retention sweeper. It registers no Temporal evaluation workflow yet and calls no
+  external provider.
 - The OpenTelemetry Collector exports to its local debug output only. Applications are not instrumented yet; redacted correlated instrumentation is WP-5.4.
 - Durable retries, activity timeouts, idempotency, cancellation, budgets, and dead-letter handling are specified but intentionally not claimed as implemented. They are delivered and tested in M5.
 
-See [`infra/README.md`](infra/README.md) for local-infrastructure boundaries. WP-2.4 accepts synthetic
-files through explicit privacy approval only. WP-2.5 must add deletion and retention enforcement
-before real anonymised support exports can be considered.
+See [`infra/README.md`](infra/README.md) for local-infrastructure boundaries. WP-2.5 completes the M2
+synthetic-data exit gate, but real anonymised support exports remain prohibited until the production
+security, workflow-recovery, privacy-documentation, and release gates pass.
 
 ## Production direction
 
@@ -193,9 +199,9 @@ The deployment targets and alternatives are recorded in [ADR-0002](docs/adr/0002
 
 ## Project status and licence
 
-WP-2.4 adds a three-confirmation privacy gate, actor-bound approval evidence, a workspace-scoped audit
-event, dataset/mapping hash binding, and automatic invalidation when the source, validation, or mapping
-changes. Email verification, recovery, and deletion enforcement are not yet available. The public
-sample still makes zero model calls or paid-service requests.
+WP-2.5 adds immediate post-redaction raw deletion, a database-backed hard-deadline sweeper, seven-day
+redacted-row expiry, user-triggered deletion, content-free audit evidence, and deletion failure retry
+state. Email verification and recovery are not yet available. The public sample still makes zero
+model calls or paid-service requests.
 
 No open-source licence has been selected. All rights are reserved until the owner explicitly chooses one. The repository must remain private until its privacy, security, documentation, and release gates pass.

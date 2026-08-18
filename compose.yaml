@@ -148,8 +148,21 @@ services:
       context: .
       dockerfile: services/worker/Dockerfile
     depends_on:
+      object-store-init:
+        condition: service_completed_successfully
+      postgres-migrate:
+        condition: service_completed_successfully
       temporal:
         condition: service_healthy
+    environment:
+      RESOLVELAB_DATABASE_URL: postgresql://resolvelab:resolvelab-local-only@postgres:5432/resolvelab
+      RESOLVELAB_RETENTION_SWEEP_SECONDS: "60"
+      RESOLVELAB_S3_ACCESS_KEY: resolvelab-local
+      RESOLVELAB_S3_BUCKET: resolvelab-local
+      RESOLVELAB_S3_HOST: object-store
+      RESOLVELAB_S3_PORT: "9000"
+      RESOLVELAB_S3_SECRET_KEY: resolvelab-local-only
+      RESOLVELAB_S3_SECURE: "false"
     healthcheck:
       test:
         [
