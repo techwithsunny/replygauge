@@ -115,9 +115,9 @@ jobs:
 
       - name: Start the test database and private object store
         run: |
-          docker compose up --detach postgres postgres-e2e-migrate object-store object-store-init
-          docker compose wait postgres-e2e-migrate
-          docker compose wait object-store-init
+          docker compose up --detach postgres object-store
+          docker compose run --rm postgres-e2e-migrate
+          docker compose run --rm object-store-init
 
       - name: Run product journeys
         run: pnpm run test:e2e
