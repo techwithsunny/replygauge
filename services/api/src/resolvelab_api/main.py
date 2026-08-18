@@ -3,6 +3,12 @@
 from fastapi import FastAPI, Response, status
 
 from .config import Settings
+from .evaluation import (
+    EvaluationRunner,
+    InProcessEvaluationRunner,
+    SampleEvaluationReport,
+    SampleRunRequest,
+)
 from .health import DependencyProbe, HealthResponse, probe_dependencies
 
 
@@ -10,8 +16,10 @@ def create_app(
     *,
     settings: Settings | None = None,
     dependency_probe: DependencyProbe = probe_dependencies,
+    evaluation_runner: EvaluationRunner | None = None,
 ) -> FastAPI:
     resolved_settings = settings or Settings.from_environment()
+    resolved_evaluation_runner = evaluation_runner or InProcessEvaluationRunner()
     app = FastAPI(
         docs_url="/api/docs",
         openapi_url="/api/openapi.json",
@@ -34,6 +42,16 @@ def create_app(
             dependencies=dependencies,
             status="ok" if is_ready else "degraded",
         )
+
+    @app.post(
+        "/api/v1/sample-runs",
+        response_model=SampleEvaluationReport,
+        status_code=status.HTTP_200_OK,
+        tags=["evaluation"],
+        summary="Run the deterministic synthetic baseline",
+    )
+    def create_sample_run(request: SampleRunRequest) -> SampleEvaluationReport:
+        return resolved_evaluation_runner.run_sample(request)
 
     return app
 

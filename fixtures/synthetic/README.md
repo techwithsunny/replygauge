@@ -18,6 +18,8 @@ Every row includes the canonical contract version, ticket ID, body, subject, UTC
 
 Every narrative field begins with `[Synthetic sample]`, and every scenario has a unique `SYN-####` marker. The fixture is generated from seed `20260817` and has SHA-256 `bef0d43a64e32b1ac63ec4744191bb412844dc208009145394518f22a0183466`.
 
+`v1/baseline-taxonomy.json` is the checked-in, versioned taxonomy used by the deterministic sample runner. It maps every historical category to a product treatment and explicit review boundary. It is authored configuration, not model output.
+
 ## Controlled canaries
 
 The dataset deliberately contains nine inert PII/secret-like values for future privacy-pipeline tests. They are unredacted here by design and must never be copied into logs, traces, screenshots, analytics, or external requests.
