@@ -34,7 +34,14 @@ class RunResponse(StrictWorkspaceModel):
     contract_version: Literal["1.0.0"] = "1.0.0"
     run_id: UUID
     dataset_id: UUID
-    status: Literal["queued", "running", "succeeded", "failed", "cancelled"]
+    status: Literal[
+        "queued",
+        "running",
+        "succeeded",
+        "completed_with_warnings",
+        "failed",
+        "cancelled",
+    ]
 
 
 class WorkspaceRepository(Protocol):
@@ -147,7 +154,14 @@ class PostgresWorkspaceRepository:
             run_id=UUID(str(row["id"])),
             dataset_id=UUID(str(row["dataset_id"])),
             status=cast(
-                Literal["queued", "running", "succeeded", "failed", "cancelled"],
+                Literal[
+                    "queued",
+                    "running",
+                    "succeeded",
+                    "completed_with_warnings",
+                    "failed",
+                    "cancelled",
+                ],
                 str(row["status"]),
             ),
         )

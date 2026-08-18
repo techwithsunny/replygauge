@@ -7,9 +7,10 @@ import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from types import FrameType
 
+from .activity_records import PostgresActivityRecordRepository
 from .health import health_payload
 from .retention import run_retention_loop
-from .temporal_activity import IdentifierStageExecutor
+from .temporal_activity import IdempotentStageExecutor, IdentifierStageExecutor
 from .temporal_worker import run_worker_thread
 
 
@@ -45,9 +46,18 @@ def run() -> None:
         name="retention-sweeper",
     )
     retention_thread.start()
+    activity_records = PostgresActivityRecordRepository(
+        os.getenv(
+            "RESOLVELAB_DATABASE_URL",
+            "postgresql://resolvelab:resolvelab-local-only@postgres:5432/resolvelab",
+        )
+    )
     temporal_thread = threading.Thread(
         target=run_worker_thread,
-        args=(retention_stop, IdentifierStageExecutor()),
+        args=(
+            retention_stop,
+            IdempotentStageExecutor(activity_records, IdentifierStageExecutor()),
+        ),
         daemon=True,
         name="temporal-evaluation-worker",
     )
@@ -63,6 +73,7 @@ def run() -> None:
     retention_stop.set()
     retention_thread.join(timeout=5)
     temporal_thread.join(timeout=15)
+    activity_records.close()
 
 
 if __name__ == "__main__":

@@ -28,6 +28,7 @@ Architecture decision records (ADRs) capture choices that are expensive to rever
 | [0020](0020-deterministic-draft-decision-policy.md)   | Deterministic draft, abstain, and review policy     | Accepted |
 | [0021](0021-held-out-evaluation-metrics.md)           | Reproducible held-out evaluation metrics            | Accepted |
 | [0022](0022-temporal-workflow-boundary.md)            | Temporal identifier-only workflow boundary          | Accepted |
+| [0023](0023-idempotency-and-dead-letters.md)          | Activity idempotency and redacted dead letters      | Accepted |
 
 ## Record format
 
@@ -106,6 +107,10 @@ boundary, and immutable baseline-versus-candidate configuration in
 WP-5.1 records the Temporal workflow sequence, identifier-only history boundary, explicit retry and
 timeout profiles, heartbeat recovery, and prompt cancellation behavior in
 [ADR-0022](0022-temporal-workflow-boundary.md).
+
+WP-5.2 records transactional activity claims, result and usage uniqueness, lease recovery, redacted
+dead-letter context, and required-versus-optional terminal run states in
+[ADR-0023](0023-idempotency-and-dead-letters.md).
 
 ## Specification deviations
 

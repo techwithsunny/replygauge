@@ -66,15 +66,17 @@ jobs:
       - name: Run unit tests
         run: pnpm run test
 
-      - name: Start Temporal for durability tests
+      - name: Start PostgreSQL and Temporal for durability tests
         env:
           BETTER_AUTH_SECRET: temporal-ci-compose-only
-        run: docker compose up --detach --wait temporal
+        run: |
+          docker compose up --detach --wait postgres temporal
+          docker compose run --rm postgres-migrate
 
       - name: Run integration tests
         run: pnpm run test:integration
 
-      - name: Stop Temporal
+      - name: Stop integration infrastructure
         if: always()
         env:
           BETTER_AUTH_SECRET: temporal-ci-compose-only

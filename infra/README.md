@@ -7,7 +7,7 @@
 - Temporal's official embedded development server and UI;
 - MinIO's S3-compatible server with a private local bucket;
 - an OpenTelemetry Collector with local debug export only;
-- the web, API, and idle worker containers.
+- the web, API, and Temporal worker containers.
 
 The fixed PostgreSQL password in `compose.yaml` is intentionally local-only and is not valid for any external environment. Production secrets must come from the deployment platform's secret manager.
 
@@ -23,7 +23,15 @@ browser tests therefore cannot overwrite development identities or signing keys.
 local private MinIO bucket, uses opaque workspace-scoped object keys, and Compose removes test objects
 with its volumes in CI.
 
-Temporal uses its embedded SQLite persistence locally. [ADR-0005](../docs/adr/0005-m1-orchestration.md) selects an in-process implementation of the application orchestration port through M4 and retains Temporal as the durable pre-public-beta target. The worker does not register Temporal workflows yet; its package owns the Presidio privacy activity, and FastAPI invokes that activity through the temporary in-process port. It also runs the independent retention sweep selected in ADR-0005. PostgreSQL is the durable source for raw-object deadlines, seven-day redacted-row expiry, retries, and content-free overdue evidence; MinIO deletion is idempotent. Production must run the sweeper with a dedicated least-privilege cross-workspace service role rather than the local PostgreSQL superuser.
+Temporal uses its embedded SQLite persistence locally. The worker registers the identifier-only
+`EvaluateDatasetWorkflow`, owns the Presidio privacy boundary, and runs the independent retention
+sweep selected in ADR-0005. PostgreSQL owns versioned activity claims, immutable result references,
+normalized billable usage, redacted dead letters, raw-object deadlines, seven-day redacted-row expiry,
+and content-free overdue evidence. Unique constraints prevent a Temporal retry from repeating a
+completed logical mutation or charge. [ADR-0022](../docs/adr/0022-temporal-workflow-boundary.md) and
+[ADR-0023](../docs/adr/0023-idempotency-and-dead-letters.md) define these boundaries. Production must
+run cross-workspace worker duties with a dedicated least-privilege service role rather than the local
+PostgreSQL superuser.
 
 WP-3.1 stores dataset-scoped, versioned 256-dimensional local feature embeddings in pgvector and
 persists category-analysis configuration, stability, normalized category rows, representative ticket

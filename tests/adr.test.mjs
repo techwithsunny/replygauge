@@ -15,6 +15,7 @@ const records = [
   "0007-n8n-export-version.md",
   "0008-evaluation-release-thresholds.md",
   "0009-cross-language-contract-conformance.md",
+  "0023-idempotency-and-dead-letters.md",
 ];
 
 const requiredSections = [
