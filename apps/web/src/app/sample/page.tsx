@@ -18,13 +18,19 @@ interface SamplePageProps {
   readonly searchParams?: Promise<Record<string, string | string[] | undefined>>;
 }
 
+const MINIMUM_PROGRESS_DISPLAY_MS = 600;
+
+async function waitForVisibleProgress(): Promise<void> {
+  await new Promise((resolve) => setTimeout(resolve, MINIMUM_PROGRESS_DISPLAY_MS));
+}
+
 export default async function SamplePage({ searchParams }: SamplePageProps = {}) {
   const parameters = (await searchParams) ?? {};
   if (parameters.autostart !== "1") {
     return <SampleEmptyState />;
   }
 
-  const result = await runSampleEvaluation();
+  const [result] = await Promise.all([runSampleEvaluation(), waitForVisibleProgress()]);
   if (result.status === "failed") {
     return <SampleFailureState message={result.message} />;
   }

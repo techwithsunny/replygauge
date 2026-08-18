@@ -4,7 +4,7 @@ ResolveLab is an AI support-automation evaluator. It is designed to help a suppo
 
 This is a normal standalone software project. It runs from this repository with Docker Compose and is intended for conventional cloud infrastructure under its own domain.
 
-> **Current baseline — WP-1.3:** the product shell, deterministic synthetic sample runner, and responsive results dashboard are available. The dashboard qualifies every metric, keeps security and refund work in mandatory human review, and exposes an aggregate-only activity trace. Uploads, authentication, PII processing, model calls, and production business workflows remain deliberately absent.
+> **Current baseline — WP-1.4:** the product shell, deterministic synthetic sample runner, and responsive results dashboard are available. A real-browser test now covers the sample CTA, visible progress, completed evidence, and all aggregate trace steps at desktop and mobile viewports. Uploads, authentication, PII processing, model calls, and production business workflows remain deliberately absent.
 
 ## Why it exists
 
@@ -96,6 +96,18 @@ pnpm run test:integration
 pnpm run compose:config
 ```
 
+Install the pinned Playwright Chromium build once, then run the first end-to-end journey:
+
+```bash
+pnpm --filter @resolvelab/web exec playwright install chromium
+pnpm run test:e2e
+```
+
+The test starts or reuses local API and web development servers, checks visible product outcomes and
+all seven trace steps, and attaches full-page screenshots for the 1440px desktop and 360px mobile
+projects. Local browser artifacts are written under ignored `artifacts/playwright/`; CI retains them
+for 14 days for pull-request review.
+
 Regenerate the checked-in synthetic product fixture with:
 
 ```bash
@@ -142,6 +154,6 @@ The deployment targets and alternatives are recorded in [ADR-0002](docs/adr/0002
 
 ## Project status and licence
 
-WP-1.3 renders the sample runner's validated aggregate response as an executive summary, five qualified metric cards, responsive category evidence, a ranked baseline opportunity list, an explicit mandatory-review register, one proposed workflow, and a seven-step trace drawer. Empty, loading, partial, and failed states avoid presenting unavailable evidence as zero. The report does not claim production accuracy or make any paid model call.
+WP-1.4 verifies the complete synthetic sample journey in Chromium at desktop and mobile viewports. The test follows the visible CTA through the progress state, completed report, mandatory-review register, and seven-step trace, then captures review screenshots. Empty, loading, partial, and failed states avoid presenting unavailable evidence as zero. The report does not claim production accuracy or make any paid model call.
 
 No open-source licence has been selected. All rights are reserved until the owner explicitly chooses one. The repository must remain private until its privacy, security, documentation, and release gates pass.
