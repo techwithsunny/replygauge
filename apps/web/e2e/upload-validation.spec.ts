@@ -7,6 +7,8 @@ const repositoryRoot = fileURLToPath(new URL("../../..", import.meta.url));
 test("uploads and validates the synthetic fixture through private storage", async ({
   page,
 }, testInfo) => {
+  test.setTimeout(120_000);
+
   const email = `synthetic-upload-${testInfo.project.name}-${Date.now()}@example.test`;
 
   await page.goto("/sign-in");

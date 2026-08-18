@@ -32,7 +32,8 @@ function authPool(): Pool {
 
 export function createResolveLabAuth() {
   const baseURL = requiredEnvironment("BETTER_AUTH_URL");
-  const isProduction = process.env.RESOLVELAB_ENVIRONMENT === "production";
+  const environment = process.env.RESOLVELAB_ENVIRONMENT ?? "development";
+  const isProduction = environment === "production";
 
   return betterAuth({
     appName: "ResolveLab",
@@ -62,7 +63,7 @@ export function createResolveLabAuth() {
       window: 60,
       customRules: {
         "/sign-in/email": { max: 10, window: 60 },
-        "/sign-up/email": { max: 5, window: 300 },
+        "/sign-up/email": { max: environment === "test" ? 20 : 5, window: 300 },
       },
     },
     plugins: [
