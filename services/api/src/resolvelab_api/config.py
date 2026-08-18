@@ -24,11 +24,21 @@ class Settings:
     s3_secure: bool = False
     temporal_host: str = "temporal"
     temporal_port: int = 7233
+    rate_limit_hash_salt: str = "resolvelab-local-rate-limit-salt"
+    sample_rate_limit_requests: int = 10
+    sample_rate_limit_window_seconds: int = 60
+    sample_cache_seconds: int = 3600
 
     @classmethod
     def from_environment(cls) -> "Settings":
+        environment = os.getenv("RESOLVELAB_ENVIRONMENT", "development")
+        rate_limit_hash_salt = os.getenv("RESOLVELAB_RATE_LIMIT_HASH_SALT")
+        if environment in {"staging", "production"} and not rate_limit_hash_salt:
+            raise ValueError(
+                "RESOLVELAB_RATE_LIMIT_HASH_SALT is required outside local development"
+            )
         return cls(
-            environment=os.getenv("RESOLVELAB_ENVIRONMENT", "development"),
+            environment=environment,
             auth_audience=os.getenv("RESOLVELAB_AUTH_AUDIENCE", "resolvelab-api"),
             auth_issuer=os.getenv("RESOLVELAB_AUTH_ISSUER", "http://localhost:3000"),
             auth_jwks_url=os.getenv("RESOLVELAB_AUTH_JWKS_URL", "http://web:3000/api/auth/jwks"),
@@ -47,6 +57,12 @@ class Settings:
             s3_secure=_boolean("RESOLVELAB_S3_SECURE", False),
             temporal_host=os.getenv("RESOLVELAB_TEMPORAL_HOST", "temporal"),
             temporal_port=_port("RESOLVELAB_TEMPORAL_PORT", 7233),
+            rate_limit_hash_salt=(rate_limit_hash_salt or "resolvelab-local-rate-limit-salt"),
+            sample_rate_limit_requests=_positive_int("RESOLVELAB_SAMPLE_RATE_LIMIT_REQUESTS", 10),
+            sample_rate_limit_window_seconds=_positive_int(
+                "RESOLVELAB_SAMPLE_RATE_LIMIT_WINDOW_SECONDS", 60
+            ),
+            sample_cache_seconds=_positive_int("RESOLVELAB_SAMPLE_CACHE_SECONDS", 3600),
         )
 
 
@@ -67,3 +83,10 @@ def _boolean(name: str, default: bool) -> bool:
     if value in {"0", "false", "no"}:
         return False
     raise ValueError(f"{name} must be true or false")
+
+
+def _positive_int(name: str, default: int) -> int:
+    value = int(os.getenv(name, str(default)))
+    if not 1 <= value <= 86_400:
+        raise ValueError(f"{name} must be between 1 and 86400")
+    return value

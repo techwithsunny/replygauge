@@ -1,5 +1,15 @@
 """Public provider-neutral gateway surface."""
 
+from .budgets import (
+    BudgetLedger,
+    BudgetRejectionCode,
+    BudgetReservation,
+    BudgetReservationRejected,
+    BudgetTotals,
+    InMemoryBudgetLedger,
+    NoopBudgetLedger,
+    PostgresBudgetLedger,
+)
 from .gateway import (
     DeterministicFakeProvider,
     MalformedModelOutput,
@@ -15,6 +25,7 @@ from .gateway import (
     ProviderResponse,
 )
 from .models import (
+    BudgetSnapshot,
     CategoryNameInput,
     CategoryNameOutput,
     EvidenceItemInput,
@@ -30,6 +41,12 @@ from .models import (
 from .repository import InMemoryGatewayRepository, PostgresGatewayRepository
 
 __all__ = [
+    "BudgetLedger",
+    "BudgetRejectionCode",
+    "BudgetReservation",
+    "BudgetReservationRejected",
+    "BudgetSnapshot",
+    "BudgetTotals",
     "CategoryNameInput",
     "CategoryNameOutput",
     "DeterministicFakeProvider",
@@ -37,6 +54,7 @@ __all__ = [
     "EvidenceReplyInput",
     "GatewayRequest",
     "GatewayResult",
+    "InMemoryBudgetLedger",
     "InMemoryGatewayRepository",
     "MalformedModelOutput",
     "ModelBudgetExceeded",
@@ -45,8 +63,10 @@ __all__ = [
     "ModelGatewayError",
     "ModelOperation",
     "ModelProvider",
+    "NoopBudgetLedger",
     "NormalizedUsage",
     "OutboundPrivacyBlocked",
+    "PostgresBudgetLedger",
     "PostgresGatewayRepository",
     "PromptRegistry",
     "ProviderConfiguration",

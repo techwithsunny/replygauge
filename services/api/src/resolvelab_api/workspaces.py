@@ -42,6 +42,12 @@ class RunResponse(StrictWorkspaceModel):
         "failed",
         "cancelled",
     ]
+    budget_limit_usd: Annotated[float, Field(ge=0, allow_inf_nan=False)] = 1
+    cost_used_usd: Annotated[float, Field(ge=0, allow_inf_nan=False)] = 0
+    budget_remaining_usd: Annotated[float, Field(ge=0, allow_inf_nan=False)] = 1
+    budget_exhausted: bool = False
+    warning_count: Annotated[int, Field(ge=0)] = 0
+    failure_code: str | None = None
 
 
 class WorkspaceRepository(Protocol):
@@ -142,7 +148,8 @@ class PostgresWorkspaceRepository:
             self._set_workspace_context(connection, workspace_id)
             row = connection.execute(
                 """
-                SELECT id, dataset_id, status
+                SELECT id, dataset_id, status, budget_limit_usd, cost_used_usd,
+                       warning_count, failure_code
                 FROM application.evaluation_runs
                 WHERE workspace_id = %s AND id = %s
                 """,
@@ -150,6 +157,8 @@ class PostgresWorkspaceRepository:
             ).fetchone()
         if row is None:
             return None
+        budget_limit = float(row["budget_limit_usd"])
+        cost_used = float(row["cost_used_usd"])
         return RunResponse(
             run_id=UUID(str(row["id"])),
             dataset_id=UUID(str(row["dataset_id"])),
@@ -164,6 +173,12 @@ class PostgresWorkspaceRepository:
                 ],
                 str(row["status"]),
             ),
+            budget_limit_usd=budget_limit,
+            cost_used_usd=cost_used,
+            budget_remaining_usd=max(0.0, round(budget_limit - cost_used, 6)),
+            budget_exhausted=cost_used >= budget_limit,
+            warning_count=int(row["warning_count"]),
+            failure_code=None if row["failure_code"] is None else str(row["failure_code"]),
         )
 
     @staticmethod

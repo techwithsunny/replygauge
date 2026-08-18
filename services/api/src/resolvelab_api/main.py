@@ -6,7 +6,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Annotated
 from uuid import NAMESPACE_URL, UUID, uuid5
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Response, status
+from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from resolvelab_worker.categories import (
     EMBEDDING_VERSION,
@@ -37,9 +37,14 @@ from .draft_decisions import (
 )
 from .evaluation import (
     EvaluationRunner,
+    InMemorySampleAdmissionStore,
     InProcessEvaluationRunner,
+    PostgresSampleAdmissionStore,
+    SampleAdmissionStore,
     SampleEvaluationReport,
+    SampleRateLimitExceeded,
     SampleRunRequest,
+    SampleRunService,
 )
 from .evidence import (
     CitationVerificationRequest,
@@ -72,7 +77,12 @@ from .ingestion import (
     UploadLimits,
     validate_csv,
 )
-from .model_gateway import DeterministicFakeProvider, ModelGateway, PostgresGatewayRepository
+from .model_gateway import (
+    DeterministicFakeProvider,
+    ModelGateway,
+    PostgresBudgetLedger,
+    PostgresGatewayRepository,
+)
 from .object_storage import MinioObjectStore, ObjectNotFound, ObjectStore
 from .opportunities import (
     OpportunityRepository,
@@ -129,9 +139,23 @@ def create_app(
     reply_judge: ReplyJudge | None = None,
     object_store: ObjectStore | None = None,
     privacy_service: PrivacyService | None = None,
+    sample_admission_store: SampleAdmissionStore | None = None,
 ) -> FastAPI:
     resolved_settings = settings or Settings.from_environment()
     resolved_evaluation_runner = evaluation_runner or InProcessEvaluationRunner()
+    resolved_sample_admission_store = sample_admission_store or (
+        InMemorySampleAdmissionStore()
+        if evaluation_runner is not None
+        else PostgresSampleAdmissionStore(resolved_settings.database_url)
+    )
+    resolved_sample_run_service = SampleRunService(
+        runner=resolved_evaluation_runner,
+        store=resolved_sample_admission_store,
+        hash_salt=resolved_settings.rate_limit_hash_salt,
+        request_limit=resolved_settings.sample_rate_limit_requests,
+        window_seconds=resolved_settings.sample_rate_limit_window_seconds,
+        cache_seconds=resolved_settings.sample_cache_seconds,
+    )
     resolved_token_verifier = token_verifier or JwksTokenVerifier(
         audience=resolved_settings.auth_audience,
         issuer=resolved_settings.auth_issuer,
@@ -172,6 +196,7 @@ def create_app(
                 repository=gateway_repository,
                 privacy_service=resolved_privacy_service,
                 provider=DeterministicFakeProvider(),
+                budget_ledger=PostgresBudgetLedger(resolved_settings.database_url),
             ),
             gateway_repository,
         )
@@ -188,6 +213,7 @@ def create_app(
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         yield
+        resolved_sample_run_service.close()
         resolved_reply_judge.close()
         resolved_held_out_evaluation_repository.close()
         resolved_draft_generator.close()
@@ -245,8 +271,27 @@ def create_app(
         tags=["evaluation"],
         summary="Run the deterministic synthetic baseline",
     )
-    def create_sample_run(request: SampleRunRequest) -> SampleEvaluationReport:
-        return resolved_evaluation_runner.run_sample(request)
+    def create_sample_run(
+        request: SampleRunRequest,
+        http_request: Request,
+        response: Response,
+    ) -> SampleEvaluationReport:
+        client_identity = (
+            "unknown-client" if http_request.client is None else http_request.client.host
+        )
+        try:
+            result = resolved_sample_run_service.run(
+                request,
+                client_identity=client_identity,
+            )
+        except SampleRateLimitExceeded as error:
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail="Sample run rate limit reached",
+                headers={"Retry-After": str(error.retry_after_seconds)},
+            ) from error
+        response.headers["X-ResolveLab-Sample-Cache"] = "hit" if result.cached else "miss"
+        return result.report
 
     @app.get(
         "/api/v1/workspaces/current",

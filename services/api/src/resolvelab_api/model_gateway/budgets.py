@@ -1,0 +1,515 @@
+"""Atomic model-call budget reservations and workspace quota enforcement."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from decimal import Decimal
+from enum import StrEnum
+from threading import Lock
+from typing import Any, Protocol
+from uuid import NAMESPACE_URL, UUID, uuid5
+
+from psycopg import connect
+from psycopg.rows import dict_row
+
+MONEY_QUANTUM = Decimal("0.000001")
+
+
+class BudgetRejectionCode(StrEnum):
+    RUN_BUDGET_EXHAUSTED = "run_budget_exhausted"
+    WORKSPACE_DAILY_QUOTA_EXHAUSTED = "workspace_daily_quota_exhausted"
+    RESERVATION_IN_PROGRESS = "reservation_in_progress"
+    ACCOUNTING_MISMATCH = "accounting_mismatch"
+
+
+class BudgetReservationRejected(RuntimeError):
+    """Safe, structured rejection raised before a provider request is dispatched."""
+
+    def __init__(
+        self,
+        code: BudgetRejectionCode,
+        *,
+        limit_usd: Decimal,
+        used_or_reserved_usd: Decimal,
+    ) -> None:
+        super().__init__(code.value)
+        self.code = code
+        self.limit_usd = _money(limit_usd)
+        self.used_or_reserved_usd = _money(used_or_reserved_usd)
+
+
+@dataclass(frozen=True, slots=True)
+class BudgetReservation:
+    reservation_id: UUID
+    workspace_id: UUID
+    run_id: UUID
+    request_fingerprint: str
+    reserved_cost_usd: Decimal
+
+
+@dataclass(frozen=True, slots=True)
+class BudgetTotals:
+    run_cost_usd: Decimal
+    workspace_daily_cost_usd: Decimal
+
+
+class BudgetLedger(Protocol):
+    def reserve(
+        self,
+        *,
+        workspace_id: UUID,
+        run_id: UUID,
+        request_fingerprint: str,
+        estimated_cost_usd: Decimal,
+        run_limit_usd: Decimal,
+        workspace_daily_limit_usd: Decimal,
+    ) -> BudgetReservation: ...
+
+    def settle(
+        self, *, reservation: BudgetReservation, actual_cost_usd: Decimal
+    ) -> BudgetTotals: ...
+
+    def release(self, *, reservation: BudgetReservation) -> None: ...
+
+    def reconcile_cached(
+        self,
+        *,
+        workspace_id: UUID,
+        run_id: UUID,
+        request_fingerprint: str,
+        actual_cost_usd: Decimal,
+    ) -> None: ...
+
+    def close(self) -> None: ...
+
+
+class NoopBudgetLedger:
+    """Explicit test boundary for callers that do not persist private runs."""
+
+    def reserve(
+        self,
+        *,
+        workspace_id: UUID,
+        run_id: UUID,
+        request_fingerprint: str,
+        estimated_cost_usd: Decimal,
+        run_limit_usd: Decimal,
+        workspace_daily_limit_usd: Decimal,
+    ) -> BudgetReservation:
+        del run_limit_usd, workspace_daily_limit_usd
+        return BudgetReservation(
+            reservation_id=_reservation_id(workspace_id, request_fingerprint),
+            workspace_id=workspace_id,
+            run_id=run_id,
+            request_fingerprint=request_fingerprint,
+            reserved_cost_usd=_money(estimated_cost_usd),
+        )
+
+    def settle(self, *, reservation: BudgetReservation, actual_cost_usd: Decimal) -> BudgetTotals:
+        del reservation
+        cost = _money(actual_cost_usd)
+        return BudgetTotals(run_cost_usd=cost, workspace_daily_cost_usd=cost)
+
+    def release(self, *, reservation: BudgetReservation) -> None:
+        del reservation
+
+    def reconcile_cached(
+        self,
+        *,
+        workspace_id: UUID,
+        run_id: UUID,
+        request_fingerprint: str,
+        actual_cost_usd: Decimal,
+    ) -> None:
+        del workspace_id, run_id, request_fingerprint, actual_cost_usd
+
+    def close(self) -> None:
+        pass
+
+
+@dataclass(slots=True)
+class _MemoryEntry:
+    reservation: BudgetReservation
+    status: str
+    actual_cost_usd: Decimal | None = None
+
+
+class InMemoryBudgetLedger:
+    """Deterministic ledger used by gateway conformance and quota tests."""
+
+    def __init__(self) -> None:
+        self._entries: dict[tuple[UUID, str], _MemoryEntry] = {}
+        self._lock = Lock()
+
+    def reserve(
+        self,
+        *,
+        workspace_id: UUID,
+        run_id: UUID,
+        request_fingerprint: str,
+        estimated_cost_usd: Decimal,
+        run_limit_usd: Decimal,
+        workspace_daily_limit_usd: Decimal,
+    ) -> BudgetReservation:
+        estimate = _money(estimated_cost_usd)
+        with self._lock:
+            key = (workspace_id, request_fingerprint)
+            existing = self._entries.get(key)
+            if existing is not None and existing.status == "reserved":
+                raise BudgetReservationRejected(
+                    BudgetRejectionCode.RESERVATION_IN_PROGRESS,
+                    limit_usd=run_limit_usd,
+                    used_or_reserved_usd=self._run_total(run_id),
+                )
+            if existing is not None and existing.status == "settled":
+                raise BudgetReservationRejected(
+                    BudgetRejectionCode.ACCOUNTING_MISMATCH,
+                    limit_usd=run_limit_usd,
+                    used_or_reserved_usd=self._run_total(run_id),
+                )
+            run_total = self._run_total(run_id)
+            if run_total + estimate > _money(run_limit_usd):
+                raise BudgetReservationRejected(
+                    BudgetRejectionCode.RUN_BUDGET_EXHAUSTED,
+                    limit_usd=run_limit_usd,
+                    used_or_reserved_usd=run_total,
+                )
+            workspace_total = self._workspace_total(workspace_id)
+            if workspace_total + estimate > _money(workspace_daily_limit_usd):
+                raise BudgetReservationRejected(
+                    BudgetRejectionCode.WORKSPACE_DAILY_QUOTA_EXHAUSTED,
+                    limit_usd=workspace_daily_limit_usd,
+                    used_or_reserved_usd=workspace_total,
+                )
+            reservation = BudgetReservation(
+                reservation_id=_reservation_id(workspace_id, request_fingerprint),
+                workspace_id=workspace_id,
+                run_id=run_id,
+                request_fingerprint=request_fingerprint,
+                reserved_cost_usd=estimate,
+            )
+            self._entries[key] = _MemoryEntry(reservation=reservation, status="reserved")
+            return reservation
+
+    def settle(self, *, reservation: BudgetReservation, actual_cost_usd: Decimal) -> BudgetTotals:
+        actual = _money(actual_cost_usd)
+        if actual > reservation.reserved_cost_usd:
+            raise ValueError("actual cost exceeds the pre-dispatch reservation")
+        with self._lock:
+            entry = self._entries[(reservation.workspace_id, reservation.request_fingerprint)]
+            entry.status = "settled"
+            entry.actual_cost_usd = actual
+            return BudgetTotals(
+                run_cost_usd=self._run_total(reservation.run_id),
+                workspace_daily_cost_usd=self._workspace_total(reservation.workspace_id),
+            )
+
+    def release(self, *, reservation: BudgetReservation) -> None:
+        with self._lock:
+            entry = self._entries.get((reservation.workspace_id, reservation.request_fingerprint))
+            if entry is not None and entry.status == "reserved":
+                entry.status = "released"
+
+    def reconcile_cached(
+        self,
+        *,
+        workspace_id: UUID,
+        run_id: UUID,
+        request_fingerprint: str,
+        actual_cost_usd: Decimal,
+    ) -> None:
+        del run_id
+        with self._lock:
+            entry = self._entries.get((workspace_id, request_fingerprint))
+            if entry is not None and entry.status == "reserved":
+                entry.status = "settled"
+                entry.actual_cost_usd = _money(actual_cost_usd)
+
+    def _run_total(self, run_id: UUID) -> Decimal:
+        return _money(
+            sum(
+                (
+                    entry.actual_cost_usd
+                    if entry.status == "settled" and entry.actual_cost_usd is not None
+                    else entry.reservation.reserved_cost_usd
+                )
+                for entry in self._entries.values()
+                if entry.reservation.run_id == run_id and entry.status != "released"
+            )
+        )
+
+    def _workspace_total(self, workspace_id: UUID) -> Decimal:
+        return _money(
+            sum(
+                (
+                    entry.actual_cost_usd
+                    if entry.status == "settled" and entry.actual_cost_usd is not None
+                    else entry.reservation.reserved_cost_usd
+                )
+                for entry in self._entries.values()
+                if entry.reservation.workspace_id == workspace_id and entry.status != "released"
+            )
+        )
+
+    def close(self) -> None:
+        pass
+
+
+class PostgresBudgetLedger:
+    """Serialise reservations by workspace so parallel workers cannot overspend."""
+
+    def __init__(self, database_url: str) -> None:
+        self._database_url = database_url
+
+    def reserve(
+        self,
+        *,
+        workspace_id: UUID,
+        run_id: UUID,
+        request_fingerprint: str,
+        estimated_cost_usd: Decimal,
+        run_limit_usd: Decimal,
+        workspace_daily_limit_usd: Decimal,
+    ) -> BudgetReservation:
+        estimate = _money(estimated_cost_usd)
+        with connect(self._database_url, row_factory=dict_row) as connection:
+            self._set_workspace_context(connection, workspace_id)
+            self._lock_workspace(connection, workspace_id)
+            connection.execute(
+                """
+                INSERT INTO application.workspace_quota_policies (
+                  workspace_id, daily_cost_limit_usd
+                )
+                VALUES (%s, %s)
+                ON CONFLICT (workspace_id) DO NOTHING
+                """,
+                (workspace_id, _money(workspace_daily_limit_usd)),
+            )
+            existing = connection.execute(
+                """
+                SELECT id, status
+                FROM application.budget_reservations
+                WHERE workspace_id = %s AND request_fingerprint = %s
+                """,
+                (workspace_id, request_fingerprint),
+            ).fetchone()
+            run_total = self._run_total(connection, workspace_id, run_id)
+            policy = connection.execute(
+                """
+                SELECT daily_cost_limit_usd
+                FROM application.workspace_quota_policies
+                WHERE workspace_id = %s
+                """,
+                (workspace_id,),
+            ).fetchone()
+            if policy is None:
+                raise RuntimeError("workspace quota policy was not created")
+            policy_limit = min(
+                _money(policy["daily_cost_limit_usd"]), _money(workspace_daily_limit_usd)
+            )
+            workspace_total = self._workspace_daily_total(connection, workspace_id)
+            if existing is not None and existing["status"] == "reserved":
+                raise BudgetReservationRejected(
+                    BudgetRejectionCode.RESERVATION_IN_PROGRESS,
+                    limit_usd=run_limit_usd,
+                    used_or_reserved_usd=run_total,
+                )
+            if existing is not None and existing["status"] == "settled":
+                raise BudgetReservationRejected(
+                    BudgetRejectionCode.ACCOUNTING_MISMATCH,
+                    limit_usd=run_limit_usd,
+                    used_or_reserved_usd=run_total,
+                )
+            effective_run_limit = self._effective_run_limit(
+                connection, workspace_id, run_id, run_limit_usd
+            )
+            if run_total + estimate > effective_run_limit:
+                raise BudgetReservationRejected(
+                    BudgetRejectionCode.RUN_BUDGET_EXHAUSTED,
+                    limit_usd=effective_run_limit,
+                    used_or_reserved_usd=run_total,
+                )
+            if workspace_total + estimate > policy_limit:
+                raise BudgetReservationRejected(
+                    BudgetRejectionCode.WORKSPACE_DAILY_QUOTA_EXHAUSTED,
+                    limit_usd=policy_limit,
+                    used_or_reserved_usd=workspace_total,
+                )
+            reservation = BudgetReservation(
+                reservation_id=_reservation_id(workspace_id, request_fingerprint),
+                workspace_id=workspace_id,
+                run_id=run_id,
+                request_fingerprint=request_fingerprint,
+                reserved_cost_usd=estimate,
+            )
+            connection.execute(
+                """
+                INSERT INTO application.budget_reservations (
+                  id, workspace_id, run_id, request_fingerprint,
+                  reserved_cost_usd, actual_cost_usd, status, settled_at
+                )
+                VALUES (%s, %s, %s, %s, %s, NULL, 'reserved', NULL)
+                ON CONFLICT (workspace_id, request_fingerprint) DO UPDATE
+                SET run_id = EXCLUDED.run_id,
+                    reserved_cost_usd = EXCLUDED.reserved_cost_usd,
+                    actual_cost_usd = NULL,
+                    status = 'reserved',
+                    created_at = now(),
+                    settled_at = NULL
+                WHERE application.budget_reservations.status = 'released'
+                """,
+                (
+                    reservation.reservation_id,
+                    workspace_id,
+                    run_id,
+                    request_fingerprint,
+                    estimate,
+                ),
+            )
+        return reservation
+
+    def settle(self, *, reservation: BudgetReservation, actual_cost_usd: Decimal) -> BudgetTotals:
+        actual = _money(actual_cost_usd)
+        if actual > reservation.reserved_cost_usd:
+            raise ValueError("actual cost exceeds the pre-dispatch reservation")
+        with connect(self._database_url, row_factory=dict_row) as connection:
+            self._set_workspace_context(connection, reservation.workspace_id)
+            self._lock_workspace(connection, reservation.workspace_id)
+            connection.execute(
+                """
+                UPDATE application.budget_reservations
+                SET status = 'settled', actual_cost_usd = %s, settled_at = now()
+                WHERE id = %s AND workspace_id = %s AND status = 'reserved'
+                """,
+                (actual, reservation.reservation_id, reservation.workspace_id),
+            )
+            totals = self._totals(connection, reservation.workspace_id, reservation.run_id)
+            connection.execute(
+                """
+                UPDATE application.evaluation_runs
+                SET cost_used_usd = %s
+                WHERE workspace_id = %s AND id = %s
+                """,
+                (totals.run_cost_usd, reservation.workspace_id, reservation.run_id),
+            )
+        return totals
+
+    def release(self, *, reservation: BudgetReservation) -> None:
+        with connect(self._database_url, row_factory=dict_row) as connection:
+            self._set_workspace_context(connection, reservation.workspace_id)
+            connection.execute(
+                """
+                UPDATE application.budget_reservations
+                SET status = 'released', settled_at = now()
+                WHERE id = %s AND workspace_id = %s AND status = 'reserved'
+                """,
+                (reservation.reservation_id, reservation.workspace_id),
+            )
+
+    def reconcile_cached(
+        self,
+        *,
+        workspace_id: UUID,
+        run_id: UUID,
+        request_fingerprint: str,
+        actual_cost_usd: Decimal,
+    ) -> None:
+        with connect(self._database_url, row_factory=dict_row) as connection:
+            self._set_workspace_context(connection, workspace_id)
+            self._lock_workspace(connection, workspace_id)
+            connection.execute(
+                """
+                UPDATE application.budget_reservations
+                SET status = 'settled', actual_cost_usd = %s, settled_at = now()
+                WHERE workspace_id = %s AND request_fingerprint = %s AND status = 'reserved'
+                """,
+                (_money(actual_cost_usd), workspace_id, request_fingerprint),
+            )
+            totals = self._totals(connection, workspace_id, run_id)
+            connection.execute(
+                """
+                UPDATE application.evaluation_runs
+                SET cost_used_usd = %s
+                WHERE workspace_id = %s AND id = %s
+                """,
+                (totals.run_cost_usd, workspace_id, run_id),
+            )
+
+    @staticmethod
+    def _set_workspace_context(connection: Any, workspace_id: UUID) -> None:
+        connection.execute(
+            "SELECT set_config('resolvelab.workspace_id', %s, true)", (str(workspace_id),)
+        )
+
+    @staticmethod
+    def _lock_workspace(connection: Any, workspace_id: UUID) -> None:
+        connection.execute(
+            "SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))",
+            (f"resolvelab-budget:{workspace_id}",),
+        )
+
+    @staticmethod
+    def _effective_run_limit(
+        connection: Any, workspace_id: UUID, run_id: UUID, requested_limit: Decimal
+    ) -> Decimal:
+        row = connection.execute(
+            """
+            SELECT budget_limit_usd
+            FROM application.evaluation_runs
+            WHERE workspace_id = %s AND id = %s
+            """,
+            (workspace_id, run_id),
+        ).fetchone()
+        if row is None:
+            return _money(requested_limit)
+        return min(_money(row["budget_limit_usd"]), _money(requested_limit))
+
+    @staticmethod
+    def _run_total(connection: Any, workspace_id: UUID, run_id: UUID) -> Decimal:
+        row = connection.execute(
+            """
+            SELECT coalesce(sum(
+              CASE WHEN status = 'settled' THEN actual_cost_usd ELSE reserved_cost_usd END
+            ), 0) AS total
+            FROM application.budget_reservations
+            WHERE workspace_id = %s AND run_id = %s AND status IN ('reserved', 'settled')
+            """,
+            (workspace_id, run_id),
+        ).fetchone()
+        return _money(row["total"])
+
+    @staticmethod
+    def _workspace_daily_total(connection: Any, workspace_id: UUID) -> Decimal:
+        row = connection.execute(
+            """
+            SELECT coalesce(sum(
+              CASE WHEN status = 'settled' THEN actual_cost_usd ELSE reserved_cost_usd END
+            ), 0) AS total
+            FROM application.budget_reservations
+            WHERE workspace_id = %s
+              AND created_at >= date_trunc('day', now())
+              AND status IN ('reserved', 'settled')
+            """,
+            (workspace_id,),
+        ).fetchone()
+        return _money(row["total"])
+
+    def _totals(self, connection: Any, workspace_id: UUID, run_id: UUID) -> BudgetTotals:
+        return BudgetTotals(
+            run_cost_usd=self._run_total(connection, workspace_id, run_id),
+            workspace_daily_cost_usd=self._workspace_daily_total(connection, workspace_id),
+        )
+
+    def close(self) -> None:
+        pass
+
+
+def _money(value: Decimal | int) -> Decimal:
+    return Decimal(value).quantize(MONEY_QUANTUM)
+
+
+def _reservation_id(workspace_id: UUID, request_fingerprint: str) -> UUID:
+    return uuid5(
+        NAMESPACE_URL,
+        f"resolvelab:budget-reservation:{workspace_id}:{request_fingerprint}",
+    )

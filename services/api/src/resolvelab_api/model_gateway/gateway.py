@@ -28,7 +28,13 @@ from resolvelab_contracts import (
 )
 from resolvelab_worker.privacy import PrivacyService
 
+from .budgets import (
+    BudgetLedger,
+    BudgetReservationRejected,
+    NoopBudgetLedger,
+)
 from .models import (
+    BudgetSnapshot,
     CategoryNameInput,
     CategoryNameOutput,
     EvidenceReplyInput,
@@ -62,7 +68,9 @@ class MalformedModelOutput(ModelGatewayError):
 
 
 class ModelBudgetExceeded(ModelGatewayError):
-    pass
+    def __init__(self, message: str, *, code: str = "call_budget_exceeded") -> None:
+        super().__init__(message)
+        self.code = code
 
 
 @dataclass(frozen=True, slots=True)
@@ -139,11 +147,13 @@ class ModelGateway:
         privacy_service: PrivacyService,
         provider: ModelProvider,
         registry: PromptRegistry | None = None,
+        budget_ledger: BudgetLedger | None = None,
     ) -> None:
         self._repository = repository
         self._privacy_service = privacy_service
         self._provider = provider
         self._registry = registry or PromptRegistry.load()
+        self._budget_ledger = budget_ledger or NoopBudgetLedger()
 
     def execute(self, request: GatewayRequest) -> GatewayResult:
         prompt = self._registry.for_operation(request.operation)
@@ -172,6 +182,12 @@ class ModelGateway:
             output_type=output_type,
         )
         if cached is not None:
+            self._budget_ledger.reconcile_cached(
+                workspace_id=request.workspace_id,
+                run_id=request.run_id,
+                request_fingerprint=fingerprint,
+                actual_cost_usd=Decimal(str(cached.usage.cost_usd)),
+            )
             return cached.model_copy(update={"cached": True})
 
         rendered_prompt = _render_prompt(prompt, input_payload, output_type)
@@ -187,6 +203,20 @@ class ModelGateway:
         if estimated_max_cost > Decimal(str(request.budget_limit_usd)):
             raise ModelBudgetExceeded("Estimated model usage exceeds the call budget")
 
+        try:
+            reservation = self._budget_ledger.reserve(
+                workspace_id=request.workspace_id,
+                run_id=request.run_id,
+                request_fingerprint=fingerprint,
+                estimated_cost_usd=estimated_max_cost,
+                run_limit_usd=Decimal(str(request.run_budget_limit_usd)),
+                workspace_daily_limit_usd=Decimal(str(request.workspace_daily_quota_usd)),
+            )
+        except BudgetReservationRejected as error:
+            raise ModelBudgetExceeded(
+                _budget_rejection_message(error), code=error.code.value
+            ) from error
+
         responses: list[ProviderResponse] = []
         provider_request = ProviderRequest(
             operation=request.operation,
@@ -198,27 +228,42 @@ class ModelGateway:
             request_fingerprint=fingerprint,
             attempt=1,
         )
-        first = self._dispatch(provider_request)
-        responses.append(first)
-        output, repaired, validation_feedback = _validate_or_repair(first.raw_output, output_type)
-        attempts = 1
-        if output is None:
-            attempts = 2
-            second = self._dispatch(
-                replace(
-                    provider_request,
-                    attempt=2,
-                    validation_feedback=validation_feedback,
-                )
+        try:
+            first = self._dispatch(provider_request)
+            responses.append(first)
+            output, repaired, validation_feedback = _validate_or_repair(
+                first.raw_output, output_type
             )
-            responses.append(second)
-            output, repaired, _ = _validate_or_repair(second.raw_output, output_type)
-        if output is None:
-            raise MalformedModelOutput("Model output failed schema validation after one retry")
+            attempts = 1
+            if output is None:
+                attempts = 2
+                second = self._dispatch(
+                    replace(
+                        provider_request,
+                        attempt=2,
+                        validation_feedback=validation_feedback,
+                    )
+                )
+                responses.append(second)
+                output, repaired, _ = _validate_or_repair(second.raw_output, output_type)
+            if output is None:
+                raise MalformedModelOutput("Model output failed schema validation after one retry")
+        except Exception:
+            self._budget_ledger.release(reservation=reservation)
+            raise
 
         usage = _normalise_usage(responses, self._provider.configuration)
         if usage.cost_usd > request.budget_limit_usd:
+            self._budget_ledger.settle(
+                reservation=reservation,
+                actual_cost_usd=Decimal(str(usage.cost_usd)),
+            )
             raise ModelBudgetExceeded("Model result exceeded the call budget")
+        totals = self._budget_ledger.settle(
+            reservation=reservation,
+            actual_cost_usd=Decimal(str(usage.cost_usd)),
+        )
+        run_limit = Decimal(str(request.run_budget_limit_usd))
         result = GatewayResult(
             model_call_id=uuid5(NAMESPACE_URL, f"resolvelab:model-call:{fingerprint}"),
             request_fingerprint=fingerprint,
@@ -235,6 +280,13 @@ class ModelGateway:
             repaired=repaired,
             cached=False,
             usage=usage,
+            budget=BudgetSnapshot(
+                run_limit_usd=float(run_limit),
+                run_cost_used_usd=float(totals.run_cost_usd),
+                run_budget_remaining_usd=float(max(Decimal(0), run_limit - totals.run_cost_usd)),
+                workspace_daily_limit_usd=request.workspace_daily_quota_usd,
+                workspace_daily_cost_used_usd=float(totals.workspace_daily_cost_usd),
+            ),
             output=cast(GatewayOutput, output),
         )
         self._repository.save_result(
@@ -243,6 +295,9 @@ class ModelGateway:
             result=result,
         )
         return result
+
+    def close(self) -> None:
+        self._budget_ledger.close()
 
     def _dispatch(self, request: ProviderRequest) -> ProviderResponse:
         executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="resolvelab-model")
@@ -348,6 +403,16 @@ def _estimated_max_cost(
         Decimal(conservative_input_tokens) * configuration.input_usd_per_million_tokens
         + Decimal(max_output_tokens) * configuration.output_usd_per_million_tokens
     ) / Decimal(1_000_000)
+
+
+def _budget_rejection_message(error: BudgetReservationRejected) -> str:
+    if error.code.value == "run_budget_exhausted":
+        return "Run budget exhausted; partial results remain available"
+    if error.code.value == "workspace_daily_quota_exhausted":
+        return "Workspace daily quota exhausted; no provider request was sent"
+    if error.code.value == "reservation_in_progress":
+        return "An identical model request is already in progress"
+    return "Budget accounting state requires operator review"
 
 
 def _output_type(operation: ModelOperation) -> type[BaseModel]:

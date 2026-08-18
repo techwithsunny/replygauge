@@ -67,6 +67,8 @@ class GatewayRequest(StrictGatewayModel):
     timeout_seconds: Annotated[int, Field(ge=1, le=300)] | None = None
     max_output_tokens: Annotated[int, Field(ge=1, le=16_384)] | None = None
     budget_limit_usd: Annotated[float, Field(ge=0, allow_inf_nan=False)] = 0
+    run_budget_limit_usd: Annotated[float, Field(ge=0, allow_inf_nan=False)] = 1
+    workspace_daily_quota_usd: Annotated[float, Field(ge=0, allow_inf_nan=False)] = 5
 
     @model_validator(mode="after")
     def operation_matches_input(self) -> Self:
@@ -103,6 +105,14 @@ class NormalizedUsage(StrictGatewayModel):
     latency_ms: Annotated[int, Field(ge=0)]
 
 
+class BudgetSnapshot(StrictGatewayModel):
+    run_limit_usd: Annotated[float, Field(ge=0, allow_inf_nan=False)]
+    run_cost_used_usd: Annotated[float, Field(ge=0, allow_inf_nan=False)]
+    run_budget_remaining_usd: Annotated[float, Field(ge=0, allow_inf_nan=False)]
+    workspace_daily_limit_usd: Annotated[float, Field(ge=0, allow_inf_nan=False)]
+    workspace_daily_cost_used_usd: Annotated[float, Field(ge=0, allow_inf_nan=False)]
+
+
 class GatewayResult(StrictGatewayModel):
     model_call_id: UUID
     request_fingerprint: Annotated[str, StringConstraints(pattern=r"^[a-f0-9]{64}$")]
@@ -119,4 +129,5 @@ class GatewayResult(StrictGatewayModel):
     repaired: bool
     cached: bool
     usage: NormalizedUsage
+    budget: BudgetSnapshot | None = None
     output: GatewayOutput
