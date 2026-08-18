@@ -57,6 +57,7 @@ from .evidence import (
     retrieve_evidence,
     verify_citations,
 )
+from .export_delivery import SampleExportArtifact, deliver_sample_export
 from .failure_lab import FailureLabReport, FailureScenario, run_failure_scenario
 from .health import DependencyProbe, HealthResponse, probe_dependencies
 from .held_out_evaluation import (
@@ -68,7 +69,7 @@ from .held_out_evaluation import (
     ReplyJudge,
     evaluate_held_out,
 )
-from .implementation_brief import ImplementationBriefExport, generate_implementation_brief
+from .implementation_brief import generate_implementation_brief
 from .ingestion import (
     MAXIMUM_UPLOAD_BYTES,
     RAW_DELETE_DEADLINE_HOURS,
@@ -86,7 +87,7 @@ from .model_gateway import (
     PostgresBudgetLedger,
     PostgresGatewayRepository,
 )
-from .n8n_export import N8nWorkflowExport, generate_n8n_workflow
+from .n8n_export import generate_n8n_workflow
 from .object_storage import MinioObjectStore, ObjectNotFound, ObjectStore
 from .opportunities import (
     OpportunityRepository,
@@ -336,7 +337,7 @@ def create_app(
 
     @app.post(
         "/api/v1/sample/exports/brief",
-        response_model=ImplementationBriefExport,
+        response_model=SampleExportArtifact,
         status_code=status.HTTP_200_OK,
         tags=["exports"],
         summary="Generate an aggregate-only sample implementation brief",
@@ -345,7 +346,7 @@ def create_app(
         request: SampleRunRequest,
         http_request: Request,
         response: Response,
-    ) -> ImplementationBriefExport:
+    ) -> SampleExportArtifact:
         client_identity = (
             "unknown-client" if http_request.client is None else http_request.client.host
         )
@@ -361,11 +362,11 @@ def create_app(
                 headers={"Retry-After": str(error.retry_after_seconds)},
             ) from error
         response.headers["X-ResolveLab-Sample-Cache"] = "hit" if result.cached else "miss"
-        return generate_implementation_brief(result.report)
+        return deliver_sample_export(generate_implementation_brief(result.report))
 
     @app.post(
         "/api/v1/sample/exports/n8n",
-        response_model=N8nWorkflowExport,
+        response_model=SampleExportArtifact,
         status_code=status.HTTP_200_OK,
         tags=["exports"],
         summary="Generate a disabled sample n8n implementation template",
@@ -374,7 +375,7 @@ def create_app(
         request: SampleRunRequest,
         http_request: Request,
         response: Response,
-    ) -> N8nWorkflowExport:
+    ) -> SampleExportArtifact:
         client_identity = (
             "unknown-client" if http_request.client is None else http_request.client.host
         )
@@ -390,7 +391,7 @@ def create_app(
                 headers={"Retry-After": str(error.retry_after_seconds)},
             ) from error
         response.headers["X-ResolveLab-Sample-Cache"] = "hit" if result.cached else "miss"
-        return generate_n8n_workflow(result.report)
+        return deliver_sample_export(generate_n8n_workflow(result.report))
 
     @app.post(
         "/api/v1/sample/failure-scenarios/{scenario}",

@@ -9,6 +9,7 @@ import Link from "next/link";
 
 import { ArrowIcon } from "./arrow-icon";
 import { FailureLab } from "./failure-lab";
+import { ExportWorkbench } from "./export-workbench";
 
 const expectedMetricNames = [
   "projected_deflection",
@@ -409,6 +410,8 @@ export function SampleResults({ report }: { report: SampleEvaluationReport }) {
           ))}
         </ol>
       </section>
+
+      <ExportWorkbench runId={report.run.run_id} />
 
       <section className="report-section" aria-labelledby="trace-title">
         <details className="trace-drawer">

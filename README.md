@@ -232,6 +232,8 @@ WP-6.1 adds a deterministic aggregate-only Markdown implementation brief with re
 identifiers and metrics copied exactly from the results contract.
 WP-6.2 adds a safely disabled n8n 2.33.1 template and verifies its import/export round trip in a
 network-isolated, digest-pinned container.
+WP-6.3 adds review-first previews, warnings, checksums, fifteen-minute expiry, setup guidance, and
+explicit browser downloads for both public-sample export formats.
 The public sample still makes zero external model calls or paid-service requests.
 
 No open-source licence has been selected. All rights are reserved until the owner explicitly chooses one. The repository must remain private until its privacy, security, documentation, and release gates pass.

@@ -252,6 +252,11 @@ components:
     textColor: "{colors.ink}"
     rounded: "{rounded.square}"
     padding: "24px"
+  export-review-workbench:
+    backgroundColor: "{colors.panel}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.square}"
+    padding: "0px"
   metric-card:
     backgroundColor: "{colors.panel}"
     textColor: "{colors.ink}"
@@ -484,6 +489,14 @@ Results surfaces extend the evidence-ledger model instead of introducing a dashb
 
 **The Responsive Evidence Rule.** Preserve semantic table markup, but turn each row into a bounded record with repeated labels when columns stop being legible.
 
+### Export Review Workbench
+
+Export preparation extends the evidence ledger into one connected review surface. Present available formats as flat, hairline-separated rows with their format and safety boundary written beside the prepare action. Preparing an export opens a Strong Hairline shell in this order: written readiness or expiry state and artifact identity, a full-width Review Wash warning register, artifact content beside verification details, then a subordinate action footer. The preview uses a dark Ledger Ink field and monospace only where exact artifact or checksum text must remain inspectable; the adjacent Warm Paper register carries run identity, generation and expiry times, checksum controls, and ordered setup instructions.
+
+Keep the primary path explicit: prepare preview, inspect, then download. The footer contains the sole download action and restates the checks above instead of competing with them. Preparing never downloads automatically, and an expired preview replaces its content with an explanation and requires a fresh preparation before download. When more than one artifact is prepared, use pressed-state tabs inside the same shell. Collapse the split preview and verification register below 900px; stack the footer and stretch its action below 700px.
+
+**The Review-Before-Download Rule.** Warnings, artifact content, checksum, expiry, and setup instructions precede the sole explicit download action inside one connected surface; preparation and expiry must never bypass that review sequence.
+
 ### Focus and Motion
 
 All links, buttons, and disclosure summaries use the same visible Focus Amber outline with a four-pixel offset; fields use the same outline with a tighter two-pixel offset and matching border. Transitions are limited to brief color changes and small directional-arrow shifts. Loading progress may use the implemented 1.8-second width pulse; under reduced-motion preference, smooth scrolling is disabled and animation and transition durations collapse to 0.01ms with a single iteration.
@@ -500,6 +513,7 @@ All links, buttons, and disclosure summaries use the same visible Focus Amber ou
 - **Do** render unavailable metrics as unavailable and switch the executive summary to non-numeric copy.
 - **Do** pair every field with a visible label, relevant autocomplete metadata, and nearby help or error text.
 - **Do** keep private empty states honest and point to an action that is already safe and available.
+- **Do** keep export warnings, artifact content, verification details, and the final download action connected in review order.
 
 ### Don't:
 
@@ -511,3 +525,4 @@ All links, buttons, and disclosure summaries use the same visible Focus Amber ou
 - **Don't** make metric status definitions hover-only or rely on a title tooltip for keyboard and touch access.
 - **Don't** reveal account existence, private records, or backend detail in authentication and workspace errors.
 - **Don't** render disabled future controls merely to imply roadmap progress.
+- **Don't** download during preparation or surface a competing download control before artifact review and verification.

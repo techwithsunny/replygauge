@@ -1,0 +1,38 @@
+import { isSampleExportKind } from "../../../../../lib/exports";
+import { withServerSpan } from "../../../../../lib/telemetry";
+
+export async function POST(
+  _request: Request,
+  context: { readonly params: Promise<{ readonly kind: string }> },
+): Promise<Response> {
+  const { kind } = await context.params;
+  if (!isSampleExportKind(kind)) {
+    return Response.json({ detail: "Unknown sample export type" }, { status: 404 });
+  }
+
+  return withServerSpan(
+    "web.sample_export.forward",
+    { "http.request.method": "POST", "http.route": "/api/v1/sample/exports/{kind}" },
+    async () => {
+      const apiBaseUrl = process.env.RESOLVELAB_API_BASE_URL ?? "http://127.0.0.1:8000";
+      try {
+        const response = await fetch(`${apiBaseUrl}/api/v1/sample/exports/${kind}`, {
+          body: "{}",
+          cache: "no-store",
+          headers: { "content-type": "application/json" },
+          method: "POST",
+          signal: AbortSignal.timeout(8_000),
+        });
+        return new Response(await response.text(), {
+          headers: { "Cache-Control": "no-store", "Content-Type": "application/json" },
+          status: response.status,
+        });
+      } catch {
+        return Response.json(
+          { detail: "The sample export service is temporarily unavailable" },
+          { status: 503 },
+        );
+      }
+    },
+  );
+}
