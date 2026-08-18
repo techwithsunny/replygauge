@@ -2,6 +2,13 @@
 
 import { useId, useMemo, useRef, useState } from "react";
 
+import {
+  CategoryExplorer,
+  type CategoryAnalysisReport,
+  type OpportunityScoringReport,
+  type WorkflowCandidateGenerationReport,
+} from "./category-explorer";
+
 const maximumBytes = 10 * 1024 * 1024;
 const canonicalFields = [
   ["ticket_id", "Ticket ID"],
@@ -25,6 +32,7 @@ type WizardState =
   | "scanning"
   | "approving"
   | "analyzing"
+  | "recommending"
   | "deleting"
   | "deleted"
   | "result"
@@ -93,37 +101,6 @@ interface DatasetDeletionReport {
   readonly backup_erasure: string;
 }
 
-interface CategoryAnalysisReport {
-  readonly analysis_id: string;
-  readonly dataset_id: string;
-  readonly status: "completed";
-  readonly split_seed: number;
-  readonly split: {
-    readonly train: number;
-    readonly validation: number;
-    readonly test: number;
-  };
-  readonly embedding_version: string;
-  readonly naming_version: string;
-  readonly stability_score: number;
-  readonly methodology_note: string;
-  readonly categories: readonly {
-    readonly category_id: string;
-    readonly name: string;
-    readonly disposition: "stable" | "human_review";
-    readonly ticket_count: number;
-    readonly train_count: number;
-    readonly validation_count: number;
-    readonly test_count: number;
-    readonly stability_score: number;
-    readonly historical_labels: readonly { readonly label: string; readonly train_count: number }[];
-    readonly representative_evidence: readonly {
-      readonly ticket_id: string;
-      readonly redacted_text: string;
-    }[];
-  }[];
-}
-
 export function UploadWizard() {
   const inputId = useId();
   const [file, setFile] = useState<File | null>(null);
@@ -136,6 +113,8 @@ export function UploadWizard() {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deletion, setDeletion] = useState<DatasetDeletionReport | null>(null);
   const [analysis, setAnalysis] = useState<CategoryAnalysisReport | null>(null);
+  const [scoring, setScoring] = useState<OpportunityScoringReport | null>(null);
+  const [generation, setGeneration] = useState<WorkflowCandidateGenerationReport | null>(null);
   const [approvalChecks, setApprovalChecks] = useState({
     mapping: false,
     preview: false,
@@ -160,6 +139,8 @@ export function UploadWizard() {
     setConfirmDelete(false);
     setDeletion(null);
     setAnalysis(null);
+    setScoring(null);
+    setGeneration(null);
     setApprovalChecks({ mapping: false, preview: false, residualRisk: false });
     datasetId.current = null;
     idempotencyKey.current = `upload-${crypto.randomUUID()}`;
@@ -240,6 +221,9 @@ export function UploadWizard() {
     setReport(parsed);
     setPrivacy(null);
     setApproval(null);
+    setAnalysis(null);
+    setScoring(null);
+    setGeneration(null);
     setApprovalChecks({ mapping: false, preview: false, residualRisk: false });
     setMapping({ ...parsed.applied_mapping });
     setState("result");
@@ -339,6 +323,8 @@ export function UploadWizard() {
       setPrivacy(null);
       setApproval(null);
       setAnalysis(null);
+      setScoring(null);
+      setGeneration(null);
       setConfirmDelete(false);
       datasetId.current = null;
       setState("deleted");
@@ -367,11 +353,57 @@ export function UploadWizard() {
         throw new Error("ResolveLab could not complete category discovery. Try again.");
       }
       setAnalysis(parsed);
+      setScoring(null);
+      setGeneration(null);
       setState("result");
       setMessage("Category discovery completed from the approved redacted dataset.");
     } catch (error) {
       setState("error");
       setMessage(error instanceof Error ? error.message : "Category discovery could not complete.");
+    }
+  }
+
+  async function buildRecommendations() {
+    if (!datasetId.current || !analysis) return;
+    setState("recommending");
+    setMessage("Scoring visible opportunity components and building typed workflow designs…");
+    try {
+      let currentScoring = scoring;
+      if (!currentScoring) {
+        const scoringResponse = await fetch(
+          `/api/private/datasets/${datasetId.current}/opportunities/score`,
+          {
+            body: JSON.stringify({ analysis_id: analysis.analysis_id }),
+            headers: { "Content-Type": "application/json" },
+            method: "POST",
+          },
+        );
+        currentScoring = parseOpportunityScoringReport(await scoringResponse.json());
+        if (!scoringResponse.ok || !currentScoring) {
+          throw new Error("ResolveLab could not score the discovered categories. Try again.");
+        }
+        setScoring(currentScoring);
+      }
+      const generationResponse = await fetch(
+        `/api/private/datasets/${datasetId.current}/workflow-candidates/generate`,
+        {
+          body: JSON.stringify({ scoring_id: currentScoring.scoring_id }),
+          headers: { "Content-Type": "application/json" },
+          method: "POST",
+        },
+      );
+      const parsedGeneration = parseWorkflowCandidateGenerationReport(
+        await generationResponse.json(),
+      );
+      if (!generationResponse.ok || !parsedGeneration) {
+        throw new Error("ResolveLab could not build workflow recommendations. Try again.");
+      }
+      setGeneration(parsedGeneration);
+      setState("result");
+      setMessage("Opportunity scoring and workflow recommendations completed.");
+    } catch (error) {
+      setState("error");
+      setMessage(error instanceof Error ? error.message : "Recommendations could not complete.");
     }
   }
 
@@ -778,70 +810,14 @@ export function UploadWizard() {
       ) : null}
 
       {analysis ? (
-        <section className="category-pipeline-report" aria-labelledby="category-report-title">
-          <header>
-            <div>
-              <span className="data-label">WP‑3.1 pipeline evidence</span>
-              <h2 id="category-report-title">Discovered taxonomy</h2>
-              <p>{analysis.methodology_note}</p>
-            </div>
-            <span className="validation-status validation-status-valid">Completed</span>
-          </header>
-          <dl className="category-run-ledger">
-            <div>
-              <dt>Split</dt>
-              <dd>
-                {analysis.split.train} / {analysis.split.validation} / {analysis.split.test}
-              </dd>
-            </div>
-            <div>
-              <dt>Seed</dt>
-              <dd>{analysis.split_seed}</dd>
-            </div>
-            <div>
-              <dt>Stability</dt>
-              <dd>{analysis.stability_score.toFixed(2)}</dd>
-            </div>
-            <div>
-              <dt>Categories</dt>
-              <dd>{analysis.categories.length}</dd>
-            </div>
-          </dl>
-          <div className="discovered-category-list">
-            {analysis.categories.map((category) => (
-              <article key={category.category_id}>
-                <header>
-                  <div>
-                    <h3>{category.name}</h3>
-                    <p>
-                      {category.ticket_count} tickets · {category.train_count} train ·{" "}
-                      {category.test_count} held out
-                    </p>
-                  </div>
-                  <span
-                    className={`validation-status validation-status-${
-                      category.disposition === "stable" ? "valid" : "invalid"
-                    }`}
-                  >
-                    {category.disposition === "stable" ? "Stable" : "Human review"}
-                  </span>
-                </header>
-                <p className="historical-labels">
-                  Historical labels:{" "}
-                  {category.historical_labels.map((item) => item.label).join(", ") || "Unavailable"}
-                </p>
-                {category.representative_evidence[0] ? (
-                  <blockquote>{category.representative_evidence[0].redacted_text}</blockquote>
-                ) : null}
-              </article>
-            ))}
-          </div>
-          <footer>
-            Embeddings <code>{analysis.embedding_version}</code> · Naming{" "}
-            <code>{analysis.naming_version}</code>. Representative evidence is redacted and selected
-            from train tickets only.
-          </footer>
-        </section>
+        <CategoryExplorer
+          analysis={analysis}
+          generation={generation}
+          isBuilding={state === "recommending"}
+          key={scoring?.scoring_id ?? analysis.analysis_id}
+          onBuildRecommendations={buildRecommendations}
+          scoring={scoring}
+        />
       ) : null}
     </div>
   );
@@ -959,6 +935,101 @@ function parseCategoryAnalysisReport(value: unknown): CategoryAnalysisReport | n
   return value as unknown as CategoryAnalysisReport;
 }
 
+function parseOpportunityScoringReport(value: unknown): OpportunityScoringReport | null {
+  if (
+    !isRecord(value) ||
+    value.status !== "completed" ||
+    typeof value.scoring_id !== "string" ||
+    typeof value.analysis_id !== "string" ||
+    typeof value.dataset_id !== "string" ||
+    typeof value.scoring_version !== "string" ||
+    typeof value.methodology_note !== "string" ||
+    !Array.isArray(value.opportunities) ||
+    !value.opportunities.every(isOpportunityScore)
+  ) {
+    return null;
+  }
+  return value as unknown as OpportunityScoringReport;
+}
+
+function isOpportunityScore(value: unknown): boolean {
+  return (
+    isRecord(value) &&
+    typeof value.category_id === "string" &&
+    typeof value.rank === "number" &&
+    typeof value.score === "number" &&
+    typeof value.mandatory_review === "boolean" &&
+    Array.isArray(value.risk_flags) &&
+    value.risk_flags.every((flag) => typeof flag === "string") &&
+    typeof value.explanation === "string" &&
+    Array.isArray(value.components) &&
+    value.components.every(
+      (component) =>
+        isRecord(component) &&
+        typeof component.key === "string" &&
+        typeof component.label === "string" &&
+        typeof component.score === "number" &&
+        typeof component.weight === "number" &&
+        ["heuristic", "directional", "unavailable"].includes(String(component.status)) &&
+        typeof component.formula === "string" &&
+        typeof component.sample_size === "number",
+    )
+  );
+}
+
+function parseWorkflowCandidateGenerationReport(
+  value: unknown,
+): WorkflowCandidateGenerationReport | null {
+  if (
+    !isRecord(value) ||
+    typeof value.generation_id !== "string" ||
+    typeof value.dataset_id !== "string" ||
+    typeof value.scoring_id !== "string" ||
+    typeof value.generator_version !== "string" ||
+    typeof value.methodology_note !== "string" ||
+    !Array.isArray(value.candidates) ||
+    !value.candidates.every(isWorkflowCandidate)
+  ) {
+    return null;
+  }
+  return value as unknown as WorkflowCandidateGenerationReport;
+}
+
+function isWorkflowCandidate(value: unknown): boolean {
+  return (
+    isRecord(value) &&
+    typeof value.workflow_candidate_id === "string" &&
+    typeof value.category_id === "string" &&
+    typeof value.treatment === "string" &&
+    typeof value.summary === "string" &&
+    Array.isArray(value.reasons_for_automation) &&
+    value.reasons_for_automation.every((reason) => typeof reason === "string") &&
+    Array.isArray(value.reasons_against_automation) &&
+    value.reasons_against_automation.every((reason) => typeof reason === "string") &&
+    Array.isArray(value.risk_flags) &&
+    value.risk_flags.every((flag) => typeof flag === "string") &&
+    isRecord(value.thresholds) &&
+    typeof value.thresholds.minimum_evidence_coverage === "number" &&
+    typeof value.thresholds.minimum_confidence_score === "number" &&
+    Array.isArray(value.steps) &&
+    value.steps.every(isWorkflowStep)
+  );
+}
+
+function isWorkflowStep(value: unknown): boolean {
+  return (
+    isRecord(value) &&
+    typeof value.step_id === "string" &&
+    typeof value.activity_name === "string" &&
+    isStringArray(value.input_fields) &&
+    isStringArray(value.output_fields) &&
+    isStringArray(value.required_evidence) &&
+    typeof value.timeout_seconds === "number" &&
+    typeof value.on_error === "string" &&
+    typeof value.requires_human_approval === "boolean"
+  );
+}
+
 function isDiscoveredCategory(value: unknown): boolean {
   return (
     isRecord(value) &&
@@ -1005,4 +1076,8 @@ function isStringRecord(value: unknown): value is Record<string, string> {
 
 function isNumberRecord(value: unknown): value is Record<string, number> {
   return isRecord(value) && Object.values(value).every((item) => typeof item === "number");
+}
+
+function isStringArray(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((item) => typeof item === "string");
 }

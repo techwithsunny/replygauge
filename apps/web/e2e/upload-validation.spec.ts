@@ -48,11 +48,21 @@ test("uploads and validates the synthetic fixture through private storage", asyn
   await expect(page.getByText(/raw upload has already been deleted/)).toBeVisible();
 
   await page.getByRole("button", { name: "Discover categories" }).click();
-  await expect(page.getByRole("heading", { name: "Discovered taxonomy" })).toBeVisible({
+  await expect(page.getByRole("heading", { name: "Automation opportunity explorer" })).toBeVisible({
     timeout: 30_000,
   });
   await expect(page.getByText(/train tickets only/).first()).toBeVisible();
   await expect(page.getByText(/Password Access Issue/).first()).toBeVisible();
+
+  await page.getByRole("button", { name: "Score and recommend" }).click();
+  await expect(page.getByRole("heading", { name: "Recommended treatment" })).toBeVisible({
+    timeout: 30_000,
+  });
+  await expect(page.getByText("Reasons against", { exact: true })).toBeVisible();
+  await expect(page.getByText(/Held-out evaluation is still required/).first()).toBeVisible();
+  await page.getByText("Inspect weighted score explanation", { exact: true }).click();
+  await expect(page.locator(".score-table-wrap").getByRole("table")).toBeVisible();
+  await expect(page.getByText(/train share \/ configured full-score share/).first()).toBeVisible();
 
   const developmentToolbar = page.locator("nextjs-portal");
   if ((await developmentToolbar.count()) > 0) {
