@@ -25,6 +25,7 @@ Architecture decision records (ADRs) capture choices that are expensive to rever
 | [0017](0017-workflow-candidate-generation.md)         | Typed workflow-candidate generation                 | Accepted |
 | [0018](0018-governed-model-gateway.md)                | Governed provider-neutral model gateway             | Accepted |
 | [0019](0019-train-only-evidence-citations.md)         | Train-only evidence retrieval and citation checks   | Accepted |
+| [0020](0020-deterministic-draft-decision-policy.md)   | Deterministic draft, abstain, and review policy     | Accepted |
 
 ## Record format
 
@@ -91,6 +92,10 @@ schema repair/retry, fingerprint idempotency, and provider-neutral usage account
 WP-4.2 records held-out query/train-source separation, stable opaque evidence IDs, active-scope
 citation resolution, and deterministic unsupported-claim checks in
 [ADR-0019](0019-train-only-evidence-citations.md).
+
+WP-4.3 records independent confidence-rubric calculation, mandatory-risk overrides, safe
+abstention, and active-citation reconstruction in
+[ADR-0020](0020-deterministic-draft-decision-policy.md).
 
 ## Specification deviations
 
