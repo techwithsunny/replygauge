@@ -94,6 +94,6 @@ def test_identifier_executor_is_stable_for_retries() -> None:
         prerequisite_result_ids=("result-123",),
     )
 
-    first = asyncio.run(executor.execute(stage))
-    second = asyncio.run(executor.execute(stage))
+    first = asyncio.run(executor.execute(stage)).result
+    second = asyncio.run(executor.execute(stage)).result
     assert first == second

@@ -4,13 +4,12 @@ from datetime import timedelta
 from uuid import uuid4
 
 import pytest
-from resolvelab_worker.temporal_activity import IdentifierStageExecutor
+from resolvelab_worker.temporal_activity import IdentifierStageExecutor, StageExecution
 from resolvelab_worker.temporal_worker import TemporalEvaluationOrchestrator, build_worker
 from resolvelab_worker.temporal_workflow import (
     WORKFLOW_STAGES,
     EvaluateDatasetInput,
     EvaluationStageInput,
-    EvaluationStageResult,
 )
 from temporalio.client import Client, WorkflowFailureError
 
@@ -21,7 +20,8 @@ class GatedExecutor(IdentifierStageExecutor):
         self.release = asyncio.Event()
         self.executed: list[str] = []
 
-    async def execute(self, stage: EvaluationStageInput) -> EvaluationStageResult:
+    async def execute(self, stage: EvaluationStageInput, attempt: int = 1) -> StageExecution:
+        del attempt
         self.executed.append(stage.stage_name)
         if stage.stage_name == "build_or_load_embeddings":
             self.started_expensive.set()

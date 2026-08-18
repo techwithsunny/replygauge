@@ -24,6 +24,7 @@ class StageDefinition:
     start_to_close_seconds: int
     heartbeat_seconds: int | None = None
     expensive: bool = False
+    required: bool = True
 
 
 WORKFLOW_STAGES: tuple[StageDefinition, ...] = (
@@ -49,7 +50,7 @@ WORKFLOW_STAGES: tuple[StageDefinition, ...] = (
     StageDefinition("evaluate_replies", "model", 600, heartbeat_seconds=20, expensive=True),
     StageDefinition("aggregate_cost_latency_and_quality", "local", 120),
     StageDefinition("generate_implementation_brief", "local", 120),
-    StageDefinition("generate_optional_n8n_template", "local", 120),
+    StageDefinition("generate_optional_n8n_template", "local", 120, required=False),
     StageDefinition("schedule_retention_cleanup", "local", 60),
 )
 
@@ -127,6 +128,13 @@ def retry_policy_for(profile: RetryProfile) -> RetryPolicy:
             "BudgetExceeded",
         ),
     )
+
+
+def stage_definition_for(name: str) -> StageDefinition:
+    for stage in WORKFLOW_STAGES:
+        if stage.name == name:
+            return stage
+    raise ValueError("unknown evaluation stage")
 
 
 @workflow.defn(name=WORKFLOW_NAME)
