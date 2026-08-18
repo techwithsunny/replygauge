@@ -228,6 +228,8 @@ idempotency, usage deduplication, and redacted dead-letter records. WP-5.3 adds 
 workspace daily quotas, and deterministic public-sample admission. WP-5.4 adds backend-neutral OTLP
 traces and aggregate metrics with an application allowlist and a second collector-side deletion pass.
 WP-5.5 adds a closed synthetic failure lab for all required retry, fallback, and terminal outcomes.
+WP-6.1 adds a deterministic aggregate-only Markdown implementation brief with reproducibility
+identifiers and metrics copied exactly from the results contract.
 The public sample still makes zero external model calls or paid-service requests.
 
 No open-source licence has been selected. All rights are reserved until the owner explicitly chooses one. The repository must remain private until its privacy, security, documentation, and release gates pass.
