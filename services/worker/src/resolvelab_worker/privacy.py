@@ -4,9 +4,9 @@ import csv
 from collections import Counter
 from dataclasses import dataclass
 from io import StringIO
-from typing import Any, Protocol, cast
+from typing import Any, Protocol
 
-DETECTOR_VERSION = "presidio-regex-v1"
+DETECTOR_VERSION = "presidio-regex-v2"
 TEXT_FIELDS = ("subject", "body", "agent_reply", "resolution_text")
 
 
@@ -33,13 +33,11 @@ class PresidioPrivacyService:
 
     def __init__(self) -> None:
         self._recognizers: tuple[Any, ...] | None = None
-        self._anonymizer: Any | None = None
 
     def _ensure_ready(self) -> None:
         if self._recognizers is not None:
             return
         from presidio_analyzer import Pattern, PatternRecognizer
-        from presidio_anonymizer import AnonymizerEngine
 
         definitions = (
             (
@@ -71,7 +69,7 @@ class PresidioPrivacyService:
             ),
             (
                 "payment_identifier",
-                r"(?<!\d)(?:\d[ -]?){13,19}(?!\d)",
+                r"(?<![A-Za-z0-9-])(?:\d[ -]?){12,18}\d(?![A-Za-z0-9-])",
                 0.9,
             ),
             (
@@ -103,36 +101,46 @@ class PresidioPrivacyService:
             )
             for entity, pattern, score in definitions
         )
-        anonymizer_engine = cast(Any, AnonymizerEngine)
-        self._anonymizer = anonymizer_engine()
 
     def redact_text(self, text: str) -> tuple[str, tuple[str, ...]]:
         if not text:
             return text, ()
         self._ensure_ready()
         assert self._recognizers is not None
-        assert self._anonymizer is not None
-
         analyzer_results = []
         for recognizer in self._recognizers:
             analyzer_results.extend(recognizer.analyze(text, [recognizer.supported_entities[0]]))
-        analyzer_results.sort(key=lambda result: (result.start, -result.end, result.entity_type))
         if not analyzer_results:
             return text, ()
 
-        from presidio_anonymizer.entities import OperatorConfig
-
-        entity_types = tuple(result.entity_type for result in analyzer_results)
-        operators = {
-            entity_type: OperatorConfig("replace", {"new_value": f"<{entity_type.upper()}>"})
-            for entity_type in set(entity_types)
-        }
-        result = self._anonymizer.anonymize(
-            text=text,
-            analyzer_results=analyzer_results,
-            operators=operators,
+        candidates = sorted(
+            analyzer_results,
+            key=lambda result: (
+                -float(result.score),
+                -(int(result.end) - int(result.start)),
+                int(result.start),
+                str(result.entity_type),
+            ),
         )
-        return str(result.text), entity_types
+        selected: list[Any] = []
+        for candidate in candidates:
+            if any(
+                int(candidate.start) < int(existing.end)
+                and int(existing.start) < int(candidate.end)
+                for existing in selected
+            ):
+                continue
+            selected.append(candidate)
+
+        selected.sort(key=lambda result: (int(result.start), int(result.end)))
+        redacted = text
+        for result in reversed(selected):
+            start = int(result.start)
+            end = int(result.end)
+            replacement = f"<{str(result.entity_type).upper()}>"
+            redacted = f"{redacted[:start]}{replacement}{redacted[end:]}"
+
+        return redacted, tuple(str(result.entity_type) for result in selected)
 
 
 class DeterministicPrivacyService:

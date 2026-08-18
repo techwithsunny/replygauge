@@ -199,6 +199,7 @@ services:
       RESOLVELAB_API_BASE_URL: http://api:8000
       RESOLVELAB_AUTH_DATABASE_URL: postgresql://resolvelab:resolvelab-local-only@postgres:5432/resolvelab
       RESOLVELAB_AUTH_JWT_AUDIENCE: resolvelab-api
+      RESOLVELAB_BROWSER_UPLOAD_ORIGIN: http://localhost:${RESOLVELAB_S3_PORT:-9000}
       RESOLVELAB_ENVIRONMENT: development
       RESOLVELAB_OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
     healthcheck:

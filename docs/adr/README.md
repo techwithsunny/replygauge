@@ -32,6 +32,10 @@ Architecture decision records (ADRs) capture choices that are expensive to rever
 | [0024](0024-budget-reservations-and-sample-admission.md) | Atomic budgets and public-sample admission          | Accepted |
 | [0025](0025-application-telemetry-boundary.md)           | Privacy-safe application telemetry                  | Accepted |
 | [0026](0026-deterministic-failure-lab.md)                | Deterministic public failure lab                    | Accepted |
+| [0027](0027-deterministic-markdown-brief.md)             | Deterministic aggregate-only Markdown brief         | Accepted |
+| [0028](0028-disabled-n8n-template-boundary.md)           | Safely disabled n8n template boundary               | Accepted |
+| [0029](0029-ephemeral-export-review-flow.md)             | Ephemeral review-first export delivery              | Accepted |
+| [0030](0030-public-beta-security-boundaries.md)          | Public-beta application security boundaries         | Accepted |
 
 ## Record format
 
@@ -135,6 +139,10 @@ boundary, and network-isolated import round trip against an immutable image dige
 WP-6.3 records the public sample's fifteen-minute, non-persisted review window, strict delivery
 contract, explicit download action, and deferred private-export lifecycle in
 [ADR-0029](0029-ephemeral-export-review-flow.md).
+
+WP-7.1 records the explicit same-origin mutation boundary, browser headers and cookie posture,
+untrusted model-input envelope, bounded plain-CSV policy, content-free audit evidence, and
+digest/SHA-pinned security scanning in [ADR-0030](0030-public-beta-security-boundaries.md).
 
 ## Specification deviations
 

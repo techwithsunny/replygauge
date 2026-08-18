@@ -61,6 +61,7 @@ class DatasetRepository(Protocol):
         declared_size_bytes: int,
         content_type: str,
         raw_delete_due_at: datetime,
+        actor_user_id: str,
     ) -> UploadDataset: ...
 
     def get_upload(self, workspace_id: UUID, dataset_id: UUID) -> UploadDataset | None: ...
@@ -145,6 +146,7 @@ class PostgresDatasetRepository:
         declared_size_bytes: int,
         content_type: str,
         raw_delete_due_at: datetime,
+        actor_user_id: str,
     ) -> UploadDataset:
         self._ensure_open()
         with self._pool.connection() as connection, connection.transaction():
@@ -192,6 +194,7 @@ class PostgresDatasetRepository:
                     raw_delete_due_at,
                 ),
             ).fetchone()
+            created = row is not None
             if row is None:
                 row = connection.execute(
                     """
@@ -216,6 +219,29 @@ class PostgresDatasetRepository:
                     """,
                     (workspace_id, dataset_id),
                 ).fetchone()
+            if created:
+                connection.execute(
+                    """
+                    INSERT INTO application.audit_events (
+                      id, workspace_id, dataset_id, actor_user_id, event_type, evidence_json
+                    )
+                    VALUES (%s, %s, %s, %s, 'upload.created', %s)
+                    ON CONFLICT (id) DO NOTHING
+                    """,
+                    (
+                        uuid5(NAMESPACE_URL, f"resolvelab:{dataset_id}:upload-created"),
+                        workspace_id,
+                        dataset_id,
+                        actor_user_id,
+                        Jsonb(
+                            {
+                                "content_type": content_type,
+                                "declared_size_bytes": declared_size_bytes,
+                                "raw_delete_due_at": raw_delete_due_at.isoformat(),
+                            }
+                        ),
+                    ),
+                )
         if row is None:
             raise RuntimeError("Upload creation did not return a record")
         upload = _upload_from_row(row)

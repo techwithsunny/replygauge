@@ -38,3 +38,25 @@ def test_redacted_rows_keep_the_source_shape() -> None:
 
     assert len(result.rows) == len(source) == 300
     assert result.rows[0].keys() == source[0].keys()
+
+
+def test_presidio_redaction_is_deterministic_without_overlapping_output() -> None:
+    service = PresidioPrivacyService()
+    source = "Email owner@example.test or use card 4242 4242 4242 4242."
+
+    first, entities = service.redact_text(source)
+    second, repeated_entities = service.redact_text(source)
+
+    assert first == "Email <EMAIL> or use card <PAYMENT_IDENTIFIER>."
+    assert second == first
+    assert entities == repeated_entities == ("email", "payment_identifier")
+
+
+def test_payment_recognizer_does_not_treat_uuid_fragments_as_card_numbers() -> None:
+    service = PresidioPrivacyService()
+    source = "Evidence 12345678-1234-1234-a123-123456789012 stays an opaque identifier."
+
+    redacted, entities = service.redact_text(source)
+
+    assert redacted == source
+    assert entities == ()

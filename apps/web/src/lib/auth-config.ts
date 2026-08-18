@@ -49,12 +49,15 @@ export function createResolveLabAuth() {
     trustedOrigins: [baseURL],
     advanced: {
       cookiePrefix: "resolvelab",
+      crossSubDomainCookies: { enabled: false },
       defaultCookieAttributes: {
         httpOnly: true,
         path: "/",
         sameSite: "lax",
         secure: isProduction,
       },
+      disableCSRFCheck: false,
+      disableOriginCheck: false,
       useSecureCookies: isProduction,
     },
     rateLimit: {

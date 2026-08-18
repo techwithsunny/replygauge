@@ -8,7 +8,7 @@ export async function POST(
   if (!/^[0-9a-f-]{36}$/i.test(datasetId)) {
     return Response.json({ detail: "Resource not found" }, { status: 404 });
   }
-  return forwardPrivateApi(`/api/v1/datasets/${datasetId}/privacy/approve`, {
+  return forwardPrivateApi(request, `/api/v1/datasets/${datasetId}/privacy/approve`, {
     body: await request.text(),
     method: "POST",
   });
