@@ -21,6 +21,7 @@ Architecture decision records (ADRs) capture choices that are expensive to rever
 | [0013](0013-privacy-approval-evidence.md)             | Hash-bound privacy approval and invalidation        | Accepted |
 | [0014](0014-retention-enforcement-and-deletion.md)    | Durable retention and deletion enforcement          | Accepted |
 | [0015](0015-category-discovery-baseline.md)           | Train-only category-discovery baseline              | Accepted |
+| [0016](0016-opportunity-scoring-policy.md)            | Train-only opportunity-scoring policy               | Accepted |
 
 ## Record format
 
@@ -72,6 +73,9 @@ and user-visible deletion evidence in [ADR-0014](0014-retention-enforcement-and-
 WP-3.1 records deterministic splitting, provider-neutral local feature embeddings, dataset-scoped
 pgvector caching, stability handling, and versioned naming in
 [ADR-0015](0015-category-discovery-baseline.md).
+
+WP-3.2 records train-only component scoring, versioned weights, deterministic ranking, and the
+mandatory-review override in [ADR-0016](0016-opportunity-scoring-policy.md).
 
 ## Specification deviations
 

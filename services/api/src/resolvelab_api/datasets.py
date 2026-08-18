@@ -378,6 +378,8 @@ class PostgresDatasetRepository:
         subject_header = mapping.get("subject")
         reply_header = mapping.get("agent_reply")
         resolution_header = mapping.get("resolution_text")
+        resolution_minutes_header = mapping.get("resolution_minutes")
+        knowledge_refs_header = mapping.get("knowledge_refs")
         category_header = mapping.get("category")
         canonical_headers = set(mapping.values())
         with self._pool.connection() as connection, connection.transaction():
@@ -436,10 +438,12 @@ class PostgresDatasetRepository:
                       body,
                       agent_reply,
                       resolution_text,
+                      resolution_minutes,
+                      knowledge_refs_json,
                       historical_category,
                       metadata_json
                     )
-                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                     """,
                     (
                         (
@@ -451,6 +455,18 @@ class PostgresDatasetRepository:
                             row[body_header],
                             row.get(reply_header) if reply_header else None,
                             row.get(resolution_header) if resolution_header else None,
+                            _optional_nonnegative_float(
+                                row.get(resolution_minutes_header)
+                                if resolution_minutes_header
+                                else None
+                            ),
+                            Jsonb(
+                                _knowledge_refs(
+                                    row.get(knowledge_refs_header)
+                                    if knowledge_refs_header
+                                    else None
+                                )
+                            ),
                             row.get(category_header) if category_header else None,
                             Jsonb(
                                 {
@@ -736,3 +752,22 @@ def _ticket_id(dataset_id: UUID, row_number: int) -> UUID:
 def _mapping_hash(mapping: dict[str, str]) -> str:
     payload = json.dumps(mapping, sort_keys=True, separators=(",", ":")).encode()
     return hashlib.sha256(payload).hexdigest()
+
+
+def _optional_nonnegative_float(value: str | None) -> float | None:
+    if value is None or not value.strip():
+        return None
+    parsed = float(value)
+    return parsed if parsed >= 0 else None
+
+
+def _knowledge_refs(value: str | None) -> list[str]:
+    if value is None or not value.strip():
+        return []
+    try:
+        parsed = json.loads(value)
+    except json.JSONDecodeError:
+        parsed = [item.strip() for item in value.split(",")]
+    if not isinstance(parsed, list):
+        return []
+    return [str(item).strip() for item in parsed if str(item).strip()][:50]
