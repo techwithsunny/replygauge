@@ -4,7 +4,7 @@ ResolveLab is an AI support-automation evaluator. It is designed to help a suppo
 
 This is a normal standalone software project. It runs from this repository with Docker Compose and is intended for conventional cloud infrastructure under its own domain.
 
-> **Current baseline — WP-2.1:** the anonymous synthetic evaluation remains available, while local email/password authentication now owns an isolated private workspace. FastAPI verifies short-lived JWTs and applies workspace scope to every private dataset/run lookup. Uploads, PII processing, model calls, and production business workflows remain deliberately absent.
+> **Current baseline — WP-2.2:** the anonymous synthetic evaluation remains available, while authenticated workspaces can privately upload and structurally validate synthetic CSV exports through local MinIO. PII redaction, privacy approval, deletion enforcement, model calls, and production business workflows remain deliberately absent, so real customer tickets are still prohibited.
 
 ## Why it exists
 
@@ -110,14 +110,15 @@ Install the pinned Playwright Chromium build once, then run the first end-to-end
 
 ```bash
 pnpm --filter @resolvelab/web exec playwright install chromium
-docker compose up --detach postgres postgres-e2e-migrate
+docker compose up --detach postgres postgres-e2e-migrate object-store object-store-init
 docker compose wait postgres-e2e-migrate
+docker compose wait object-store-init
 pnpm run test:e2e
 ```
 
-The tests start or reuse local API and web development servers, check the anonymous sample and private
-account/workspace journeys, verify repeat sign-in, and attach full-page screenshots for the 1440px
-desktop and 360px mobile projects. Local browser artifacts are written under ignored
+The tests start or reuse local API and web development servers, check the anonymous sample, private
+account/workspace, and synthetic upload/validation journeys, verify repeat sign-in, and attach
+full-page screenshots for the 1440px desktop and 360px mobile projects. Local browser artifacts are written under ignored
 `artifacts/playwright/`; CI retains them for 14 days for pull-request review.
 Browser tests use the separate `resolvelab_e2e` database and a public test-fixture signing key, so
 they never add identities or signing keys to the normal local-development database.
@@ -137,6 +138,7 @@ Use `pnpm run format` to apply JavaScript/TypeScript and Python formatting. CI i
 ```mermaid
 flowchart LR
     Browser["Browser"] --> Web["Next.js web + Better Auth"]
+    Browser -->|"five-minute signed POST"| S3
     Web -->|"short-lived JWT"| API["FastAPI service"]
     API --> Postgres[("PostgreSQL + pgvector")]
     API --> S3["MinIO S3"]
@@ -159,14 +161,20 @@ MinIO is pinned to its final community release and used only as the account-free
   schema. The API trusts only verified identity, then loads workspace ownership itself.
 - Private datasets and runs use explicit workspace predicates plus forced PostgreSQL row-level
   security. A cross-workspace lookup returns the same response as a missing resource.
+- Synthetic CSV uploads go directly from the browser to a private MinIO bucket through a five-minute,
+  content-type and size-constrained signed POST. The API records the raw deletion deadline before it
+  signs the request, then reads at most 10 MB through the internal storage adapter for validation.
+- Validation reports contain structure, hashes, canonical mappings, counts, and safe finding codes;
+  filenames and row values do not enter application logs or report payloads. Formula-like cells are
+  flagged and the export helper prefixes them before spreadsheet use.
 - Health responses expose stable component names and `available`/`unavailable` only—never hosts, ports, credentials, exceptions, or payloads.
 - The worker exposes liveness but registers no workflow, calls no provider, and processes no ticket data yet.
 - The OpenTelemetry Collector exports to its local debug output only. Applications are not instrumented yet; redacted correlated instrumentation is WP-5.4.
 - Durable retries, activity timeouts, idempotency, cancellation, budgets, and dead-letter handling are specified but intentionally not claimed as implemented. They are delivered and tested in M5.
 
-See [`infra/README.md`](infra/README.md) for local-infrastructure boundaries. WP-2.1 establishes
-authentication and isolation only; WP-2.2 must add upload validation and object cleanup before the UI
-accepts a private file, and later M2 packets must add redaction approval, retention, and deletion.
+See [`infra/README.md`](infra/README.md) for local-infrastructure boundaries. WP-2.2 accepts synthetic
+files for private structural validation only. WP-2.3 through WP-2.5 must add redaction, explicit
+approval, and deletion enforcement before real anonymised support exports can be considered.
 
 ## Production direction
 
@@ -174,9 +182,10 @@ The deployment targets and alternatives are recorded in [ADR-0002](docs/adr/0002
 
 ## Project status and licence
 
-WP-2.1 adds local account creation, repeat sign-in, an owner workspace, short-lived Ed25519 API tokens,
-workspace-scoped private resource routes, database row policies, and non-revealing cross-workspace tests.
-Email verification and recovery are not yet available, no private upload is accepted, and the public
-sample still makes zero model calls or paid-service requests.
+WP-2.2 adds policy-constrained direct uploads to private local object storage, observed and declared
+limits, deterministic CSV validation, canonical column mapping, safe validation reports, and a
+synthetic-only upload workbench. Email verification, recovery, PII redaction, privacy approval, and
+deletion enforcement are not yet available. The public sample still makes zero model calls or
+paid-service requests.
 
 No open-source licence has been selected. All rights are reserved until the owner explicitly chooses one. The repository must remain private until its privacy, security, documentation, and release gates pass.

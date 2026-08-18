@@ -1,0 +1,345 @@
+import csv
+from datetime import UTC, datetime, timedelta
+from io import StringIO
+from uuid import UUID
+
+import pytest
+from httpx import ASGITransport, AsyncClient
+from resolvelab_api.auth import AuthenticatedSubject, InvalidAccessToken
+from resolvelab_api.datasets import UploadDataset
+from resolvelab_api.ingestion import escape_spreadsheet_formula, validate_csv
+from resolvelab_api.main import create_app
+from resolvelab_api.object_storage import (
+    ObjectNotFound,
+    SignedUploadForm,
+    StoredObjectMetadata,
+)
+from resolvelab_api.workspaces import WorkspaceResponse
+
+WORKSPACE_A = UUID("10000000-0000-4000-8000-000000000001")
+WORKSPACE_B = UUID("20000000-0000-4000-8000-000000000002")
+
+
+class FakeTokenVerifier:
+    def verify(self, token: str) -> AuthenticatedSubject:
+        if token not in {"owner-a-token", "owner-b-token"}:
+            raise InvalidAccessToken
+        return AuthenticatedSubject(subject=token.removesuffix("-token"))
+
+
+class InMemoryWorkspaceRepository:
+    def ensure_for_owner(self, owner_user_id: str) -> WorkspaceResponse:
+        workspace_id = WORKSPACE_A if owner_user_id == "owner-a" else WORKSPACE_B
+        return WorkspaceResponse(
+            workspace_id=workspace_id,
+            name="ResolveLab workspace",
+            dataset_count=0,
+            run_count=0,
+        )
+
+    def get_dataset(self, workspace_id: UUID, dataset_id: UUID) -> None:
+        del workspace_id, dataset_id
+        return None
+
+    def get_run(self, workspace_id: UUID, run_id: UUID) -> None:
+        del workspace_id, run_id
+        return None
+
+    def close(self) -> None:
+        pass
+
+
+class InMemoryDatasetRepository:
+    def __init__(self) -> None:
+        self.uploads: dict[UUID, UploadDataset] = {}
+        self.reports: dict[UUID, dict[str, object]] = {}
+
+    def create_upload(
+        self,
+        *,
+        dataset_id: UUID,
+        workspace_id: UUID,
+        name: str,
+        raw_object_key: str,
+        declared_size_bytes: int,
+        content_type: str,
+        raw_delete_due_at: datetime,
+    ) -> UploadDataset:
+        candidate = UploadDataset(
+            dataset_id=dataset_id,
+            workspace_id=workspace_id,
+            name=name,
+            raw_object_key=raw_object_key,
+            declared_size_bytes=declared_size_bytes,
+            content_type=content_type,
+            raw_delete_due_at=raw_delete_due_at,
+            validation_status="pending",
+        )
+        existing = self.uploads.setdefault(dataset_id, candidate)
+        if (
+            existing.workspace_id != workspace_id
+            or existing.declared_size_bytes != declared_size_bytes
+            or existing.name != name
+        ):
+            raise ValueError
+        return existing
+
+    def get_upload(self, workspace_id: UUID, dataset_id: UUID) -> UploadDataset | None:
+        upload = self.uploads.get(dataset_id)
+        if upload is None or upload.workspace_id != workspace_id:
+            return None
+        return upload
+
+    def save_validation(self, **values: object) -> bool:
+        dataset_id = values["dataset_id"]
+        workspace_id = values["workspace_id"]
+        assert isinstance(dataset_id, UUID)
+        assert isinstance(workspace_id, UUID)
+        if self.get_upload(workspace_id, dataset_id) is None:
+            return False
+        report = values["report"]
+        assert isinstance(report, dict)
+        self.reports[dataset_id] = report
+        return True
+
+    def close(self) -> None:
+        pass
+
+
+class InMemoryObjectStore:
+    def __init__(self) -> None:
+        self.objects: dict[str, tuple[bytes, str]] = {}
+
+    def create_upload_form(
+        self,
+        *,
+        object_key: str,
+        content_type: str,
+        maximum_size_bytes: int,
+        lifetime: timedelta,
+    ) -> SignedUploadForm:
+        del maximum_size_bytes
+        return SignedUploadForm(
+            url="http://object-store.test/resolvelab-local",
+            fields={"key": object_key, "Content-Type": content_type, "policy": "opaque"},
+            expires_at=datetime.now(UTC) + lifetime,
+        )
+
+    def stat(self, object_key: str) -> StoredObjectMetadata:
+        try:
+            payload, content_type = self.objects[object_key]
+        except KeyError as error:
+            raise ObjectNotFound from error
+        return StoredObjectMetadata(size_bytes=len(payload), content_type=content_type)
+
+    def read(self, object_key: str, *, maximum_size_bytes: int) -> bytes:
+        payload, _ = self.objects[object_key]
+        if len(payload) > maximum_size_bytes:
+            raise ValueError
+        return payload
+
+    def delete(self, object_key: str) -> None:
+        self.objects.pop(object_key, None)
+
+
+def synthetic_csv(*, row_count: int = 100, formula: bool = False) -> bytes:
+    output = StringIO()
+    writer = csv.writer(output, lineterminator="\n")
+    writer.writerow(["ticket_id", "body", "agent_reply"])
+    for index in range(row_count):
+        body = "=unsafe()" if formula and index == 0 else f"Synthetic issue {index}"
+        writer.writerow([f"SYN-{index:04d}", body, f"Synthetic answer {index}"])
+    return output.getvalue().encode()
+
+
+def test_csv_validator_accepts_supported_synthetic_fixture() -> None:
+    dataset_id = UUID("30000000-0000-4000-8000-000000000003")
+    result = validate_csv(dataset_id=dataset_id, payload=synthetic_csv(), requested_mapping={})
+
+    assert result.response.status == "valid"
+    assert result.response.row_count == 100
+    assert result.response.column_count == 3
+    assert result.response.suggested_mapping == {
+        "ticket_id": "ticket_id",
+        "body": "body",
+        "agent_reply": "agent_reply",
+    }
+    assert result.response.reply_evaluation_available is True
+
+
+@pytest.mark.parametrize(
+    ("payload", "code"),
+    [
+        (b"\xff\xfe", "invalid_encoding"),
+        (b"ticket_id,body\n1,only-one-row\n", "too_few_rows"),
+        (
+            b"ticket_id,body\n" + b"1,valid\n" * 100 + b'2,"unterminated\n3,"unterminated\n',
+            "malformed_rows",
+        ),
+    ],
+)
+def test_csv_validator_rejects_unsafe_shapes(payload: bytes, code: str) -> None:
+    result = validate_csv(
+        dataset_id=UUID("30000000-0000-4000-8000-000000000003"),
+        payload=payload,
+        requested_mapping={},
+    )
+
+    assert result.response.status == "invalid"
+    assert code in {issue.code for issue in result.response.issues}
+
+
+@pytest.mark.parametrize(
+    ("payload", "code"),
+    [
+        (
+            (",".join(["body", *[f"field_{index}" for index in range(50)]]) + "\n").encode()
+            + (",".join(["Synthetic issue", *["value"] * 50]) + "\n").encode() * 100,
+            "too_many_columns",
+        ),
+        (
+            b"ticket_id,body\n"
+            + f"SYN-0000,{'x' * 20_001}\n".encode()
+            + b"SYN-0001,Synthetic issue\n" * 99,
+            "oversized_cells",
+        ),
+    ],
+)
+def test_csv_validator_enforces_column_and_cell_limits(payload: bytes, code: str) -> None:
+    result = validate_csv(
+        dataset_id=UUID("30000000-0000-4000-8000-000000000003"),
+        payload=payload,
+        requested_mapping={},
+    )
+
+    assert result.response.status == "invalid"
+    assert code in {issue.code for issue in result.response.issues}
+
+
+def test_formula_like_values_are_flagged_and_exports_are_neutralised() -> None:
+    result = validate_csv(
+        dataset_id=UUID("30000000-0000-4000-8000-000000000003"),
+        payload=synthetic_csv(formula=True),
+        requested_mapping={},
+    )
+
+    assert result.response.status == "valid"
+    assert "formula_like_values" in {issue.code for issue in result.response.issues}
+    assert escape_spreadsheet_formula("=SUM(A1:A2)") == "'=SUM(A1:A2)"
+    assert escape_spreadsheet_formula("ordinary text") == "ordinary text"
+
+
+@pytest.mark.anyio
+async def test_signed_upload_and_validation_are_workspace_scoped(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    datasets = InMemoryDatasetRepository()
+    objects = InMemoryObjectStore()
+    app = create_app(
+        token_verifier=FakeTokenVerifier(),
+        workspace_repository=InMemoryWorkspaceRepository(),
+        dataset_repository=datasets,
+        object_store=objects,
+    )
+    owner_a_headers = {
+        "Authorization": "Bearer owner-a-token",
+        "Idempotency-Key": "synthetic-upload-0001",
+    }
+    canary = "private-canary-never-log@example.invalid"
+    csv_payload = synthetic_csv().replace(b"Synthetic issue 0", canary.encode())
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        intent = await client.post(
+            "/api/v1/datasets/upload-url",
+            headers=owner_a_headers,
+            json={
+                "declared_size_bytes": len(csv_payload),
+                "content_type": "text/csv",
+                "dataset_name": "Synthetic validation fixture",
+            },
+        )
+        assert intent.status_code == 201
+        payload = intent.json()
+        dataset_id = UUID(payload["dataset_id"])
+        object_key = payload["form_fields"]["key"]
+        objects.objects[object_key] = (csv_payload, "text/csv")
+
+        validated = await client.post(
+            f"/api/v1/datasets/{dataset_id}/validate",
+            headers={"Authorization": "Bearer owner-a-token"},
+            json={"column_mapping": {}},
+        )
+        cross_workspace = await client.post(
+            f"/api/v1/datasets/{dataset_id}/validate",
+            headers={"Authorization": "Bearer owner-b-token"},
+            json={"column_mapping": {}},
+        )
+
+    assert validated.status_code == 200
+    assert validated.json()["status"] == "valid"
+    assert cross_workspace.status_code == 404
+    assert cross_workspace.json() == {"detail": "Resource not found"}
+    assert canary not in caplog.text
+
+
+@pytest.mark.anyio
+async def test_upload_intent_is_idempotent_and_rejects_reuse_for_different_input() -> None:
+    datasets = InMemoryDatasetRepository()
+    app = create_app(
+        token_verifier=FakeTokenVerifier(),
+        workspace_repository=InMemoryWorkspaceRepository(),
+        dataset_repository=datasets,
+        object_store=InMemoryObjectStore(),
+    )
+    headers = {
+        "Authorization": "Bearer owner-a-token",
+        "Idempotency-Key": "synthetic-upload-0002",
+    }
+    request = {
+        "declared_size_bytes": 1_024,
+        "content_type": "text/csv",
+        "dataset_name": "Synthetic validation fixture",
+    }
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        first = await client.post("/api/v1/datasets/upload-url", headers=headers, json=request)
+        repeated = await client.post("/api/v1/datasets/upload-url", headers=headers, json=request)
+        conflict = await client.post(
+            "/api/v1/datasets/upload-url",
+            headers=headers,
+            json={**request, "declared_size_bytes": 2_048},
+        )
+
+    assert first.status_code == repeated.status_code == 201
+    assert first.json()["dataset_id"] == repeated.json()["dataset_id"]
+    assert conflict.status_code == 409
+    assert conflict.json() == {"detail": "Idempotency key already used"}
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    "request_payload",
+    [
+        {"declared_size_bytes": 0, "content_type": "text/csv"},
+        {"declared_size_bytes": 10 * 1024 * 1024 + 1, "content_type": "text/csv"},
+        {"declared_size_bytes": 1_024, "content_type": "application/vnd.ms-excel"},
+    ],
+)
+async def test_upload_intent_rejects_unsupported_type_and_declared_size(
+    request_payload: dict[str, object],
+) -> None:
+    app = create_app(
+        token_verifier=FakeTokenVerifier(),
+        workspace_repository=InMemoryWorkspaceRepository(),
+        dataset_repository=InMemoryDatasetRepository(),
+        object_store=InMemoryObjectStore(),
+    )
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        response = await client.post(
+            "/api/v1/datasets/upload-url",
+            headers={
+                "Authorization": "Bearer owner-a-token",
+                "Idempotency-Key": "synthetic-invalid-intent",
+            },
+            json=request_payload,
+        )
+
+    assert response.status_code == 422

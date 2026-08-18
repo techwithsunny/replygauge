@@ -2,14 +2,16 @@
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from datetime import UTC, datetime, timedelta
 from typing import Annotated
-from uuid import UUID
+from uuid import NAMESPACE_URL, UUID, uuid5
 
-from fastapi import Depends, FastAPI, HTTPException, Response, status
+from fastapi import Depends, FastAPI, Header, HTTPException, Response, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from .auth import AuthenticatedSubject, InvalidAccessToken, JwksTokenVerifier, TokenVerifier
 from .config import Settings
+from .datasets import DatasetRepository, PostgresDatasetRepository
 from .evaluation import (
     EvaluationRunner,
     InProcessEvaluationRunner,
@@ -17,6 +19,18 @@ from .evaluation import (
     SampleRunRequest,
 )
 from .health import DependencyProbe, HealthResponse, probe_dependencies
+from .ingestion import (
+    MAXIMUM_UPLOAD_BYTES,
+    RAW_DELETE_DEADLINE_HOURS,
+    UPLOAD_FORM_LIFETIME_SECONDS,
+    CsvValidationRequest,
+    CsvValidationResponse,
+    UploadIntentRequest,
+    UploadIntentResponse,
+    UploadLimits,
+    validate_csv,
+)
+from .object_storage import MinioObjectStore, ObjectNotFound, ObjectStore
 from .workspaces import (
     DatasetResponse,
     PostgresWorkspaceRepository,
@@ -33,6 +47,8 @@ def create_app(
     evaluation_runner: EvaluationRunner | None = None,
     token_verifier: TokenVerifier | None = None,
     workspace_repository: WorkspaceRepository | None = None,
+    dataset_repository: DatasetRepository | None = None,
+    object_store: ObjectStore | None = None,
 ) -> FastAPI:
     resolved_settings = settings or Settings.from_environment()
     resolved_evaluation_runner = evaluation_runner or InProcessEvaluationRunner()
@@ -44,11 +60,16 @@ def create_app(
     resolved_workspace_repository = workspace_repository or PostgresWorkspaceRepository(
         resolved_settings.database_url
     )
+    resolved_dataset_repository = dataset_repository or PostgresDatasetRepository(
+        resolved_settings.database_url
+    )
+    resolved_object_store = object_store or MinioObjectStore(resolved_settings)
     bearer = HTTPBearer(auto_error=False)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         yield
+        resolved_dataset_repository.close()
         resolved_workspace_repository.close()
 
     app = FastAPI(
@@ -110,6 +131,116 @@ def create_app(
     ) -> WorkspaceResponse:
         return workspace
 
+    @app.post(
+        "/api/v1/datasets/upload-url",
+        response_model=UploadIntentResponse,
+        status_code=status.HTTP_201_CREATED,
+        tags=["datasets"],
+        summary="Create a policy-constrained private CSV upload",
+    )
+    def create_upload_url(
+        request: UploadIntentRequest,
+        workspace: Annotated[WorkspaceResponse, Depends(current_workspace)],
+        idempotency_key: Annotated[str, Header(alias="Idempotency-Key")],
+    ) -> UploadIntentResponse:
+        safe_key = _validate_idempotency_key(idempotency_key)
+        dataset_id = uuid5(NAMESPACE_URL, f"resolvelab:{workspace.workspace_id}:{safe_key}")
+        object_key = f"raw/{workspace.workspace_id}/{dataset_id}.csv"
+        requested_deadline = datetime.now(UTC) + timedelta(hours=RAW_DELETE_DEADLINE_HOURS)
+        try:
+            upload = resolved_dataset_repository.create_upload(
+                dataset_id=dataset_id,
+                workspace_id=workspace.workspace_id,
+                name=request.dataset_name,
+                raw_object_key=object_key,
+                declared_size_bytes=request.declared_size_bytes,
+                content_type=request.content_type,
+                raw_delete_due_at=requested_deadline,
+            )
+        except ValueError as error:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Idempotency key already used",
+            ) from error
+        form = resolved_object_store.create_upload_form(
+            object_key=upload.raw_object_key,
+            content_type=upload.content_type,
+            maximum_size_bytes=upload.declared_size_bytes,
+            lifetime=timedelta(seconds=UPLOAD_FORM_LIFETIME_SECONDS),
+        )
+        return UploadIntentResponse(
+            dataset_id=upload.dataset_id,
+            upload_url=form.url,
+            form_fields=form.fields,
+            expires_at=form.expires_at,
+            raw_delete_due_at=upload.raw_delete_due_at,
+            limits=UploadLimits(),
+        )
+
+    @app.post(
+        "/api/v1/datasets/{dataset_id}/validate",
+        response_model=CsvValidationResponse,
+        tags=["datasets"],
+        summary="Validate an uploaded CSV without logging its contents",
+    )
+    def validate_uploaded_dataset(
+        dataset_id: UUID,
+        request: CsvValidationRequest,
+        workspace: Annotated[WorkspaceResponse, Depends(current_workspace)],
+    ) -> CsvValidationResponse:
+        upload = resolved_dataset_repository.get_upload(workspace.workspace_id, dataset_id)
+        if upload is None:
+            raise _resource_not_found()
+        try:
+            metadata = resolved_object_store.stat(upload.raw_object_key)
+            if (
+                metadata.size_bytes > upload.declared_size_bytes
+                or metadata.size_bytes > MAXIMUM_UPLOAD_BYTES
+            ):
+                raise HTTPException(
+                    status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                    detail="Uploaded object exceeds its declared size",
+                )
+            observed_type = (metadata.content_type or "").split(";", maxsplit=1)[0].strip().lower()
+            if observed_type != upload.content_type:
+                raise HTTPException(
+                    status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                    detail="Uploaded object content type does not match the signed policy",
+                )
+            payload = resolved_object_store.read(
+                upload.raw_object_key, maximum_size_bytes=MAXIMUM_UPLOAD_BYTES
+            )
+        except ObjectNotFound as error:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="The signed upload has not completed",
+            ) from error
+        except ValueError as error:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail="Uploaded object exceeds the configured limit",
+            ) from error
+
+        result = validate_csv(
+            dataset_id=dataset_id,
+            payload=payload,
+            requested_mapping=request.column_mapping,
+        )
+        saved = resolved_dataset_repository.save_validation(
+            workspace_id=workspace.workspace_id,
+            dataset_id=dataset_id,
+            observed_size_bytes=result.response.observed_size_bytes,
+            content_hash=result.response.content_hash,
+            row_count=result.response.row_count,
+            column_count=result.response.column_count,
+            mapping=result.response.applied_mapping,
+            report=result.report_json,
+            validation_status=result.response.status,
+        )
+        if not saved:
+            raise _resource_not_found()
+        return result.response
+
     @app.get(
         "/api/v1/datasets/{dataset_id}",
         response_model=DatasetResponse,
@@ -154,6 +285,18 @@ def _resource_not_found() -> HTTPException:
         status_code=status.HTTP_404_NOT_FOUND,
         detail="Resource not found",
     )
+
+
+def _validate_idempotency_key(value: str) -> str:
+    key = value.strip()
+    if not 16 <= len(key) <= 128 or not all(
+        character.isalnum() or character in "-_." for character in key
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid Idempotency-Key",
+        )
+    return key
 
 
 app = create_app()

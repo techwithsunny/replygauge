@@ -113,10 +113,11 @@ jobs:
           echo "::add-mask::$auth_secret"
           echo "BETTER_AUTH_SECRET=$auth_secret" >> "$GITHUB_ENV"
 
-      - name: Start the test database
+      - name: Start the test database and private object store
         run: |
-          docker compose up --detach postgres postgres-e2e-migrate
-          docker compose wait postgres-e2e-migrate
+          docker compose up --detach postgres object-store
+          docker compose run --rm postgres-e2e-migrate
+          docker compose run --rm object-store-init
 
       - name: Run product journeys
         run: pnpm run test:e2e

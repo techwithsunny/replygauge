@@ -16,6 +16,7 @@ Architecture decision records (ADRs) capture choices that are expensive to rever
 | [0008](0008-evaluation-release-thresholds.md)         | Initial synthetic evaluation release thresholds     | Accepted |
 | [0009](0009-cross-language-contract-conformance.md)   | Cross-language contract ownership and conformance   | Accepted |
 | [0010](0010-auth-schema-and-workspace-enforcement.md) | Authentication schema and workspace enforcement     | Accepted |
+| [0011](0011-private-upload-and-validation.md)         | Private signed upload and validation boundary       | Accepted |
 
 ## Record format
 
@@ -51,6 +52,9 @@ WP-0.3 records the cross-runtime schema strategy in [ADR-0009](0009-cross-langua
 
 WP-2.1 records identity-schema ownership, private-route enforcement, row-level security, and tracked
 local migrations in [ADR-0010](0010-auth-schema-and-workspace-enforcement.md).
+
+WP-2.2 records the direct-upload trust boundary, safe validation reports, and time-bounded raw-object
+obligation in [ADR-0011](0011-private-upload-and-validation.md).
 
 ## Specification deviations
 

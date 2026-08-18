@@ -1,0 +1,45 @@
+import { expect, test } from "@playwright/test";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const repositoryRoot = fileURLToPath(new URL("../../..", import.meta.url));
+
+test("uploads and validates the synthetic fixture through private storage", async ({
+  page,
+}, testInfo) => {
+  const email = `synthetic-upload-${testInfo.project.name}-${Date.now()}@example.test`;
+
+  await page.goto("/sign-in");
+  await page.getByRole("button", { name: "Create account" }).click();
+  await page.getByLabel("Name").fill("Synthetic Upload Owner");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill("ResolveLab-test-only-2026!");
+  await page.getByRole("button", { name: "Create private workspace" }).click();
+
+  await page.getByRole("link", { name: "Validate synthetic CSV" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Inspect the export before analysis." }),
+  ).toBeVisible();
+  await page
+    .getByLabel("Choose synthetic CSV")
+    .setInputFiles(path.join(repositoryRoot, "fixtures/synthetic/v1/tickets.csv"));
+  await page.getByRole("button", { name: "Upload and validate" }).click();
+
+  await expect(page.getByRole("heading", { name: "Structure accepted" })).toBeVisible();
+  await expect(page.getByText("300", { exact: true })).toBeVisible();
+  await expect(
+    page.getByText(/Analysis remains locked until privacy controls are complete/),
+  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Canonical column mapping" })).toBeVisible();
+
+  const developmentToolbar = page.locator("nextjs-portal");
+  if ((await developmentToolbar.count()) > 0) {
+    await developmentToolbar.evaluate((element) => element.remove());
+  }
+  await page.locator(".skip-link").evaluate((element) => element.setAttribute("hidden", ""));
+  const screenshot = await page.screenshot({ animations: "disabled", fullPage: true });
+  await testInfo.attach(`synthetic-upload-${testInfo.project.name}`, {
+    body: screenshot,
+    contentType: "image/png",
+  });
+});
