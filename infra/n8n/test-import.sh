@@ -14,6 +14,7 @@ uv run --locked python infra/n8n/contract_test.py generate "$test_directory/work
 image_reference="$(uv run --locked python -c 'import json; print(json.load(open("infra/n8n/image.lock.json"))["reference"])')"
 docker run --rm \
   --network none \
+  --user "$(id -u):$(id -g)" \
   --env N8N_BLOCK_ENV_ACCESS_IN_NODE=true \
   --env N8N_COMMUNITY_PACKAGES_ENABLED=false \
   --env N8N_DIAGNOSTICS_ENABLED=false \
