@@ -203,7 +203,10 @@ MinIO is pinned to its final community release and used only as the account-free
   exercised against the local Temporal server. Every evaluation stage is claimed through a unique,
   versioned database idempotency key before work starts. Its result and optional normalized billable
   usage commit once; exhausted retries create an identifier-only dead-letter record and set the run to
-  `failed` or `completed_with_warnings`. Budgets are WP-5.3; correlated telemetry is WP-5.4.
+  `failed` or `completed_with_warnings`. Provider dispatch now reserves a conservative maximum cost
+  atomically before work starts, enforcing run ceilings and workspace daily quotas across workers.
+  Settled costs reconcile with one persisted model call, while the public zero-cost sample is cached
+  and rate-limited using salted client-identity hashes. Correlated telemetry is WP-5.4.
 
 See [`infra/README.md`](infra/README.md) for local-infrastructure boundaries. WP-2.5 completes the M2
 synthetic-data exit gate, but real anonymised support exports remain prohibited until the production
@@ -218,7 +221,8 @@ The deployment targets and alternatives are recorded in [ADR-0002](docs/adr/0002
 Through WP-4.5, ResolveLab provides deterministic opportunity scoring, typed workflow candidates,
 evidence-backed draft decisions, held-out evaluation, and a threshold-sensitive evaluation dashboard.
 WP-5.1 adds the durable Temporal control plane and recovery tests; WP-5.2 adds transactional activity
-idempotency, usage deduplication, and redacted dead-letter records. The public sample still makes zero
-external model calls or paid-service requests.
+idempotency, usage deduplication, and redacted dead-letter records. WP-5.3 adds atomic run budgets,
+workspace daily quotas, deterministic sample caching, and privacy-safe rate limiting. The public
+sample still makes zero external model calls or paid-service requests.
 
 No open-source licence has been selected. All rights are reserved until the owner explicitly chooses one. The repository must remain private until its privacy, security, documentation, and release gates pass.

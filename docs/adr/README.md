@@ -4,31 +4,32 @@ Architecture decision records (ADRs) capture choices that are expensive to rever
 
 ## Decision index
 
-| ADR                                                   | Decision                                            | Status   |
-| ----------------------------------------------------- | --------------------------------------------------- | -------- |
-| [0001](0001-authentication.md)                        | Authentication and anonymous sample access          | Accepted |
-| [0002](0002-hosting-and-environments.md)              | Hosting targets and environment isolation           | Accepted |
-| [0003](0003-model-provider-and-gateway.md)            | Model provider and gateway boundary                 | Accepted |
-| [0004](0004-data-location-and-retention.md)           | Data location, retention, and deletion propagation  | Accepted |
-| [0005](0005-m1-orchestration.md)                      | Temporary M1 runner and Temporal migration boundary | Accepted |
-| [0006](0006-telemetry-backend.md)                     | OpenTelemetry pipeline and telemetry backend        | Accepted |
-| [0007](0007-n8n-export-version.md)                    | Pinned n8n export/import contract                   | Accepted |
-| [0008](0008-evaluation-release-thresholds.md)         | Initial synthetic evaluation release thresholds     | Accepted |
-| [0009](0009-cross-language-contract-conformance.md)   | Cross-language contract ownership and conformance   | Accepted |
-| [0010](0010-auth-schema-and-workspace-enforcement.md) | Authentication schema and workspace enforcement     | Accepted |
-| [0011](0011-private-upload-and-validation.md)         | Private signed upload and validation boundary       | Accepted |
-| [0012](0012-presidio-redaction-boundary.md)           | Presidio redaction and safe-preview boundary        | Accepted |
-| [0013](0013-privacy-approval-evidence.md)             | Hash-bound privacy approval and invalidation        | Accepted |
-| [0014](0014-retention-enforcement-and-deletion.md)    | Durable retention and deletion enforcement          | Accepted |
-| [0015](0015-category-discovery-baseline.md)           | Train-only category-discovery baseline              | Accepted |
-| [0016](0016-opportunity-scoring-policy.md)            | Train-only opportunity-scoring policy               | Accepted |
-| [0017](0017-workflow-candidate-generation.md)         | Typed workflow-candidate generation                 | Accepted |
-| [0018](0018-governed-model-gateway.md)                | Governed provider-neutral model gateway             | Accepted |
-| [0019](0019-train-only-evidence-citations.md)         | Train-only evidence retrieval and citation checks   | Accepted |
-| [0020](0020-deterministic-draft-decision-policy.md)   | Deterministic draft, abstain, and review policy     | Accepted |
-| [0021](0021-held-out-evaluation-metrics.md)           | Reproducible held-out evaluation metrics            | Accepted |
-| [0022](0022-temporal-workflow-boundary.md)            | Temporal identifier-only workflow boundary          | Accepted |
-| [0023](0023-idempotency-and-dead-letters.md)          | Activity idempotency and redacted dead letters      | Accepted |
+| ADR                                                      | Decision                                            | Status   |
+| -------------------------------------------------------- | --------------------------------------------------- | -------- |
+| [0001](0001-authentication.md)                           | Authentication and anonymous sample access          | Accepted |
+| [0002](0002-hosting-and-environments.md)                 | Hosting targets and environment isolation           | Accepted |
+| [0003](0003-model-provider-and-gateway.md)               | Model provider and gateway boundary                 | Accepted |
+| [0004](0004-data-location-and-retention.md)              | Data location, retention, and deletion propagation  | Accepted |
+| [0005](0005-m1-orchestration.md)                         | Temporary M1 runner and Temporal migration boundary | Accepted |
+| [0006](0006-telemetry-backend.md)                        | OpenTelemetry pipeline and telemetry backend        | Accepted |
+| [0007](0007-n8n-export-version.md)                       | Pinned n8n export/import contract                   | Accepted |
+| [0008](0008-evaluation-release-thresholds.md)            | Initial synthetic evaluation release thresholds     | Accepted |
+| [0009](0009-cross-language-contract-conformance.md)      | Cross-language contract ownership and conformance   | Accepted |
+| [0010](0010-auth-schema-and-workspace-enforcement.md)    | Authentication schema and workspace enforcement     | Accepted |
+| [0011](0011-private-upload-and-validation.md)            | Private signed upload and validation boundary       | Accepted |
+| [0012](0012-presidio-redaction-boundary.md)              | Presidio redaction and safe-preview boundary        | Accepted |
+| [0013](0013-privacy-approval-evidence.md)                | Hash-bound privacy approval and invalidation        | Accepted |
+| [0014](0014-retention-enforcement-and-deletion.md)       | Durable retention and deletion enforcement          | Accepted |
+| [0015](0015-category-discovery-baseline.md)              | Train-only category-discovery baseline              | Accepted |
+| [0016](0016-opportunity-scoring-policy.md)               | Train-only opportunity-scoring policy               | Accepted |
+| [0017](0017-workflow-candidate-generation.md)            | Typed workflow-candidate generation                 | Accepted |
+| [0018](0018-governed-model-gateway.md)                   | Governed provider-neutral model gateway             | Accepted |
+| [0019](0019-train-only-evidence-citations.md)            | Train-only evidence retrieval and citation checks   | Accepted |
+| [0020](0020-deterministic-draft-decision-policy.md)      | Deterministic draft, abstain, and review policy     | Accepted |
+| [0021](0021-held-out-evaluation-metrics.md)              | Reproducible held-out evaluation metrics            | Accepted |
+| [0022](0022-temporal-workflow-boundary.md)               | Temporal identifier-only workflow boundary          | Accepted |
+| [0023](0023-idempotency-and-dead-letters.md)             | Activity idempotency and redacted dead letters      | Accepted |
+| [0024](0024-budget-reservations-and-sample-admission.md) | Atomic budgets and public-sample admission          | Accepted |
 
 ## Record format
 

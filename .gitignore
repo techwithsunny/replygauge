@@ -27,6 +27,7 @@ coverage/
 .pnpm-store/
 
 # Python
+.venv
 .venv/
 venv/
 __pycache__/

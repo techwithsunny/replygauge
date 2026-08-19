@@ -27,9 +27,14 @@ Temporal uses its embedded SQLite persistence locally. The worker registers the 
 `EvaluateDatasetWorkflow`, owns the Presidio privacy boundary, and runs the independent retention
 sweep selected in ADR-0005. PostgreSQL owns versioned activity claims, immutable result references,
 normalized billable usage, redacted dead letters, raw-object deadlines, seven-day redacted-row expiry,
-and content-free overdue evidence. Unique constraints prevent a Temporal retry from repeating a
-completed logical mutation or charge. [ADR-0022](../docs/adr/0022-temporal-workflow-boundary.md) and
-[ADR-0023](../docs/adr/0023-idempotency-and-dead-letters.md) define these boundaries. Production must
+content-free overdue evidence, and atomic model-cost reservations. Workspace-scoped transaction locks
+prevent parallel calls from exceeding a run budget or daily quota. The public sample cache contains
+aggregate synthetic reports only; its rate-limit table stores salted hashes rather than raw client
+addresses. Unique constraints prevent a Temporal retry from repeating a completed logical mutation or
+charge. [ADR-0022](../docs/adr/0022-temporal-workflow-boundary.md),
+[ADR-0023](../docs/adr/0023-idempotency-and-dead-letters.md), and
+[ADR-0024](../docs/adr/0024-budget-reservations-and-sample-admission.md) define these boundaries.
+Production must
 run cross-workspace worker duties with a dedicated least-privilege service role rather than the local
 PostgreSQL superuser.
 

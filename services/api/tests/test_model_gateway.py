@@ -10,6 +10,7 @@ from resolvelab_api.model_gateway import (
     CategoryNameInput,
     DeterministicFakeProvider,
     GatewayRequest,
+    InMemoryBudgetLedger,
     InMemoryGatewayRepository,
     MalformedModelOutput,
     ModelBudgetExceeded,
@@ -45,6 +46,7 @@ def gateway(
     provider: DeterministicFakeProvider,
     *,
     canaries: dict[str, str] | None = None,
+    budget_ledger: InMemoryBudgetLedger | None = None,
 ) -> tuple[ModelGateway, InMemoryGatewayRepository]:
     repository = InMemoryGatewayRepository()
     return (
@@ -52,6 +54,7 @@ def gateway(
             repository=repository,
             privacy_service=DeterministicPrivacyService(canaries or {}),
             provider=provider,
+            budget_ledger=budget_ledger,
         ),
         repository,
     )
@@ -87,7 +90,8 @@ def test_duplicate_fingerprint_returns_persisted_result_and_cost_once() -> None:
         input_usd_per_million_tokens=Decimal("2.00"),
         output_usd_per_million_tokens=Decimal("8.00"),
     )
-    model_gateway, repository = gateway(provider)
+    ledger = InMemoryBudgetLedger()
+    model_gateway, repository = gateway(provider, budget_ledger=ledger)
 
     first = model_gateway.execute(request())
     repeated = model_gateway.execute(request())
@@ -100,7 +104,34 @@ def test_duplicate_fingerprint_returns_persisted_result_and_cost_once() -> None:
     assert len(provider.requests) == 1
     assert repository.save_count == 1
     assert first.usage.cost_usd > 0
+    assert first.budget is not None
+    assert first.budget.run_cost_used_usd == first.usage.cost_usd
+    assert first.budget.run_budget_remaining_usd == pytest.approx(1 - first.usage.cost_usd)
     assert len(first.prompt_content_hash) == 64
+
+
+def test_run_budget_blocks_the_next_call_before_provider_dispatch() -> None:
+    provider = DeterministicFakeProvider()
+    provider.configuration = ProviderConfiguration(
+        provider="metered_test_fake",
+        model="fixture-v1",
+        configuration_id="run-budget-fixture-v1",
+        input_usd_per_million_tokens=Decimal("100"),
+        output_usd_per_million_tokens=Decimal("100"),
+    )
+    model_gateway, _ = gateway(provider, budget_ledger=InMemoryBudgetLedger())
+    first_request = request().model_copy(update={"run_budget_limit_usd": 0.03})
+
+    first = model_gateway.execute(first_request)
+    second_request = request(terms=["integration", "authentication"]).model_copy(
+        update={"activity_id": "name-second-category", "run_budget_limit_usd": 0.03}
+    )
+    with pytest.raises(ModelBudgetExceeded) as blocked:
+        model_gateway.execute(second_request)
+
+    assert first.usage.cost_usd > 0
+    assert blocked.value.code == "run_budget_exhausted"
+    assert len(provider.requests) == 1
 
 
 def test_estimated_cost_above_budget_is_blocked_before_dispatch() -> None:

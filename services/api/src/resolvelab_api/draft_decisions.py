@@ -178,6 +178,7 @@ class GatewayDraftGenerator:
         )
 
     def close(self) -> None:
+        self._gateway.close()
         self._repository.close()
 
 
