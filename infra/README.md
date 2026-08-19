@@ -28,12 +28,15 @@ Temporal uses its embedded SQLite persistence locally. The worker registers the 
 sweep selected in ADR-0005. PostgreSQL owns versioned activity claims, immutable result references,
 normalized billable usage, redacted dead letters, raw-object deadlines, seven-day redacted-row expiry,
 content-free overdue evidence, and atomic model-cost reservations. Workspace-scoped transaction locks
-prevent parallel calls from exceeding a run budget or daily quota. The public sample cache contains
-aggregate synthetic reports only; its rate-limit table stores salted hashes rather than raw client
-addresses. Unique constraints prevent a Temporal retry from repeating a completed logical mutation or
-charge. [ADR-0022](../docs/adr/0022-temporal-workflow-boundary.md),
+prevent parallel calls from exceeding a run budget or daily quota, and a database trigger atomically
+caps queued/running evaluations per workspace. The public sample cache contains aggregate synthetic
+reports only; its rate-limit table stores salted client/workspace hashes rather than raw identifiers
+and also backs the daily sample-execution ceiling. Unique constraints prevent a Temporal retry from
+repeating a completed logical mutation or charge.
+[ADR-0022](../docs/adr/0022-temporal-workflow-boundary.md),
 [ADR-0023](../docs/adr/0023-idempotency-and-dead-letters.md), and
-[ADR-0024](../docs/adr/0024-budget-reservations-and-sample-admission.md) define these boundaries.
+[ADR-0024](../docs/adr/0024-budget-reservations-and-sample-admission.md), and
+[ADR-0031](../docs/adr/0031-abuse-and-cost-admission.md) define these boundaries.
 Production must
 run cross-workspace worker duties with a dedicated least-privilege service role rather than the local
 PostgreSQL superuser.

@@ -14,6 +14,7 @@ const databasePort = process.env.RESOLVELAB_POSTGRES_PORT ?? "5432";
 const databaseUrl =
   process.env.RESOLVELAB_DATABASE_URL ??
   `postgresql://resolvelab:resolvelab-local-only@127.0.0.1:${databasePort}/resolvelab_e2e`;
+process.env.RESOLVELAB_E2E_DATABASE_URL ??= databaseUrl;
 const pythonPath = [
   path.join(repositoryRoot, "services/api/src"),
   path.join(repositoryRoot, "services/worker/src"),
@@ -50,6 +51,7 @@ export default defineConfig({
         RESOLVELAB_AUTH_JWKS_URL: `${baseURL}/api/auth/jwks`,
         RESOLVELAB_DATABASE_URL: databaseUrl,
         RESOLVELAB_ENVIRONMENT: "test",
+        RESOLVELAB_TRUST_PROXY_HEADERS: "true",
         RESOLVELAB_S3_ACCESS_KEY: "resolvelab-local",
         RESOLVELAB_S3_BUCKET: "resolvelab-local",
         RESOLVELAB_S3_HOST: "127.0.0.1",

@@ -2,6 +2,8 @@ import { betterAuth } from "better-auth";
 import { jwt } from "better-auth/plugins";
 import { Pool } from "pg";
 
+import { createVerificationEmailSender } from "./verification-email";
+
 const THIRTY_DAYS_SECONDS = 60 * 60 * 24 * 30;
 
 type AuthGlobals = typeof globalThis & {
@@ -34,6 +36,7 @@ export function createResolveLabAuth() {
   const baseURL = requiredEnvironment("BETTER_AUTH_URL");
   const environment = process.env.RESOLVELAB_ENVIRONMENT ?? "development";
   const isProduction = environment === "production";
+  const sendVerificationEmail = createVerificationEmailSender(environment);
 
   return betterAuth({
     appName: "ResolveLab",
@@ -43,7 +46,15 @@ export function createResolveLabAuth() {
       enabled: true,
       maxPasswordLength: 128,
       minPasswordLength: 12,
-      requireEmailVerification: false,
+      requireEmailVerification: true,
+    },
+    emailVerification: {
+      autoSignInAfterVerification: true,
+      expiresIn: 3_600,
+      sendOnSignIn: true,
+      sendOnSignUp: true,
+      sendVerificationEmail: ({ user, url }) =>
+        sendVerificationEmail({ recipient: user.email, verificationUrl: url }),
     },
     secret: requiredEnvironment("BETTER_AUTH_SECRET"),
     trustedOrigins: [baseURL],
@@ -67,6 +78,7 @@ export function createResolveLabAuth() {
       customRules: {
         "/sign-in/email": { max: 10, window: 60 },
         "/sign-up/email": { max: environment === "test" ? 20 : 5, window: 300 },
+        "/send-verification-email": { max: 3, window: 300 },
       },
     },
     plugins: [
@@ -79,7 +91,7 @@ export function createResolveLabAuth() {
         },
         jwt: {
           audience: process.env.RESOLVELAB_AUTH_JWT_AUDIENCE ?? "resolvelab-api",
-          definePayload: () => ({}),
+          definePayload: ({ user }) => ({ email_verified: user.emailVerified }),
           expirationTime: "15m",
           getSubject: ({ user }) => user.id,
           issuer: baseURL,

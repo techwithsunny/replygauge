@@ -4,7 +4,7 @@ ResolveLab is an AI support-automation evaluator. It is designed to help a suppo
 
 This is a normal standalone software project. It runs from this repository with Docker Compose and is intended for conventional cloud infrastructure under its own domain.
 
-> **Current baseline — WP-7.1:** the complete synthetic evaluation and review-first exports run locally with durable workflow, budget, failure, telemetry, privacy, and security controls. Private uploads remain synthetic-only and the repository is not production-ready until the remaining M7 release gates pass.
+> **Current baseline — WP-7.2:** the complete synthetic evaluation and review-first exports run locally with durable workflow, budget, failure, telemetry, privacy, security, and abuse controls. Private uploads remain synthetic-only and the repository is not production-ready until the remaining M7 release gates pass.
 
 ## Why it exists
 
@@ -56,8 +56,19 @@ docker compose up --build
 ```
 
 The initial image download and builds can take several minutes. Compose applies tracked PostgreSQL
-migrations, waits for Temporal and S3 readiness, starts the API, and then starts the web app. No email,
-cloud identity service, or paid account is used by the local sign-in flow.
+migrations, waits for Temporal and S3 readiness, starts the API, and then starts the web app. No cloud
+identity service or paid account is used. Uploads require a verified email; production-like delivery
+uses the provider-neutral HTTPS endpoint documented in [`.env.example`](.env.example). The browser
+suite marks only its synthetic test accounts verified directly in its isolated database. For a manual
+local-only account, use `synthetic-owner@example.test`, open `psql` with
+`docker compose exec postgres psql --username resolvelab --dbname resolvelab`, and set only that fixture
+with `UPDATE auth."user" SET "emailVerified" = true WHERE "email" = 'synthetic-owner@example.test';`.
+Never use this test-only shortcut outside local development.
+
+The production verification adapter receives an authenticated `POST` with JSON fields `recipient`
+and `verification_url`, must return a 2xx response within eight seconds, and must never log the bearer
+secret, verification URL, or token. Selecting or provisioning the actual email service remains a
+deployment decision that requires owner approval and cost review.
 
 | Service       | Local address                        | Purpose                             |
 | ------------- | ------------------------------------ | ----------------------------------- |
@@ -176,7 +187,12 @@ MinIO is pinned to its final community release and used only as the account-free
   cookies are host-only, `HttpOnly`, `Secure`, and `SameSite=Lax`; CSP, anti-framing, MIME-sniffing,
   referrer, permissions, opener, and HSTS headers are defined and tested in the repository.
 - Better Auth owns the `auth` schema; ResolveLab owns workspace authorization in the `application`
-  schema. The API trusts only verified identity, then loads workspace ownership itself.
+  schema. Upload admission requires a boolean verified-email JWT claim at both web and API boundaries;
+  the API then loads workspace ownership itself.
+- Private traffic is limited independently by salted client and workspace hashes, with no raw address
+  retention. PostgreSQL atomically caps queued/running evaluations per workspace. The cached public
+  sample has a UTC daily execution ceiling and an immediate environment kill switch; CAPTCHA remains
+  deferred until privacy-safe abuse evidence justifies it.
 - Private datasets and runs use explicit workspace predicates plus forced PostgreSQL row-level
   security. A cross-workspace lookup returns the same response as a missing resource.
 - Synthetic CSV uploads go directly from the browser to a private MinIO bucket through a five-minute,
@@ -256,6 +272,8 @@ explicit browser downloads for both public-sample export formats.
 WP-7.1 adds explicit CSRF/CSP/cookie controls, complete private-endpoint isolation tests, bounded
 prompt and CSV handling, hardened audit evidence, a reviewed threat model, and blocking dependency,
 secret, configuration, and production-container scans.
+WP-7.2 adds verified-email upload admission, layered hashed request limits, an atomic concurrent-run
+cap, and public-sample daily-budget and kill-switch controls without adding a paid service or CAPTCHA.
 The public sample still makes zero external model calls or paid-service requests.
 
 No open-source licence has been selected. All rights are reserved until the owner explicitly chooses one. The repository must remain private until its privacy, security, documentation, and release gates pass.

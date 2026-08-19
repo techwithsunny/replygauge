@@ -1,10 +1,13 @@
+from dataclasses import replace
 from typing import Any, cast
 from uuid import UUID
 
 import pytest
 from httpx import ASGITransport, AsyncClient
 from resolvelab_api.auth import AuthenticatedSubject, InvalidAccessToken
+from resolvelab_api.config import Settings
 from resolvelab_api.datasets import DatasetRepository
+from resolvelab_api.evaluation import InMemorySampleAdmissionStore
 from resolvelab_api.main import create_app
 from resolvelab_api.workspaces import DatasetResponse, RunResponse, WorkspaceResponse
 
@@ -147,6 +150,32 @@ async def test_authenticated_owner_can_read_their_workspace() -> None:
         "dataset_count": 0,
         "run_count": 0,
     }
+
+
+@pytest.mark.anyio
+async def test_private_routes_apply_hashed_client_and_workspace_limits() -> None:
+    store = InMemorySampleAdmissionStore()
+    settings = replace(
+        Settings(),
+        private_ip_rate_limit_requests=1,
+        private_workspace_rate_limit_requests=5,
+    )
+    app = create_app(
+        settings=settings,
+        token_verifier=FakeTokenVerifier(),
+        workspace_repository=InMemoryWorkspaceRepository(),
+        sample_admission_store=store,
+    )
+    headers = {"Authorization": "Bearer owner-a-token"}
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        allowed = await client.get("/api/v1/workspaces/current", headers=headers)
+        rejected = await client.get("/api/v1/workspaces/current", headers=headers)
+
+    assert allowed.status_code == 200
+    assert rejected.status_code == 429
+    assert rejected.headers["retry-after"]
+    assert all("127.0.0.1" not in key[0] for key in store._buckets)
+    assert all(str(OWNER_A_WORKSPACE) not in key[0] for key in store._buckets)
 
 
 @pytest.mark.anyio

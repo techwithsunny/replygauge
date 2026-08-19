@@ -31,13 +31,18 @@ export function AuthForm({ initialMode }: AuthFormProps) {
     try {
       const result = isSignUp
         ? await authClient.signUp.email({
+            callbackURL: "/workspace",
             email,
             name: String(form.get("name") ?? "").trim(),
             password,
           })
-        : await authClient.signIn.email({ email, password });
+        : await authClient.signIn.email({ callbackURL: "/workspace", email, password });
 
       if (result.error) {
+        if (!isSignUp && result.error.code === "EMAIL_NOT_VERIFIED") {
+          setMessage("Check your email and use the verification link before signing in.");
+          return;
+        }
         setMessage(
           isSignUp
             ? "We could not create that account. Try signing in, or use a different address."
@@ -46,6 +51,12 @@ export function AuthForm({ initialMode }: AuthFormProps) {
         return;
       }
 
+      if (isSignUp) {
+        setMessage(
+          "Check your email for a one-hour verification link. Verify the address, then sign in to upload synthetic data.",
+        );
+        return;
+      }
       router.replace("/workspace");
       router.refresh();
     } catch {
@@ -135,8 +146,9 @@ export function AuthForm({ initialMode }: AuthFormProps) {
       </form>
 
       <p className="auth-local-note">
-        This local sign-in flow does not send email. Use synthetic data and a unique development
-        password. The public sample remains available without an account.
+        Email verification is required before uploads. Local development needs the documented email
+        transport or a test-only verified fixture. The public sample remains available without an
+        account.
       </p>
       <Link className="text-link" href="/sample?autostart=1" prefetch={false}>
         Continue with synthetic sample data

@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 
+import { createVerifiedAccount } from "./verified-account";
+
 test("creates, protects, and reopens a private workspace", async ({ page }, testInfo) => {
   const email = `synthetic-owner-${testInfo.project.name}-${Date.now()}@example.test`;
   const password = "ResolveLab-test-only-2026!";
@@ -7,16 +9,20 @@ test("creates, protects, and reopens a private workspace", async ({ page }, test
   await page.goto("/workspace");
   await expect(page).toHaveURL(/\/sign-in$/);
 
-  await page.getByRole("button", { name: "Create account" }).click();
-  await page.getByLabel("Name").fill("Synthetic Workspace Owner");
-  await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password").fill(password);
-  await page.getByRole("button", { name: "Create private workspace" }).click();
+  await createVerifiedAccount(page, {
+    email,
+    name: "Synthetic Workspace Owner",
+    password,
+  });
 
   await expect(page).toHaveURL(/\/workspace$/);
   await expect(page.getByRole("heading", { name: "ResolveLab workspace" })).toBeVisible();
   await expect(page.getByText("Nothing private has been added yet.")).toBeVisible();
   await expect(page.getByText("Owner", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText("Private datasets", { exact: true }).locator("..")).toContainText(
+    "0",
+  );
+  await expect(page.getByText("Evaluation runs", { exact: true }).locator("..")).toContainText("0");
   const developmentToolbar = page.locator("nextjs-portal");
   if ((await developmentToolbar.count()) > 0) {
     await developmentToolbar.evaluate((element) => element.remove());

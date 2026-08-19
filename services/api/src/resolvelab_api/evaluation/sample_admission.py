@@ -24,7 +24,17 @@ class SampleRateLimitExceeded(RuntimeError):
         self.retry_after_seconds = retry_after_seconds
 
 
-class SampleAdmissionStore(Protocol):
+class SampleDailyBudgetExceeded(RuntimeError):
+    def __init__(self, retry_after_seconds: int) -> None:
+        super().__init__("sample_daily_budget_exceeded")
+        self.retry_after_seconds = retry_after_seconds
+
+
+class SamplePublicDemoDisabled(RuntimeError):
+    pass
+
+
+class RequestAdmissionStore(Protocol):
     def consume(
         self,
         *,
@@ -35,6 +45,8 @@ class SampleAdmissionStore(Protocol):
         now: datetime,
     ) -> bool: ...
 
+
+class SampleAdmissionStore(RequestAdmissionStore, Protocol):
     def get_cached(self, *, cache_key: str, now: datetime) -> SampleEvaluationReport | None: ...
 
     def save_cached(
@@ -64,9 +76,17 @@ class SampleRunService:
         request_limit: int = 10,
         window_seconds: int = 60,
         cache_seconds: int = 3600,
+        daily_execution_limit: int = 500,
+        enabled: bool = True,
         clock: Callable[[], datetime] | None = None,
     ) -> None:
-        if not hash_salt or request_limit < 1 or window_seconds < 1 or cache_seconds < 1:
+        if (
+            not hash_salt
+            or request_limit < 1
+            or window_seconds < 1
+            or cache_seconds < 1
+            or daily_execution_limit < 1
+        ):
             raise ValueError("sample admission settings must be positive and non-empty")
         self._runner = runner
         self._store = store
@@ -74,13 +94,15 @@ class SampleRunService:
         self._request_limit = request_limit
         self._window_seconds = window_seconds
         self._cache_seconds = cache_seconds
+        self._daily_execution_limit = daily_execution_limit
+        self._enabled = enabled
         self._clock = clock or (lambda: datetime.now(UTC))
 
     def run(self, request: SampleRunRequest, *, client_identity: str) -> SampleRunResult:
+        if not self._enabled:
+            raise SamplePublicDemoDisabled("sample_public_demo_disabled")
         now = self._clock()
-        identity_hash = hashlib.sha256(
-            f"{self._hash_salt}\x1f{client_identity}".encode()
-        ).hexdigest()
+        identity_hash = _identity_hash(self._hash_salt, "sample_ip", client_identity)
         allowed = self._store.consume(
             identity_hash=identity_hash,
             action="sample_run",
@@ -95,6 +117,18 @@ class SampleRunService:
         cached = self._store.get_cached(cache_key=cache_key, now=now)
         if cached is not None:
             return SampleRunResult(report=cached, cached=True)
+        daily_allowed = self._store.consume(
+            identity_hash=_identity_hash(
+                self._hash_salt, "public_demo", "shared_daily_execution_budget"
+            ),
+            action="sample_daily_execution",
+            limit=self._daily_execution_limit,
+            window_seconds=86_400,
+            now=now,
+        )
+        if not daily_allowed:
+            retry_after = 86_400 - (int(now.timestamp()) % 86_400)
+            raise SampleDailyBudgetExceeded(max(1, retry_after))
         report = self._runner.run_sample(request)
         self._store.save_cached(
             cache_key=cache_key,
@@ -109,7 +143,7 @@ class SampleRunService:
 
 class InMemorySampleAdmissionStore:
     def __init__(self) -> None:
-        self._buckets: dict[tuple[str, str, int], int] = {}
+        self._buckets: dict[tuple[str, str, int, int], int] = {}
         self._cache: dict[str, tuple[datetime, SampleEvaluationReport]] = {}
         self._lock = Lock()
 
@@ -124,7 +158,14 @@ class InMemorySampleAdmissionStore:
     ) -> bool:
         window = int(now.timestamp()) // window_seconds
         with self._lock:
-            key = (identity_hash, action, window)
+            stale = [
+                key
+                for key in self._buckets
+                if key[1] == action and key[2] == window_seconds and key[3] < window - 2
+            ]
+            for key in stale:
+                del self._buckets[key]
+            key = (identity_hash, action, window_seconds, window)
             count = self._buckets.get(key, 0) + 1
             self._buckets[key] = count
             return count <= limit
@@ -183,6 +224,13 @@ class PostgresSampleAdmissionStore:
                 """,
                 (identity_hash, action, window_started_at),
             ).fetchone()
+            connection.execute(
+                """
+                DELETE FROM application.request_rate_limit_buckets
+                WHERE window_started_at < %s
+                """,
+                (now - timedelta(days=2),),
+            )
         if row is None:
             raise RuntimeError("rate-limit update did not return a count")
         return int(row["request_count"]) <= limit
@@ -236,3 +284,7 @@ def _sample_cache_key(request: SampleRunRequest) -> str:
         separators=(",", ":"),
     )
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+def _identity_hash(hash_salt: str, namespace: str, identity: str) -> str:
+    return hashlib.sha256(f"{hash_salt}\x1f{namespace}\x1f{identity}".encode()).hexdigest()

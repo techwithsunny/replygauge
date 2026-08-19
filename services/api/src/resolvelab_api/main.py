@@ -3,6 +3,7 @@
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
+from ipaddress import ip_address
 from typing import Annotated
 from uuid import NAMESPACE_URL, UUID, uuid5
 
@@ -42,7 +43,9 @@ from .evaluation import (
     InProcessEvaluationRunner,
     PostgresSampleAdmissionStore,
     SampleAdmissionStore,
+    SampleDailyBudgetExceeded,
     SampleEvaluationReport,
+    SamplePublicDemoDisabled,
     SampleRateLimitExceeded,
     SampleRunRequest,
     SampleRunService,
@@ -103,6 +106,7 @@ from .privacy import (
     PrivacyScanRequest,
     PrivacyScanResponse,
 )
+from .request_admission import PrivateRequestAdmissionService, PrivateRequestLimitExceeded
 from .retention import DatasetDeletionResponse
 from .workflow_candidates import (
     DeterministicWorkflowProposalProvider,
@@ -156,7 +160,7 @@ def create_app(
     resolved_evaluation_runner = evaluation_runner or InProcessEvaluationRunner()
     resolved_sample_admission_store = sample_admission_store or (
         InMemorySampleAdmissionStore()
-        if evaluation_runner is not None
+        if evaluation_runner is not None or workspace_repository is not None
         else PostgresSampleAdmissionStore(resolved_settings.database_url)
     )
     resolved_sample_run_service = SampleRunService(
@@ -166,6 +170,15 @@ def create_app(
         request_limit=resolved_settings.sample_rate_limit_requests,
         window_seconds=resolved_settings.sample_rate_limit_window_seconds,
         cache_seconds=resolved_settings.sample_cache_seconds,
+        daily_execution_limit=resolved_settings.sample_daily_execution_limit,
+        enabled=resolved_settings.public_sample_enabled,
+    )
+    resolved_private_admission = PrivateRequestAdmissionService(
+        store=resolved_sample_admission_store,
+        hash_salt=resolved_settings.rate_limit_hash_salt,
+        ip_request_limit=resolved_settings.private_ip_rate_limit_requests,
+        workspace_request_limit=resolved_settings.private_workspace_rate_limit_requests,
+        window_seconds=resolved_settings.private_rate_limit_window_seconds,
     )
     resolved_token_verifier = token_verifier or JwksTokenVerifier(
         audience=resolved_settings.auth_audience,
@@ -287,9 +300,35 @@ def create_app(
             raise _authentication_required() from None
 
     def current_workspace(
+        request: Request,
         subject: Annotated[AuthenticatedSubject, Depends(authenticated_subject)],
     ) -> WorkspaceResponse:
-        return resolved_workspace_repository.ensure_for_owner(subject.subject)
+        workspace = resolved_workspace_repository.ensure_for_owner(subject.subject)
+        try:
+            resolved_private_admission.admit(
+                client_identity=_client_identity(
+                    request,
+                    trust_proxy_headers=resolved_settings.trust_proxy_headers,
+                ),
+                workspace_id=workspace.workspace_id,
+            )
+        except PrivateRequestLimitExceeded as error:
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail="Private workspace request limit reached",
+                headers={"Retry-After": str(error.retry_after_seconds)},
+            ) from error
+        return workspace
+
+    def verified_subject(
+        subject: Annotated[AuthenticatedSubject, Depends(authenticated_subject)],
+    ) -> AuthenticatedSubject:
+        if not subject.email_verified:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Verify your email before uploading data",
+            )
+        return subject
 
     @app.get("/health/live", response_model=HealthResponse, tags=["health"])
     async def liveness() -> HealthResponse:
@@ -318,8 +357,9 @@ def create_app(
         http_request: Request,
         response: Response,
     ) -> SampleEvaluationReport:
-        client_identity = (
-            "unknown-client" if http_request.client is None else http_request.client.host
+        client_identity = _client_identity(
+            http_request,
+            trust_proxy_headers=resolved_settings.trust_proxy_headers,
         )
         try:
             result = resolved_sample_run_service.run(
@@ -331,6 +371,17 @@ def create_app(
                 status_code=status.HTTP_429_TOO_MANY_REQUESTS,
                 detail="Sample run rate limit reached",
                 headers={"Retry-After": str(error.retry_after_seconds)},
+            ) from error
+        except SampleDailyBudgetExceeded as error:
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail="Public sample daily execution budget reached",
+                headers={"Retry-After": str(error.retry_after_seconds)},
+            ) from error
+        except SamplePublicDemoDisabled as error:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Public sample is temporarily paused",
             ) from error
         response.headers["X-ResolveLab-Sample-Cache"] = "hit" if result.cached else "miss"
         return result.report
@@ -347,8 +398,9 @@ def create_app(
         http_request: Request,
         response: Response,
     ) -> SampleExportArtifact:
-        client_identity = (
-            "unknown-client" if http_request.client is None else http_request.client.host
+        client_identity = _client_identity(
+            http_request,
+            trust_proxy_headers=resolved_settings.trust_proxy_headers,
         )
         try:
             result = resolved_sample_run_service.run(
@@ -360,6 +412,17 @@ def create_app(
                 status_code=status.HTTP_429_TOO_MANY_REQUESTS,
                 detail="Sample run rate limit reached",
                 headers={"Retry-After": str(error.retry_after_seconds)},
+            ) from error
+        except SampleDailyBudgetExceeded as error:
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail="Public sample daily execution budget reached",
+                headers={"Retry-After": str(error.retry_after_seconds)},
+            ) from error
+        except SamplePublicDemoDisabled as error:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Public sample is temporarily paused",
             ) from error
         response.headers["X-ResolveLab-Sample-Cache"] = "hit" if result.cached else "miss"
         return deliver_sample_export(generate_implementation_brief(result.report))
@@ -376,8 +439,9 @@ def create_app(
         http_request: Request,
         response: Response,
     ) -> SampleExportArtifact:
-        client_identity = (
-            "unknown-client" if http_request.client is None else http_request.client.host
+        client_identity = _client_identity(
+            http_request,
+            trust_proxy_headers=resolved_settings.trust_proxy_headers,
         )
         try:
             result = resolved_sample_run_service.run(
@@ -389,6 +453,17 @@ def create_app(
                 status_code=status.HTTP_429_TOO_MANY_REQUESTS,
                 detail="Sample run rate limit reached",
                 headers={"Retry-After": str(error.retry_after_seconds)},
+            ) from error
+        except SampleDailyBudgetExceeded as error:
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail="Public sample daily execution budget reached",
+                headers={"Retry-After": str(error.retry_after_seconds)},
+            ) from error
+        except SamplePublicDemoDisabled as error:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Public sample is temporarily paused",
             ) from error
         response.headers["X-ResolveLab-Sample-Cache"] = "hit" if result.cached else "miss"
         return deliver_sample_export(generate_n8n_workflow(result.report))
@@ -422,7 +497,7 @@ def create_app(
     )
     def create_upload_url(
         request: UploadIntentRequest,
-        subject: Annotated[AuthenticatedSubject, Depends(authenticated_subject)],
+        subject: Annotated[AuthenticatedSubject, Depends(verified_subject)],
         workspace: Annotated[WorkspaceResponse, Depends(current_workspace)],
         idempotency_key: Annotated[str, Header(alias="Idempotency-Key")],
     ) -> UploadIntentResponse:
@@ -1141,6 +1216,20 @@ def create_app(
         return run
 
     return app
+
+
+def _client_identity(request: Request, *, trust_proxy_headers: bool) -> str:
+    observed = "unknown-client" if request.client is None else request.client.host
+    if not trust_proxy_headers:
+        return observed
+    forwarded = request.headers.get("x-forwarded-for", "")
+    if not forwarded or len(forwarded) > 256:
+        return observed
+    candidate = forwarded.split(",", maxsplit=1)[0].strip()
+    try:
+        return str(ip_address(candidate))
+    except ValueError:
+        return observed
 
 
 def _authentication_required() -> HTTPException:

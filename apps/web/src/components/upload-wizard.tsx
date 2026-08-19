@@ -184,8 +184,21 @@ export function UploadWizard() {
         },
         method: "POST",
       });
-      const intent = parseUploadIntent(await intentResponse.json());
+      const intentPayload: unknown = await intentResponse.json();
+      const intent = parseUploadIntent(intentPayload);
       if (!intentResponse.ok || !intent) {
+        if (
+          intentResponse.status === 403 &&
+          typeof intentPayload === "object" &&
+          intentPayload !== null &&
+          "detail" in intentPayload &&
+          intentPayload.detail === "Verify your email before uploading data"
+        ) {
+          throw new Error("Verify your email from the sign-in message, then retry this upload.");
+        }
+        if (intentResponse.status === 429) {
+          throw new Error("This workspace is sending too many requests. Wait a minute and retry.");
+        }
         throw new Error("ResolveLab could not create a private upload window. Try again.");
       }
       datasetId.current = intent.dataset_id;

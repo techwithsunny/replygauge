@@ -36,6 +36,7 @@ Architecture decision records (ADRs) capture choices that are expensive to rever
 | [0028](0028-disabled-n8n-template-boundary.md)           | Safely disabled n8n template boundary               | Accepted |
 | [0029](0029-ephemeral-export-review-flow.md)             | Ephemeral review-first export delivery              | Accepted |
 | [0030](0030-public-beta-security-boundaries.md)          | Public-beta application security boundaries         | Accepted |
+| [0031](0031-abuse-and-cost-admission.md)                 | Layered abuse and cost admission                    | Accepted |
 
 ## Record format
 
@@ -143,6 +144,10 @@ contract, explicit download action, and deferred private-export lifecycle in
 WP-7.1 records the explicit same-origin mutation boundary, browser headers and cookie posture,
 untrusted model-input envelope, bounded plain-CSV policy, content-free audit evidence, and
 digest/SHA-pinned security scanning in [ADR-0030](0030-public-beta-security-boundaries.md).
+
+WP-7.2 records verified-email upload admission, hashed client/workspace limits, database-enforced
+concurrent-run caps, the public daily execution ceiling, kill switch, and evidence-gated CAPTCHA
+decision in [ADR-0031](0031-abuse-and-cost-admission.md).
 
 ## Specification deviations
 

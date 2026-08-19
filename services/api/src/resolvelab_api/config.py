@@ -28,6 +28,12 @@ class Settings:
     sample_rate_limit_requests: int = 10
     sample_rate_limit_window_seconds: int = 60
     sample_cache_seconds: int = 3600
+    sample_daily_execution_limit: int = 500
+    public_sample_enabled: bool = True
+    private_ip_rate_limit_requests: int = 120
+    private_workspace_rate_limit_requests: int = 300
+    private_rate_limit_window_seconds: int = 60
+    trust_proxy_headers: bool = False
     otel_exporter_otlp_endpoint: str | None = None
     telemetry_hash_salt: str = "resolvelab-local-telemetry-salt"
 
@@ -73,6 +79,20 @@ class Settings:
                 "RESOLVELAB_SAMPLE_RATE_LIMIT_WINDOW_SECONDS", 60
             ),
             sample_cache_seconds=_positive_int("RESOLVELAB_SAMPLE_CACHE_SECONDS", 3600),
+            sample_daily_execution_limit=_positive_int(
+                "RESOLVELAB_SAMPLE_DAILY_EXECUTION_LIMIT", 500
+            ),
+            public_sample_enabled=_boolean("RESOLVELAB_PUBLIC_SAMPLE_ENABLED", True),
+            private_ip_rate_limit_requests=_positive_int(
+                "RESOLVELAB_PRIVATE_IP_RATE_LIMIT_REQUESTS", 120
+            ),
+            private_workspace_rate_limit_requests=_positive_int(
+                "RESOLVELAB_PRIVATE_WORKSPACE_RATE_LIMIT_REQUESTS", 300
+            ),
+            private_rate_limit_window_seconds=_positive_int(
+                "RESOLVELAB_PRIVATE_RATE_LIMIT_WINDOW_SECONDS", 60
+            ),
+            trust_proxy_headers=_boolean("RESOLVELAB_TRUST_PROXY_HEADERS", False),
             otel_exporter_otlp_endpoint=(
                 os.getenv("RESOLVELAB_OTEL_EXPORTER_OTLP_ENDPOINT") or None
             ),

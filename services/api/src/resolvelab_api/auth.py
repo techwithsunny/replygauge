@@ -13,9 +13,10 @@ class InvalidAccessToken(Exception):
 
 @dataclass(frozen=True, slots=True)
 class AuthenticatedSubject:
-    """The only identity claim trusted across the web/API boundary."""
+    """Minimal authentication claims trusted across the web/API boundary."""
 
     subject: str
+    email_verified: bool = False
 
 
 class TokenVerifier(Protocol):
@@ -46,12 +47,15 @@ class JwksTokenVerifier:
                 algorithms=["EdDSA"],
                 audience=self._audience,
                 issuer=self._issuer,
-                options={"require": ["aud", "exp", "iat", "iss", "sub"]},
+                options={"require": ["aud", "email_verified", "exp", "iat", "iss", "sub"]},
             )
             subject = payload.get("sub")
             if not isinstance(subject, str) or not subject.strip():
                 raise InvalidAccessToken
+            email_verified = payload.get("email_verified")
+            if not isinstance(email_verified, bool):
+                raise InvalidAccessToken
         except (jwt.PyJWTError, ValueError) as error:
             raise InvalidAccessToken from error
 
-        return AuthenticatedSubject(subject=subject)
+        return AuthenticatedSubject(subject=subject, email_verified=email_verified)

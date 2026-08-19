@@ -2,7 +2,7 @@ import { isSampleExportKind } from "../../../../../lib/exports";
 import { withServerSpan } from "../../../../../lib/telemetry";
 
 export async function POST(
-  _request: Request,
+  request: Request,
   context: { readonly params: Promise<{ readonly kind: string }> },
 ): Promise<Response> {
   const { kind } = await context.params;
@@ -15,11 +15,16 @@ export async function POST(
     { "http.request.method": "POST", "http.route": "/api/v1/sample/exports/{kind}" },
     async () => {
       const apiBaseUrl = process.env.RESOLVELAB_API_BASE_URL ?? "http://127.0.0.1:8000";
+      const headers = new Headers({ "content-type": "application/json" });
+      const forwardedFor = request.headers.get("x-forwarded-for");
+      if (forwardedFor && forwardedFor.length <= 256) {
+        headers.set("X-Forwarded-For", forwardedFor);
+      }
       try {
         const response = await fetch(`${apiBaseUrl}/api/v1/sample/exports/${kind}`, {
           body: "{}",
           cache: "no-store",
-          headers: { "content-type": "application/json" },
+          headers,
           method: "POST",
           signal: AbortSignal.timeout(8_000),
         });
