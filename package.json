@@ -22,6 +22,7 @@
     "test:docs": "node --test tests/adr.test.mjs",
     "test:e2e": "pnpm --filter @resolvelab/web test:e2e",
     "test:integration": "uv run --locked pytest -m integration",
+    "test:n8n-import": "./infra/n8n/test-import.sh",
     "typecheck": "pnpm --recursive --if-present run typecheck && uv run --locked mypy fixtures/synthetic packages/contracts/python/src services/api/src services/worker/src"
   },
   "devDependencies": {

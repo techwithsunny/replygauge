@@ -128,6 +128,10 @@ WP-6.1 records deterministic Markdown rendering, exact results-contract metrics,
 identifiers, Markdown escaping, and an aggregate-only export boundary in
 [ADR-0027](0027-deterministic-markdown-brief.md).
 
+WP-6.2 records the closed n8n node allowlist, disabled manual-only template, placeholder integration
+boundary, and network-isolated import round trip against an immutable image digest in
+[ADR-0028](0028-disabled-n8n-template-boundary.md).
+
 ## Specification deviations
 
 There is one historical, time-bounded implementation-sequencing deviation:

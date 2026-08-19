@@ -230,6 +230,8 @@ traces and aggregate metrics with an application allowlist and a second collecto
 WP-5.5 adds a closed synthetic failure lab for all required retry, fallback, and terminal outcomes.
 WP-6.1 adds a deterministic aggregate-only Markdown implementation brief with reproducibility
 identifiers and metrics copied exactly from the results contract.
+WP-6.2 adds a safely disabled n8n 2.33.1 template and verifies its import/export round trip in a
+network-isolated, digest-pinned container.
 The public sample still makes zero external model calls or paid-service requests.
 
 No open-source licence has been selected. All rights are reserved until the owner explicitly chooses one. The repository must remain private until its privacy, security, documentation, and release gates pass.

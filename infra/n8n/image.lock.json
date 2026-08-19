@@ -1,0 +1,7 @@
+{
+  "image": "n8nio/n8n",
+  "manifestDigest": "sha256:5dcddc592d31f3a2b5e778097c161fe7d7e323dbd852a4b64a9be5931fd20fc0",
+  "reference": "n8nio/n8n@sha256:5dcddc592d31f3a2b5e778097c161fe7d7e323dbd852a4b64a9be5931fd20fc0",
+  "resolvedAt": "2026-08-18",
+  "tag": "2.33.1"
+}

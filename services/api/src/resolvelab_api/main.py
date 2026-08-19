@@ -86,6 +86,7 @@ from .model_gateway import (
     PostgresBudgetLedger,
     PostgresGatewayRepository,
 )
+from .n8n_export import N8nWorkflowExport, generate_n8n_workflow
 from .object_storage import MinioObjectStore, ObjectNotFound, ObjectStore
 from .opportunities import (
     OpportunityRepository,
@@ -361,6 +362,35 @@ def create_app(
             ) from error
         response.headers["X-ResolveLab-Sample-Cache"] = "hit" if result.cached else "miss"
         return generate_implementation_brief(result.report)
+
+    @app.post(
+        "/api/v1/sample/exports/n8n",
+        response_model=N8nWorkflowExport,
+        status_code=status.HTTP_200_OK,
+        tags=["exports"],
+        summary="Generate a disabled sample n8n implementation template",
+    )
+    def create_sample_n8n_template(
+        request: SampleRunRequest,
+        http_request: Request,
+        response: Response,
+    ) -> N8nWorkflowExport:
+        client_identity = (
+            "unknown-client" if http_request.client is None else http_request.client.host
+        )
+        try:
+            result = resolved_sample_run_service.run(
+                request,
+                client_identity=client_identity,
+            )
+        except SampleRateLimitExceeded as error:
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail="Sample run rate limit reached",
+                headers={"Retry-After": str(error.retry_after_seconds)},
+            ) from error
+        response.headers["X-ResolveLab-Sample-Cache"] = "hit" if result.cached else "miss"
+        return generate_n8n_workflow(result.report)
 
     @app.post(
         "/api/v1/sample/failure-scenarios/{scenario}",
