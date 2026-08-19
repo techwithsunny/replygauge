@@ -68,6 +68,7 @@ from .held_out_evaluation import (
     ReplyJudge,
     evaluate_held_out,
 )
+from .implementation_brief import ImplementationBriefExport, generate_implementation_brief
 from .ingestion import (
     MAXIMUM_UPLOAD_BYTES,
     RAW_DELETE_DEADLINE_HOURS,
@@ -331,6 +332,35 @@ def create_app(
             ) from error
         response.headers["X-ResolveLab-Sample-Cache"] = "hit" if result.cached else "miss"
         return result.report
+
+    @app.post(
+        "/api/v1/sample/exports/brief",
+        response_model=ImplementationBriefExport,
+        status_code=status.HTTP_200_OK,
+        tags=["exports"],
+        summary="Generate an aggregate-only sample implementation brief",
+    )
+    def create_sample_implementation_brief(
+        request: SampleRunRequest,
+        http_request: Request,
+        response: Response,
+    ) -> ImplementationBriefExport:
+        client_identity = (
+            "unknown-client" if http_request.client is None else http_request.client.host
+        )
+        try:
+            result = resolved_sample_run_service.run(
+                request,
+                client_identity=client_identity,
+            )
+        except SampleRateLimitExceeded as error:
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail="Sample run rate limit reached",
+                headers={"Retry-After": str(error.retry_after_seconds)},
+            ) from error
+        response.headers["X-ResolveLab-Sample-Cache"] = "hit" if result.cached else "miss"
+        return generate_implementation_brief(result.report)
 
     @app.post(
         "/api/v1/sample/failure-scenarios/{scenario}",

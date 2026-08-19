@@ -124,6 +124,10 @@ and collector defense-in-depth in [ADR-0025](0025-application-telemetry-boundary
 WP-5.5 records the closed synthetic scenario catalogue, declarative retry machine, and content-free
 public trace contract in [ADR-0026](0026-deterministic-failure-lab.md).
 
+WP-6.1 records deterministic Markdown rendering, exact results-contract metrics, reproducibility
+identifiers, Markdown escaping, and an aggregate-only export boundary in
+[ADR-0027](0027-deterministic-markdown-brief.md).
+
 ## Specification deviations
 
 There is one historical, time-bounded implementation-sequencing deviation:
