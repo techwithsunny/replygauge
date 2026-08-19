@@ -1,0 +1,67 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+
+import AcceptableUsePage from "../src/app/acceptable-use/page";
+import MethodologyPage from "../src/app/methodology/page";
+import PrivacyPage from "../src/app/privacy/page";
+import SecurityPage from "../src/app/security/page";
+import { SiteFooter } from "../src/components/site-footer";
+
+describe("public release documentation", () => {
+  it("publishes exact retention, deletion, and backup boundaries", () => {
+    const html = renderToStaticMarkup(<PrivacyPage />);
+
+    expect(html).toContain("hard 24-hour deadline");
+    expect(html).toContain("Seven days");
+    expect(html).toContain("30 days");
+    expect(html).toContain("365 days");
+    expect(html).toContain("rolling seven-day window");
+    expect(html).toContain("does not claim instant erasure from backups");
+    expect(html).toContain("current repository remains synthetic-only");
+    expect(html).toContain("privacy contact must be published");
+  });
+
+  it("prohibits unsafe data and unreviewed automation", () => {
+    const html = renderToStaticMarkup(<AcceptableUsePage />);
+
+    expect(html).toContain("Passwords, API keys, session tokens");
+    expect(html).toContain("Payment-card data");
+    expect(html).toContain("Data about children");
+    expect(html).toContain("do not have authority and a lawful basis");
+    expect(html).toContain("Representing projected deflection as actual operational performance");
+    expect(html).toContain("Human control is mandatory");
+  });
+
+  it("states implemented security boundaries without certification claims", () => {
+    const html = renderToStaticMarkup(<SecurityPage />);
+
+    expect(html).toContain("workspace predicates and PostgreSQL row-level security");
+    expect(html).toContain("verified email");
+    expect(html).toContain("content-free by construction");
+    expect(html).toContain("is not claiming SOC 2");
+    expect(html).toContain("private vulnerability-reporting channel remain release gates");
+    expect(html).toContain("not proof that a future deployment is secure");
+  });
+
+  it("discloses the evaluation formulas, model posture, and limitations", () => {
+    const html = renderToStaticMarkup(<MethodologyPage />);
+
+    expect(html).toContain("70/15/15 train, validation, and test split");
+    expect(html).toContain("volume (18%)");
+    expect(html).toContain("risk penalty has weight 35%");
+    expect(html).toContain("Eligible correct-enough held-out tickets ÷ all held-out tickets");
+    expect(html).toContain("Projected deflection is not actual deflection");
+    expect(html).toContain("deterministic-no-model");
+    expect(html).toContain("no production provider, model");
+    expect(html).toContain("Known limitations");
+  });
+
+  it("links every release document from the global footer", () => {
+    const html = renderToStaticMarkup(<SiteFooter />);
+
+    expect(html).toContain('href="/methodology"');
+    expect(html).toContain('href="/privacy"');
+    expect(html).toContain('href="/security"');
+    expect(html).toContain('href="/acceptable-use"');
+  });
+});

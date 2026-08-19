@@ -57,7 +57,7 @@ describe("product shell", () => {
     expect(methodology).toContain("Measured");
     expect(methodology).toContain("Projected");
     expect(methodology).toContain("Heuristic");
-    expect(methodology).toContain("mandatory human-review paths");
+    expect(methodology).toContain("require human review");
     expect(sample).toContain("Start with a report you can inspect");
     expect(sample).toContain("No account, upload, model provider, or paid service");
     expect(sample).not.toContain("WP‑1.2");
