@@ -107,10 +107,19 @@ class PostgresWorkspaceRepository:
                 counts = connection.execute(
                     """
                     SELECT
-                      (SELECT count(*) FROM application.datasets WHERE deleted_at IS NULL)
+                      (
+                        SELECT count(*)
+                        FROM application.datasets
+                        WHERE workspace_id = %s AND deleted_at IS NULL
+                      )
                         AS dataset_count,
-                      (SELECT count(*) FROM application.evaluation_runs) AS run_count
-                    """
+                      (
+                        SELECT count(*)
+                        FROM application.evaluation_runs
+                        WHERE workspace_id = %s
+                      ) AS run_count
+                    """,
+                    (workspace_id, workspace_id),
                 ).fetchone()
             if counts is None:
                 raise RuntimeError("Workspace counts did not return a record")

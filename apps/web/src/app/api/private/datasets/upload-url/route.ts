@@ -9,5 +9,6 @@ export async function POST(request: Request): Promise<Response> {
     body: await request.text(),
     idempotencyKey,
     method: "POST",
+    requireVerifiedEmail: true,
   });
 }

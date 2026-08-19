@@ -1,4 +1,5 @@
 import { isSampleEvaluationReport, type SampleEvaluationReport } from "@resolvelab/contracts";
+import { headers } from "next/headers";
 
 import { withServerSpan } from "./telemetry";
 
@@ -16,16 +17,38 @@ export async function runSampleEvaluation(): Promise<SampleEvaluationResult> {
 
 async function runSampleEvaluationRequest(): Promise<SampleEvaluationResult> {
   const apiBaseUrl = process.env.RESOLVELAB_API_BASE_URL ?? "http://127.0.0.1:8000";
+  const outboundHeaders = new Headers({ "content-type": "application/json" });
+  try {
+    const requestHeaders = await headers();
+    const forwardedFor = requestHeaders.get("x-forwarded-for");
+    if (forwardedFor && forwardedFor.length <= 256) {
+      outboundHeaders.set("X-Forwarded-For", forwardedFor);
+    }
+  } catch {
+    // Unit callers have no Next.js request context; the API uses its observed address.
+  }
 
   try {
     const response = await fetch(`${apiBaseUrl}/api/v1/sample/runs`, {
       body: "{}",
       cache: "no-store",
-      headers: { "content-type": "application/json" },
+      headers: outboundHeaders,
       method: "POST",
       signal: AbortSignal.timeout(8_000),
     });
     if (!response.ok) {
+      if (response.status === 429) {
+        return {
+          status: "failed",
+          message: "The public sample has reached a safety limit. Wait, then retry.",
+        };
+      }
+      if (response.status === 503) {
+        return {
+          status: "failed",
+          message: "The public sample is temporarily paused. Try again later.",
+        };
+      }
       return {
         status: "failed",
         message: "The local evaluator did not complete this sample run.",

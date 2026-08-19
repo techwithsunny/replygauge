@@ -16,6 +16,7 @@ const records = [
   "0008-evaluation-release-thresholds.md",
   "0009-cross-language-contract-conformance.md",
   "0023-idempotency-and-dead-letters.md",
+  "0031-abuse-and-cost-admission.md",
 ];
 
 const requiredSections = [

@@ -11,6 +11,7 @@ export async function forwardPrivateApi(
     readonly body?: string;
     readonly idempotencyKey?: string;
     readonly method: "DELETE" | "POST";
+    readonly requireVerifiedEmail?: boolean;
   },
 ): Promise<Response> {
   if (!isTrustedMutationRequest(request, process.env.BETTER_AUTH_URL)) {
@@ -29,6 +30,7 @@ async function forwardAuthenticatedRequest(
     readonly body?: string;
     readonly idempotencyKey?: string;
     readonly method: "DELETE" | "POST";
+    readonly requireVerifiedEmail?: boolean;
   },
 ): Promise<Response> {
   const requestHeaders = await headers();
@@ -36,6 +38,9 @@ async function forwardAuthenticatedRequest(
   const session = await auth.api.getSession({ headers: requestHeaders });
   if (!session) {
     return Response.json({ detail: "Authentication required" }, { status: 401 });
+  }
+  if (init.requireVerifiedEmail && !session.user.emailVerified) {
+    return Response.json({ detail: "Verify your email before uploading data" }, { status: 403 });
   }
 
   const access = await auth.api.getToken({ headers: requestHeaders });
@@ -50,6 +55,10 @@ async function forwardAuthenticatedRequest(
   });
   if (init.idempotencyKey) {
     outboundHeaders.set("Idempotency-Key", init.idempotencyKey);
+  }
+  const forwardedFor = requestHeaders.get("x-forwarded-for");
+  if (forwardedFor && forwardedFor.length <= 256) {
+    outboundHeaders.set("X-Forwarded-For", forwardedFor);
   }
 
   try {

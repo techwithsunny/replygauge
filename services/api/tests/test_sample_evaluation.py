@@ -1,8 +1,10 @@
 import json
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
 from httpx import ASGITransport, AsyncClient
+from resolvelab_api.config import Settings
 from resolvelab_api.evaluation import InProcessEvaluationRunner, SampleRunRequest
 from resolvelab_api.main import create_app
 
@@ -112,3 +114,37 @@ async def test_sample_run_endpoint_rejects_unsupported_or_invalid_inputs() -> No
 
     assert unsupported.status_code == 422
     assert invalid_seed.status_code == 422
+
+
+@pytest.mark.anyio
+async def test_sample_endpoint_enforces_daily_budget_and_kill_switch() -> None:
+    runner = InProcessEvaluationRunner(REPOSITORY_ROOT)
+    limited_settings = replace(
+        Settings(),
+        sample_daily_execution_limit=1,
+        sample_rate_limit_requests=10,
+    )
+    async with AsyncClient(
+        transport=ASGITransport(
+            app=create_app(settings=limited_settings, evaluation_runner=runner)
+        ),
+        base_url="http://test",
+    ) as client:
+        first = await client.post("/api/v1/sample/runs", json={})
+        exhausted = await client.post("/api/v1/sample/runs", json={"split_seed": 7})
+
+    assert first.status_code == 200
+    assert exhausted.status_code == 429
+    assert exhausted.json() == {"detail": "Public sample daily execution budget reached"}
+
+    disabled_settings = replace(Settings(), public_sample_enabled=False)
+    async with AsyncClient(
+        transport=ASGITransport(
+            app=create_app(settings=disabled_settings, evaluation_runner=runner)
+        ),
+        base_url="http://test",
+    ) as client:
+        disabled = await client.post("/api/v1/sample/runs", json={})
+
+    assert disabled.status_code == 503
+    assert disabled.json() == {"detail": "Public sample is temporarily paused"}

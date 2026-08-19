@@ -34,7 +34,17 @@ class FakeTokenVerifier:
     def verify(self, token: str) -> AuthenticatedSubject:
         if token not in {"owner-a-token", "owner-b-token"}:
             raise InvalidAccessToken
-        return AuthenticatedSubject(subject=token.removesuffix("-token"))
+        return AuthenticatedSubject(
+            subject=token.removesuffix("-token"),
+            email_verified=True,
+        )
+
+
+class UnverifiedTokenVerifier:
+    def verify(self, token: str) -> AuthenticatedSubject:
+        if token != "owner-a-token":  # noqa: S105 - synthetic test bearer fixture
+            raise InvalidAccessToken
+        return AuthenticatedSubject(subject="owner-a", email_verified=False)
 
 
 class InMemoryWorkspaceRepository:
@@ -479,6 +489,34 @@ async def test_signed_upload_and_validation_are_workspace_scoped(
     assert cross_workspace.status_code == 404
     assert cross_workspace.json() == {"detail": "Resource not found"}
     assert canary not in caplog.text
+
+
+@pytest.mark.anyio
+async def test_upload_intent_requires_verified_email_before_creating_a_record() -> None:
+    datasets = InMemoryDatasetRepository()
+    app = create_app(
+        token_verifier=UnverifiedTokenVerifier(),
+        workspace_repository=InMemoryWorkspaceRepository(),
+        dataset_repository=datasets,
+        object_store=InMemoryObjectStore(),
+    )
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        response = await client.post(
+            "/api/v1/datasets/upload-url",
+            headers={
+                "Authorization": "Bearer owner-a-token",
+                "Idempotency-Key": "synthetic-unverified-owner",
+            },
+            json={
+                "declared_size_bytes": 1_024,
+                "content_type": "text/csv",
+                "dataset_name": "Synthetic validation fixture",
+            },
+        )
+
+    assert response.status_code == 403
+    assert response.json() == {"detail": "Verify your email before uploading data"}
+    assert datasets.uploads == {}
 
 
 @pytest.mark.anyio

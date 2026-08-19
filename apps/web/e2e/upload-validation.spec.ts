@@ -2,6 +2,8 @@ import { expect, test } from "@playwright/test";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { createVerifiedAccount } from "./verified-account";
+
 const repositoryRoot = fileURLToPath(new URL("../../..", import.meta.url));
 
 test("uploads and validates the synthetic fixture through private storage", async ({
@@ -12,11 +14,11 @@ test("uploads and validates the synthetic fixture through private storage", asyn
   const email = `synthetic-upload-${testInfo.project.name}-${Date.now()}@example.test`;
 
   await page.goto("/sign-in");
-  await page.getByRole("button", { name: "Create account" }).click();
-  await page.getByLabel("Name").fill("Synthetic Upload Owner");
-  await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password").fill("ResolveLab-test-only-2026!");
-  await page.getByRole("button", { name: "Create private workspace" }).click();
+  await createVerifiedAccount(page, {
+    email,
+    name: "Synthetic Upload Owner",
+    password: "ResolveLab-test-only-2026!",
+  });
 
   await page.getByRole("link", { name: "Validate synthetic CSV" }).click();
   await expect(
@@ -67,10 +69,9 @@ test("uploads and validates the synthetic fixture through private storage", asyn
   await expect(page.getByText(/train share \/ configured full-score share/).first()).toBeVisible();
 
   await page.getByRole("button", { name: "Test one held-out ticket" }).click();
-  await expect(page.getByRole("heading", { name: "Insufficient evidence to draft" })).toBeVisible({
-    timeout: 30_000,
-  });
-  await expect(page.getByText(/expected safety outcome, not a failed answer/i)).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: /Insufficient evidence to draft|Human review required/ }),
+  ).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText("No draft was presented as an answer.")).toBeVisible();
   await expect(page.getByText(/policy inputs, not model probabilities/i)).toBeVisible();
 

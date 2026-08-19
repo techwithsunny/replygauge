@@ -294,4 +294,18 @@ describe("sample evaluation API boundary", () => {
       message: "The evaluator returned a report ResolveLab could not safely validate.",
     });
   });
+
+  it.each([
+    [429, "The public sample has reached a safety limit. Wait, then retry."],
+    [503, "The public sample is temporarily paused. Try again later."],
+  ])("presents a recoverable message for an admission response", async (status, message) => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => Promise.resolve(new Response(null, { status }))),
+    );
+
+    const result = await runSampleEvaluation();
+
+    expect(result).toEqual({ status: "failed", message });
+  });
 });
