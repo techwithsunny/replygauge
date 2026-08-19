@@ -30,6 +30,7 @@ Architecture decision records (ADRs) capture choices that are expensive to rever
 | [0022](0022-temporal-workflow-boundary.md)               | Temporal identifier-only workflow boundary          | Accepted |
 | [0023](0023-idempotency-and-dead-letters.md)             | Activity idempotency and redacted dead letters      | Accepted |
 | [0024](0024-budget-reservations-and-sample-admission.md) | Atomic budgets and public-sample admission          | Accepted |
+| [0025](0025-application-telemetry-boundary.md)           | Privacy-safe application telemetry                  | Accepted |
 
 ## Record format
 
@@ -112,6 +113,12 @@ timeout profiles, heartbeat recovery, and prompt cancellation behavior in
 WP-5.2 records transactional activity claims, result and usage uniqueness, lease recovery, redacted
 dead-letter context, and required-versus-optional terminal run states in
 [ADR-0023](0023-idempotency-and-dead-letters.md).
+
+WP-5.3 records atomic pre-dispatch reservations, run and workspace limits, idempotent settlement,
+and salted public-sample admission in [ADR-0024](0024-budget-reservations-and-sample-admission.md).
+
+WP-5.4 records the implemented SDK lifecycle, application allowlist, one-way workspace correlation,
+and collector defense-in-depth in [ADR-0025](0025-application-telemetry-boundary.md).
 
 ## Specification deviations
 

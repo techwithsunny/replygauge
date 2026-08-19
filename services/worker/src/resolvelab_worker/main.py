@@ -10,6 +10,7 @@ from types import FrameType
 from .activity_records import PostgresActivityRecordRepository
 from .health import health_payload
 from .retention import run_retention_loop
+from .telemetry import telemetry_hash_salt_from_environment
 from .temporal_activity import IdempotentStageExecutor, IdentifierStageExecutor
 from .temporal_worker import run_worker_thread
 
@@ -35,6 +36,7 @@ class HealthHandler(BaseHTTPRequestHandler):
 def run() -> None:
     """Serve liveness while Temporal and retention workers run in background threads."""
 
+    telemetry_hash_salt_from_environment(os.getenv("RESOLVELAB_ENVIRONMENT", "development"))
     host = os.getenv("RESOLVELAB_WORKER_HEALTH_HOST", "127.0.0.1")
     port = int(os.getenv("RESOLVELAB_WORKER_HEALTH_PORT", "8010"))
     server = ThreadingHTTPServer((host, port), HealthHandler)

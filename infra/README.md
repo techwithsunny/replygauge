@@ -46,4 +46,9 @@ shared across workspaces.
 
 MinIO is pinned to its final community release and is a local test dependency only. It requires no cloud account, external service, or paid licence. Its bucket is explicitly private, and local CORS permits only the normal web origin and the isolated browser-test origin. Signed browser POSTs expire after five minutes and constrain key, content type, and declared size. Its archived distribution makes it unsuitable for deployment. Maintained broader emulators and storage servers add licensing, configuration, or operational surface without improving the current behavior under test, so the local pin remains until object behavior expands. The application must use the S3-compatible boundary in [ADR-0004](../docs/adr/0004-data-location-and-retention.md); Cloudflare R2 remains the production target.
 
-The collector does not receive application telemetry yet. [ADR-0006](../docs/adr/0006-telemetry-backend.md) defines the OTLP, attribute-allowlist, and Grafana Cloud boundary for WP-5.4; production export and credentials are intentionally absent from this configuration.
+The web server, API, and worker send OTLP/HTTP to the Collector. Its local debug exporter is
+account-free and content-free; an attributes processor deletes common credential, URL, connection,
+and raw-exception fields as a second safety layer. Applications enforce the narrower allowlist in
+code before spans or metrics are created. [ADR-0006](../docs/adr/0006-telemetry-backend.md) and
+[ADR-0025](../docs/adr/0025-application-telemetry-boundary.md) define the pipeline and implemented
+privacy contract. Production export and credentials remain intentionally absent.

@@ -114,6 +114,8 @@ services:
       RESOLVELAB_DATABASE_URL: postgresql://resolvelab:resolvelab-local-only@postgres:5432/resolvelab
       RESOLVELAB_POSTGRES_HOST: postgres
       RESOLVELAB_POSTGRES_PORT: "5432"
+      RESOLVELAB_OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+      RESOLVELAB_TELEMETRY_HASH_SALT: resolvelab-local-telemetry-salt
       RESOLVELAB_S3_HOST: object-store
       RESOLVELAB_S3_PORT: "9000"
       RESOLVELAB_S3_ACCESS_KEY: resolvelab-local
@@ -158,6 +160,8 @@ services:
     environment:
       LOKY_MAX_CPU_COUNT: "8"
       RESOLVELAB_DATABASE_URL: postgresql://resolvelab:resolvelab-local-only@postgres:5432/resolvelab
+      RESOLVELAB_ENVIRONMENT: development
+      RESOLVELAB_OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
       RESOLVELAB_RETENTION_SWEEP_SECONDS: "60"
       RESOLVELAB_S3_ACCESS_KEY: resolvelab-local
       RESOLVELAB_S3_BUCKET: resolvelab-local
@@ -168,6 +172,7 @@ services:
       RESOLVELAB_TEMPORAL_ADDRESS: temporal:7233
       RESOLVELAB_TEMPORAL_NAMESPACE: default
       RESOLVELAB_TEMPORAL_TASK_QUEUE: resolvelab-evaluations-v1
+      RESOLVELAB_TELEMETRY_HASH_SALT: resolvelab-local-telemetry-salt
     healthcheck:
       test:
         [
@@ -195,6 +200,7 @@ services:
       RESOLVELAB_AUTH_DATABASE_URL: postgresql://resolvelab:resolvelab-local-only@postgres:5432/resolvelab
       RESOLVELAB_AUTH_JWT_AUDIENCE: resolvelab-api
       RESOLVELAB_ENVIRONMENT: development
+      RESOLVELAB_OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
     healthcheck:
       test:
         [

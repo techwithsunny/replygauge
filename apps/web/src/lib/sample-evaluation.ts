@@ -1,10 +1,20 @@
 import { isSampleEvaluationReport, type SampleEvaluationReport } from "@resolvelab/contracts";
 
+import { withServerSpan } from "./telemetry";
+
 export type SampleEvaluationResult =
   | { readonly status: "complete"; readonly report: SampleEvaluationReport }
   | { readonly status: "failed"; readonly message: string };
 
 export async function runSampleEvaluation(): Promise<SampleEvaluationResult> {
+  return withServerSpan(
+    "web.sample.evaluate",
+    { "http.request.method": "POST", "http.route": "/api/v1/sample/runs" },
+    runSampleEvaluationRequest,
+  );
+}
+
+async function runSampleEvaluationRequest(): Promise<SampleEvaluationResult> {
   const apiBaseUrl = process.env.RESOLVELAB_API_BASE_URL ?? "http://127.0.0.1:8000";
 
   try {

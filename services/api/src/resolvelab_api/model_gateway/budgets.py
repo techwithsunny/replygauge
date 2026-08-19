@@ -11,6 +11,7 @@ from uuid import NAMESPACE_URL, UUID, uuid5
 
 from psycopg import connect
 from psycopg.rows import dict_row
+from resolvelab_worker.telemetry import Telemetry, inert_telemetry, workspace_hash
 
 MONEY_QUANTUM = Decimal("0.000001")
 
@@ -258,10 +259,48 @@ class InMemoryBudgetLedger:
 class PostgresBudgetLedger:
     """Serialise reservations by workspace so parallel workers cannot overspend."""
 
-    def __init__(self, database_url: str) -> None:
+    def __init__(
+        self,
+        database_url: str,
+        *,
+        telemetry: Telemetry | None = None,
+        telemetry_hash_salt: str = "resolvelab-local-telemetry-salt",
+    ) -> None:
         self._database_url = database_url
+        self._telemetry = telemetry or inert_telemetry("resolvelab-api")
+        self._telemetry_hash_salt = telemetry_hash_salt
 
     def reserve(
+        self,
+        *,
+        workspace_id: UUID,
+        run_id: UUID,
+        request_fingerprint: str,
+        estimated_cost_usd: Decimal,
+        run_limit_usd: Decimal,
+        workspace_daily_limit_usd: Decimal,
+    ) -> BudgetReservation:
+        with self._telemetry.measured_span(
+            "db.budget.reserve",
+            {
+                "resolvelab.run.id": str(run_id),
+                "resolvelab.workspace.hash": workspace_hash(
+                    str(workspace_id), self._telemetry_hash_salt
+                ),
+                "db.operation.name": "budget_reserve",
+            },
+            kind="database",
+        ):
+            return self._reserve(
+                workspace_id=workspace_id,
+                run_id=run_id,
+                request_fingerprint=request_fingerprint,
+                estimated_cost_usd=estimated_cost_usd,
+                run_limit_usd=run_limit_usd,
+                workspace_daily_limit_usd=workspace_daily_limit_usd,
+            )
+
+    def _reserve(
         self,
         *,
         workspace_id: UUID,

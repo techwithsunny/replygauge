@@ -15,6 +15,7 @@ from .activity_records import (
     input_hash_for,
     safe_error_class,
 )
+from .telemetry import Telemetry, inert_telemetry, workspace_hash
 from .temporal_workflow import (
     ACTIVITY_NAME,
     EvaluationStageInput,
@@ -126,17 +127,44 @@ class IdempotentStageExecutor:
 class EvaluationActivities:
     """Register one typed activity whose stage policy is owned by the workflow."""
 
-    def __init__(self, executor: EvaluationStageExecutor) -> None:
+    def __init__(
+        self,
+        executor: EvaluationStageExecutor,
+        *,
+        telemetry: Telemetry | None = None,
+        telemetry_hash_salt: str = "resolvelab-local-telemetry-salt",
+    ) -> None:
         self._executor = executor
+        self._telemetry = telemetry or inert_telemetry("resolvelab-worker")
+        self._telemetry_hash_salt = telemetry_hash_salt
 
     @activity.defn(name=ACTIVITY_NAME)
     async def run_evaluation_stage(self, stage: EvaluationStageInput) -> EvaluationStageResult:
+        info = activity.info()
+        with self._telemetry.measured_span(
+            "temporal.activity.run_evaluation_stage",
+            {
+                "resolvelab.run.id": stage.run_id,
+                "resolvelab.workspace.hash": workspace_hash(
+                    stage.workspace_id, self._telemetry_hash_salt
+                ),
+                "temporal.activity.attempt": info.attempt,
+                "temporal.activity.name": stage.stage_name,
+                "temporal.workflow.id": info.workflow_id,
+            },
+            kind="activity",
+        ):
+            return await self._run_evaluation_stage(stage, attempt=info.attempt)
+
+    async def _run_evaluation_stage(
+        self, stage: EvaluationStageInput, *, attempt: int
+    ) -> EvaluationStageResult:
         heartbeat_details = {
             "run_id": stage.run_id,
             "stage_name": stage.stage_name,
         }
         activity.heartbeat(heartbeat_details)
-        execution = asyncio.create_task(self._executor.execute(stage, activity.info().attempt))
+        execution = asyncio.create_task(self._executor.execute(stage, attempt))
         try:
             while not execution.done():
                 done, _ = await asyncio.wait((execution,), timeout=5)
