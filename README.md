@@ -227,6 +227,7 @@ WP-5.1 adds the durable Temporal control plane and recovery tests; WP-5.2 adds t
 idempotency, usage deduplication, and redacted dead-letter records. WP-5.3 adds atomic run budgets,
 workspace daily quotas, and deterministic public-sample admission. WP-5.4 adds backend-neutral OTLP
 traces and aggregate metrics with an application allowlist and a second collector-side deletion pass.
+WP-5.5 adds a closed synthetic failure lab for all required retry, fallback, and terminal outcomes.
 The public sample still makes zero external model calls or paid-service requests.
 
 No open-source licence has been selected. All rights are reserved until the owner explicitly chooses one. The repository must remain private until its privacy, security, documentation, and release gates pass.

@@ -8,6 +8,7 @@ import type {
 import Link from "next/link";
 
 import { ArrowIcon } from "./arrow-icon";
+import { FailureLab } from "./failure-lab";
 
 const expectedMetricNames = [
   "projected_deflection",
@@ -425,6 +426,8 @@ export function SampleResults({ report }: { report: SampleEvaluationReport }) {
           </ol>
         </details>
       </section>
+
+      <FailureLab />
 
       <aside className="limitations-panel" aria-labelledby="limitations-title">
         <h2 id="limitations-title">Read this result as a baseline, not a promise.</h2>

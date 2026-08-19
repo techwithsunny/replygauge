@@ -57,6 +57,7 @@ from .evidence import (
     retrieve_evidence,
     verify_citations,
 )
+from .failure_lab import FailureLabReport, FailureScenario, run_failure_scenario
 from .health import DependencyProbe, HealthResponse, probe_dependencies
 from .held_out_evaluation import (
     DeterministicRuleReplyJudge,
@@ -330,6 +331,16 @@ def create_app(
             ) from error
         response.headers["X-ResolveLab-Sample-Cache"] = "hit" if result.cached else "miss"
         return result.report
+
+    @app.post(
+        "/api/v1/sample/failure-scenarios/{scenario}",
+        response_model=FailureLabReport,
+        status_code=status.HTTP_200_OK,
+        tags=["evaluation"],
+        summary="Run a deterministic synthetic failure scenario",
+    )
+    def create_failure_scenario(scenario: FailureScenario) -> FailureLabReport:
+        return run_failure_scenario(scenario)
 
     @app.get(
         "/api/v1/workspaces/current",
