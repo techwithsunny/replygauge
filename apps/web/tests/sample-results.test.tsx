@@ -187,6 +187,8 @@ describe("sample results dashboard", () => {
     expect(html.match(/Mandatory human review/g)?.length).toBe(2);
     expect(html).toContain("Load Fixture");
     expect(html).toContain("7 deterministic steps · no ticket text");
+    expect(html).toContain("Take the evidence forward");
+    expect(html).toContain("No export prepared yet");
     expect(html).not.toContain("raw_ticket_text");
   });
 

@@ -132,6 +132,10 @@ WP-6.2 records the closed n8n node allowlist, disabled manual-only template, pla
 boundary, and network-isolated import round trip against an immutable image digest in
 [ADR-0028](0028-disabled-n8n-template-boundary.md).
 
+WP-6.3 records the public sample's fifteen-minute, non-persisted review window, strict delivery
+contract, explicit download action, and deferred private-export lifecycle in
+[ADR-0029](0029-ephemeral-export-review-flow.md).
+
 ## Specification deviations
 
 There is one historical, time-bounded implementation-sequencing deviation:

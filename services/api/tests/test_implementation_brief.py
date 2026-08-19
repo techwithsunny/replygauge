@@ -105,7 +105,9 @@ async def test_sample_brief_endpoint_matches_the_results_contract() -> None:
     assert export.headers["x-resolvelab-sample-cache"] == "hit"
     payload = export.json()
     assert payload["run_id"] == results.json()["run"]["run_id"]
+    assert payload["export_type"] == "markdown_brief"
+    assert payload["requires_review"] is True
     assert payload["content_type"] == "text/markdown; charset=utf-8"
     for metric in results.json()["metrics"]:
-        assert f"`{metric['name']}`" in payload["markdown"]
-        assert f"| {json.dumps(metric['value'])} | `{metric['unit']}` |" in payload["markdown"]
+        assert f"`{metric['name']}`" in payload["content"]
+        assert f"| {json.dumps(metric['value'])} | `{metric['unit']}` |" in payload["content"]

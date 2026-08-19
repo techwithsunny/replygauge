@@ -99,5 +99,6 @@ async def test_sample_n8n_export_endpoint_uses_the_sample_results_contract() -> 
     assert export.headers["x-resolvelab-sample-cache"] == "hit"
     payload = export.json()
     assert payload["run_id"] == results.json()["run"]["run_id"]
-    assert payload["target"] == "n8n@2.33.1"
-    assert json.loads(payload["workflow_json"])["active"] is False
+    assert payload["export_type"] == "n8n_template"
+    assert payload["requires_review"] is True
+    assert json.loads(payload["content"])["active"] is False

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-08-17T19:20:48Z",
+  "generatedAt": "2026-08-18T19:25:51Z",
   "title": "Design System: ResolveLab Web",
   "extensions": {
     "colorMeta": {
@@ -463,12 +463,12 @@
       "css": ".ds-tag-candidate{display:inline-flex;width:fit-content;align-items:center;padding:5px 8px;border:1px solid currentColor;color:var(--accent,#0c6347);background:var(--accent-soft,#dcebe3);font:780 .68rem/1.2 Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,\"Segoe UI\",sans-serif;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap}"
     },
     {
-      "name": "Review Tag",
-      "kind": "chip",
-      "refersTo": "tag-review",
-      "description": "An explicit mandatory-human-review state.",
-      "html": "<span class=\"ds-tag-review\">Human review</span>",
-      "css": ".ds-tag-review{display:inline-flex;width:fit-content;align-items:center;padding:5px 8px;border:1px solid currentColor;color:var(--review,#855314);background:var(--review-soft,#f4e6cf);font:780 .68rem/1.2 Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,\"Segoe UI\",sans-serif;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap}"
+      "name": "Export Review Workbench",
+      "kind": "custom",
+      "refersTo": "export-review-workbench",
+      "description": "A connected artifact preview and verification register that keeps warnings and evidence ahead of the sole download action.",
+      "html": "<section class=\"ds-export-review\" aria-labelledby=\"ds-export-title\"><header class=\"ds-export-head\"><span>Ready for review</span><h3 id=\"ds-export-title\">implementation-brief.md</h3><p>Template v1 · expires 2026-08-19 10:00 UTC</p></header><div class=\"ds-export-warning\" role=\"note\"><strong>Review required before use</strong><ul><li>Aggregate synthetic evidence only.</li><li>Confirm assumptions before implementation.</li></ul></div><div class=\"ds-export-grid\"><article class=\"ds-export-preview\"><header><h4>Artifact preview</h4><span>text/markdown</span></header><pre># Implementation brief\n\nRun: sample-01\nBoundary: aggregate only</pre></article><aside class=\"ds-export-verification\"><h4>Verify and set up</h4><dl><div><dt>Run</dt><dd>sample-01</dd></div><div><dt>Expiry</dt><dd>10:00 UTC</dd></div></dl><div class=\"ds-export-checksum\"><span>SHA-256 checksum</span><code>9d8565c7…f4a091</code><button type=\"button\">Copy checksum</button></div><ol><li>Review the warnings and artifact.</li><li>Verify the checksum after download.</li></ol></aside></div><footer class=\"ds-export-action\"><div><strong>When your review is complete</strong><span>Confirm the evidence and setup above.</span></div><button type=\"button\">Download file</button></footer></section>",
+      "css": ".ds-export-review{border:1px solid var(--line-strong,#8e9992);color:var(--ink,#17211d);background:var(--panel,#fcfcf8);font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,\"Segoe UI\",sans-serif}.ds-export-review h3,.ds-export-review h4,.ds-export-review p{margin:0}.ds-export-head{padding:30px;border-bottom:1px solid var(--line-strong,#8e9992)}.ds-export-head>span{display:inline-flex;padding:4px 7px;border:1px solid currentColor;color:var(--accent,#0c6347);background:var(--accent-soft,#dcebe3);font-size:.66rem;font-weight:780;letter-spacing:.055em;text-transform:uppercase}.ds-export-head h3{margin-top:10px;overflow-wrap:anywhere;font-size:1.08rem}.ds-export-head p{margin-top:8px;color:var(--muted,#506159);font-size:.75rem}.ds-export-warning{display:grid;grid-template-columns:minmax(170px,.48fr) minmax(0,1.52fr);gap:28px;padding:22px 30px;border-bottom:1px solid var(--review,#855314);color:var(--review-ink,#65400f);background:var(--review-soft,#f4e6cf)}.ds-export-warning strong{font-size:.82rem}.ds-export-warning ul{display:grid;gap:7px;margin:0;padding-left:18px;font-size:.78rem;line-height:1.5}.ds-export-grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(300px,.7fr)}.ds-export-preview{min-width:0;padding:30px;border-right:1px solid var(--line-strong,#8e9992)}.ds-export-preview>header{display:flex;align-items:baseline;justify-content:space-between;gap:20px;margin-bottom:18px}.ds-export-preview h4,.ds-export-verification h4{font-size:.84rem}.ds-export-preview>header span{color:var(--muted,#506159);font-size:.72rem}.ds-export-preview pre{max-height:510px;margin:0;overflow:auto;padding:22px;color:var(--inverse-copy,#d7e7df);background:var(--ink,#17211d);font:400 .73rem/1.55 ui-monospace,monospace;tab-size:2;white-space:pre-wrap;overflow-wrap:anywhere}.ds-export-verification{padding:30px;background:var(--paper,#f3f3ed)}.ds-export-verification dl{margin:20px 0 0;border-top:1px solid var(--line,#c9cec7)}.ds-export-verification dl div{display:flex;justify-content:space-between;gap:18px;padding:11px 0;border-bottom:1px solid var(--line,#c9cec7);font-size:.72rem}.ds-export-verification dt{color:var(--muted,#506159)}.ds-export-verification dd{margin:0;font-weight:720;text-align:right}.ds-export-checksum{display:grid;gap:9px;margin-top:24px}.ds-export-checksum>span{color:var(--muted,#506159);font-size:.68rem;font-weight:760;letter-spacing:.055em;text-transform:uppercase}.ds-export-checksum code{overflow-wrap:anywhere;font-size:.7rem;line-height:1.5}.ds-export-checksum button{width:fit-content;min-height:28px;padding:2px 0;border:0;border-bottom:1px solid currentColor;color:var(--accent,#0c6347);background:transparent;font:720 .76rem/1.2 Inter,ui-sans-serif,system-ui,sans-serif;cursor:pointer}.ds-export-verification ol{display:grid;gap:12px;margin:28px 0 0;padding-left:20px;color:var(--muted,#506159);font-size:.76rem;line-height:1.55}.ds-export-action{display:flex;align-items:center;justify-content:space-between;gap:28px;padding:22px 30px;border-top:1px solid var(--line-strong,#8e9992)}.ds-export-action>div{display:grid;gap:5px}.ds-export-action strong{font-size:.82rem}.ds-export-action span{color:var(--muted,#506159);font-size:.75rem}.ds-export-action>button{min-height:48px;padding:12px 18px;border:1px solid transparent;color:#fff;background:var(--accent,#0c6347);font:760 .94rem/1.2 Inter,ui-sans-serif,system-ui,sans-serif;cursor:pointer}.ds-export-review button:focus-visible{outline:3px solid var(--focus,#b95f00);outline-offset:4px}@media(max-width:900px){.ds-export-grid{grid-template-columns:1fr}.ds-export-preview{border-right:0;border-bottom:1px solid var(--line-strong,#8e9992)}}@media(max-width:700px){.ds-export-head,.ds-export-preview,.ds-export-verification{padding:22px 18px}.ds-export-warning{grid-template-columns:1fr;gap:12px;padding:20px 18px}.ds-export-action{align-items:stretch;flex-direction:column;gap:16px;padding:20px 18px}.ds-export-action>button{width:100%}}"
     },
     {
       "name": "Primary Navigation",
@@ -571,6 +571,11 @@
         "name": "The Responsive Evidence Rule",
         "body": "Preserve semantic table markup, but turn each row into a bounded record with repeated labels when columns stop being legible.",
         "section": "components"
+      },
+      {
+        "name": "The Review-Before-Download Rule",
+        "body": "Warnings, artifact content, checksum, expiry, and setup instructions precede the sole explicit download action inside one connected surface; preparation and expiry must never bypass that review sequence.",
+        "section": "components"
       }
     ],
     "dos": [
@@ -581,7 +586,8 @@
       "Do stack multi-column structures and expand primary buttons to full width on small screens.",
       "Do render unavailable metrics as unavailable and switch the executive summary to non-numeric copy.",
       "Do pair every field with a visible label, relevant autocomplete metadata, and nearby help or error text.",
-      "Do keep private empty states honest and point to an action that is already safe and available."
+      "Do keep private empty states honest and point to an action that is already safe and available.",
+      "Do keep export warnings, artifact content, verification details, and the final download action connected in review order."
     ],
     "donts": [
       "Don't round buttons, tags, panels, markers, or brand geometry.",
@@ -591,7 +597,8 @@
       "Don't animate layout or content for spectacle; keep motion to brief state feedback and disable it when reduced motion is requested.",
       "Don't make metric status definitions hover-only or rely on a title tooltip for keyboard and touch access.",
       "Don't reveal account existence, private records, or backend detail in authentication and workspace errors.",
-      "Don't render disabled future controls merely to imply roadmap progress."
+      "Don't render disabled future controls merely to imply roadmap progress.",
+      "Don't download during preparation or surface a competing download control before artifact review and verification."
     ]
   }
 }
