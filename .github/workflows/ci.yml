@@ -86,7 +86,7 @@ jobs:
     name: Public and private journeys in Chromium
     needs: quality
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
 
     steps:
       - name: Check out repository
@@ -117,7 +117,7 @@ jobs:
         run: uv sync --frozen --all-packages
 
       - name: Install Chromium
-        run: pnpm --filter @resolvelab/web exec playwright install --with-deps chromium
+        run: pnpm --filter @resolvelab/web exec playwright install chromium
 
       - name: Configure ephemeral authentication
         shell: bash
