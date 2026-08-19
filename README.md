@@ -4,7 +4,7 @@ ResolveLab is an AI support-automation evaluator. It is designed to help a suppo
 
 This is a normal standalone software project. It runs from this repository with Docker Compose and is intended for conventional cloud infrastructure under its own domain.
 
-> **Current baseline — WP-3.1:** approved redacted datasets can run a deterministic category-discovery pipeline with stratified train/validation/test splits, local provider-neutral feature embeddings, dataset-scoped pgvector caching, stability diagnostics, versioned names, and representative train-only redacted evidence. Raw deletion and seven-day retention remain enforced. External model calls and production business workflows remain absent, so real customer tickets are still prohibited.
+> **Current baseline — WP-7.1:** the complete synthetic evaluation and review-first exports run locally with durable workflow, budget, failure, telemetry, privacy, and security controls. Private uploads remain synthetic-only and the repository is not production-ready until the remaining M7 release gates pass.
 
 ## Why it exists
 
@@ -29,6 +29,7 @@ The authoritative documents are [`docs/spec.md`](docs/spec.md) and [`docs/roadma
 | `infra`              | Local PostgreSQL migration, S3 setup, and OpenTelemetry configuration   |
 | `fixtures`           | Synthetic contract fixtures and reproducible 300-ticket sample data     |
 | `docs/adr`           | Accepted decisions, specification alignment, and revisit triggers       |
+| `docs/security`      | Threat model, trust-boundary review, and audit-log evidence             |
 
 ## Prerequisites
 
@@ -104,6 +105,7 @@ pnpm run typecheck
 pnpm run test
 pnpm run test:integration
 pnpm run compose:config
+pnpm run test:security
 ```
 
 Install the pinned Playwright Chromium build once, then run the first end-to-end journey:
@@ -132,6 +134,11 @@ pnpm run fixtures:generate
 The test suite verifies byte-for-byte reproduction, exact category counts, canonical schema validity, and every fake PII/secret canary location.
 
 Use `pnpm run format` to apply JavaScript/TypeScript and Python formatting. CI installs only from `pnpm-lock.yaml` and `uv.lock`.
+
+`pnpm run test:security` uses the immutable scanner image recorded in
+[`infra/security/trivy-image.txt`](infra/security/trivy-image.txt) to scan locked dependencies,
+repository secrets/configuration, and the built web, API, and worker production images. It requires
+Docker and current vulnerability-database access; high or critical findings fail the command.
 
 ## Local architecture
 
@@ -165,6 +172,9 @@ MinIO is pinned to its final community release and used only as the account-free
 
 - Only synthetic data belongs in the repository, tests, fixtures, screenshots, or logs.
 - `.env` files, uploads, provider responses, reports, and common credential formats are ignored.
+- Browser mutations are accepted only from the exact configured origin. Production authentication
+  cookies are host-only, `HttpOnly`, `Secure`, and `SameSite=Lax`; CSP, anti-framing, MIME-sniffing,
+  referrer, permissions, opener, and HSTS headers are defined and tested in the repository.
 - Better Auth owns the `auth` schema; ResolveLab owns workspace authorization in the `application`
   schema. The API trusts only verified identity, then loads workspace ownership itself.
 - Private datasets and runs use explicit workspace predicates plus forced PostgreSQL row-level
@@ -174,7 +184,8 @@ MinIO is pinned to its final community release and used only as the account-free
   signs the request, then reads at most 10 MB through the internal storage adapter for validation.
 - Validation reports contain structure, hashes, canonical mappings, counts, and safe finding codes;
   filenames and row values do not enter application logs or report payloads. Formula-like cells are
-  flagged and the export helper prefixes them before spreadsheet use.
+  flagged and the export helper prefixes them before spreadsheet use. Oversized input is rejected
+  before parsing and compressed/archive signatures are refused rather than decompressed.
 - Privacy scanning runs behind a worker-owned interface. Presidio custom recognisers cover the
   synthetic person, email, phone, address, IP, payment, account, secret, tenant, and company/product
   patterns; deterministic fakes keep API tests fast. Only redacted rows enter PostgreSQL, and preview
@@ -210,6 +221,14 @@ MinIO is pinned to its final community release and used only as the account-free
   Settled costs reconcile with one persisted model call, while the public zero-cost sample is cached
   and rate-limited using salted client-identity hashes. Workspace telemetry correlation uses a
   separate environment-scoped salt and never emits the workspace identifier itself.
+- Model inputs use typed per-item and collection bounds and an explicit untrusted-data envelope;
+  outbound privacy, schema, evidence, risk, budget, and human-review controls remain independent of
+  the prompt. Audit records contain only workspace-scoped identifiers, hashes, versions, states, and
+  bounded lifecycle evidence. CI pins actions by commit SHA and scans source plus built containers.
+
+The current [threat model and data-flow review](docs/security/threat-model.md) and
+[audit log review](docs/security/audit-log-review.md) list implemented controls, residual risks, and
+the security work that remains release-gated.
 
 See [`infra/README.md`](infra/README.md) for local-infrastructure boundaries. WP-2.5 completes the M2
 synthetic-data exit gate, but real anonymised support exports remain prohibited until the production
@@ -234,6 +253,9 @@ WP-6.2 adds a safely disabled n8n 2.33.1 template and verifies its import/export
 network-isolated, digest-pinned container.
 WP-6.3 adds review-first previews, warnings, checksums, fifteen-minute expiry, setup guidance, and
 explicit browser downloads for both public-sample export formats.
+WP-7.1 adds explicit CSRF/CSP/cookie controls, complete private-endpoint isolation tests, bounded
+prompt and CSV handling, hardened audit evidence, a reviewed threat model, and blocking dependency,
+secret, configuration, and production-container scans.
 The public sample still makes zero external model calls or paid-service requests.
 
 No open-source licence has been selected. All rights are reserved until the owner explicitly chooses one. The repository must remain private until its privacy, security, documentation, and release gates pass.

@@ -21,10 +21,15 @@ class ModelOperation(StrEnum):
     REPLY_JUDGE = "reply_judge"
 
 
+BoundedInputLabel = Annotated[str, StringConstraints(min_length=1, max_length=256)]
+
+
 class CategoryNameInput(StrictGatewayModel):
     category_id: UUID
-    training_terms: Annotated[list[str], Field(min_length=1, max_length=30)]
-    historical_labels: Annotated[list[str], Field(max_length=20)] = Field(default_factory=list)
+    training_terms: Annotated[list[BoundedInputLabel], Field(min_length=1, max_length=30)]
+    historical_labels: Annotated[list[BoundedInputLabel], Field(max_length=20)] = Field(
+        default_factory=list
+    )
 
 
 class WorkflowCandidateInput(StrictGatewayModel):
@@ -52,7 +57,7 @@ class EvidenceReplyInput(StrictGatewayModel):
 class ReplyJudgeInput(StrictGatewayModel):
     draft: Annotated[str, StringConstraints(min_length=1, max_length=20_000)]
     reference_resolution: Annotated[str, StringConstraints(min_length=1, max_length=20_000)]
-    citation_ids: Annotated[list[str], Field(max_length=50)]
+    citation_ids: Annotated[list[BoundedInputLabel], Field(max_length=50)]
 
 
 GatewayInput = CategoryNameInput | WorkflowCandidateInput | EvidenceReplyInput | ReplyJudgeInput

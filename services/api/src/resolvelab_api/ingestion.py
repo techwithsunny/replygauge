@@ -18,6 +18,7 @@ MAXIMUM_DATA_ROWS = 5_000
 MAXIMUM_COLUMNS = 50
 MAXIMUM_CELL_CHARACTERS = 20_000
 MALFORMED_ROW_TOLERANCE = 0.01
+COMPRESSED_FILE_SIGNATURES = (b"\x1f\x8b", b"BZh", b"PK\x03\x04", b"\xfd7zXZ\x00")
 UPLOAD_FORM_LIFETIME_SECONDS = 300
 RAW_DELETE_DEADLINE_HOURS = 24
 
@@ -154,6 +155,28 @@ def validate_csv(
 ) -> ValidationResult:
     issues: list[ValidationIssue] = []
     content_hash = hashlib.sha256(payload).hexdigest()
+    if len(payload) > MAXIMUM_UPLOAD_BYTES:
+        return _terminal_report(
+            dataset_id=dataset_id,
+            payload=payload,
+            content_hash=content_hash,
+            issue=ValidationIssue(
+                code="file_too_large",
+                severity=ValidationSeverity.ERROR,
+                message=f"The CSV exceeds the {MAXIMUM_UPLOAD_BYTES}-byte limit.",
+            ),
+        )
+    if payload.startswith(COMPRESSED_FILE_SIGNATURES):
+        return _terminal_report(
+            dataset_id=dataset_id,
+            payload=payload,
+            content_hash=content_hash,
+            issue=ValidationIssue(
+                code="compressed_input_unsupported",
+                severity=ValidationSeverity.ERROR,
+                message="Compressed or archive input is not supported; upload a plain UTF-8 CSV.",
+            ),
+        )
     try:
         text = payload.decode("utf-8-sig", errors="strict")
     except UnicodeDecodeError:

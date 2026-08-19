@@ -11,7 +11,11 @@ from httpx import ASGITransport, AsyncClient
 from resolvelab_api.auth import AuthenticatedSubject, InvalidAccessToken
 from resolvelab_api.categories import CategoryAnalysisResponse
 from resolvelab_api.datasets import DatasetDeletionRecord, PrivacyApprovalRecord, UploadDataset
-from resolvelab_api.ingestion import escape_spreadsheet_formula, validate_csv
+from resolvelab_api.ingestion import (
+    MAXIMUM_UPLOAD_BYTES,
+    escape_spreadsheet_formula,
+    validate_csv,
+)
 from resolvelab_api.main import create_app
 from resolvelab_api.object_storage import (
     ObjectNotFound,
@@ -72,7 +76,9 @@ class InMemoryDatasetRepository:
         declared_size_bytes: int,
         content_type: str,
         raw_delete_due_at: datetime,
+        actor_user_id: str,
     ) -> UploadDataset:
+        assert actor_user_id in {"owner-a", "owner-b"}
         candidate = UploadDataset(
             dataset_id=dataset_id,
             workspace_id=workspace_id,
@@ -360,6 +366,29 @@ def test_csv_validator_rejects_unsafe_shapes(payload: bytes, code: str) -> None:
     assert code in {issue.code for issue in result.response.issues}
 
 
+def test_csv_validator_rejects_oversized_payload_before_parsing() -> None:
+    result = validate_csv(
+        dataset_id=UUID("30000000-0000-4000-8000-000000000003"),
+        payload=b"x" * (MAXIMUM_UPLOAD_BYTES + 1),
+        requested_mapping={},
+    )
+
+    assert result.response.status == "invalid"
+    assert [issue.code for issue in result.response.issues] == ["file_too_large"]
+
+
+@pytest.mark.parametrize("signature", [b"\x1f\x8b", b"BZh", b"PK\x03\x04", b"\xfd7zXZ\x00"])
+def test_csv_validator_rejects_compressed_or_archive_signatures(signature: bytes) -> None:
+    result = validate_csv(
+        dataset_id=UUID("30000000-0000-4000-8000-000000000003"),
+        payload=signature + b"synthetic-compressed-content",
+        requested_mapping={},
+    )
+
+    assert result.response.status == "invalid"
+    assert [issue.code for issue in result.response.issues] == ["compressed_input_unsupported"]
+
+
 @pytest.mark.parametrize(
     ("payload", "code"),
     [
@@ -621,7 +650,7 @@ async def test_privacy_scan_returns_only_redacted_examples_and_counts() -> None:
     assert sum(discovered.json()["split"].values()) == 100
     assert "train tickets only" in discovered.json()["methodology_note"]
     assert discovered.json()["categories"]
-    assert datasets.approvals[0].redaction_version == "presidio-regex-v1"
+    assert datasets.approvals[0].redaction_version == "presidio-regex-v2"
     assert objects.objects == {}
     assert cross_workspace.status_code == 404
     assert deleted.status_code == 200

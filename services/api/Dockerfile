@@ -15,7 +15,8 @@ COPY services/worker/src services/worker/src
 COPY fixtures/synthetic/v1/manifest.json fixtures/synthetic/v1/manifest.json
 COPY fixtures/synthetic/v1/tickets.csv fixtures/synthetic/v1/tickets.csv
 COPY fixtures/synthetic/v1/baseline-taxonomy.json fixtures/synthetic/v1/baseline-taxonomy.json
-RUN uv sync --frozen --no-dev --no-editable --package resolvelab-api
+RUN uv sync --frozen --no-cache --no-dev --no-editable --package resolvelab-api \
+    && rm -f /bin/uv /bin/uvx
 
 RUN groupadd --system --gid 1001 resolvelab \
     && useradd --system --uid 1001 --gid resolvelab resolvelab

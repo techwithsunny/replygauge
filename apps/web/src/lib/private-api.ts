@@ -1,9 +1,11 @@
 import { headers } from "next/headers";
 
 import { getAuth } from "./auth-config";
+import { isTrustedMutationRequest } from "./request-security";
 import { withServerSpan } from "./telemetry";
 
 export async function forwardPrivateApi(
+  request: Request,
   path: string,
   init: {
     readonly body?: string;
@@ -11,6 +13,9 @@ export async function forwardPrivateApi(
     readonly method: "DELETE" | "POST";
   },
 ): Promise<Response> {
+  if (!isTrustedMutationRequest(request, process.env.BETTER_AUTH_URL)) {
+    return Response.json({ detail: "Request origin is not allowed" }, { status: 403 });
+  }
   return withServerSpan(
     "web.private_api.forward",
     { "http.request.method": init.method, "http.route": "private_api_proxy" },

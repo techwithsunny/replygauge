@@ -12,7 +12,8 @@ COPY services/worker/pyproject.toml services/worker/pyproject.toml
 COPY packages/contracts/python/src packages/contracts/python/src
 COPY services/api/src services/api/src
 COPY services/worker/src services/worker/src
-RUN uv sync --frozen --no-dev --no-editable --package resolvelab-worker
+RUN uv sync --frozen --no-cache --no-dev --no-editable --package resolvelab-worker \
+    && rm -f /bin/uv /bin/uvx
 
 RUN groupadd --system --gid 1001 resolvelab \
     && useradd --system --uid 1001 --gid resolvelab resolvelab

@@ -73,6 +73,7 @@ export default defineConfig({
         RESOLVELAB_API_BASE_URL: `http://127.0.0.1:${apiPort}`,
         RESOLVELAB_AUTH_DATABASE_URL: databaseUrl,
         RESOLVELAB_AUTH_JWT_AUDIENCE: "resolvelab-api",
+        RESOLVELAB_BROWSER_UPLOAD_ORIGIN: "http://127.0.0.1:9000",
         RESOLVELAB_ENVIRONMENT: "test",
       },
       reuseExistingServer: !process.env.CI,

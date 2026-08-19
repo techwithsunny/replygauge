@@ -5,7 +5,7 @@ export async function POST(request: Request): Promise<Response> {
   if (!idempotencyKey) {
     return Response.json({ detail: "Idempotency-Key required" }, { status: 400 });
   }
-  return forwardPrivateApi("/api/v1/datasets/upload-url", {
+  return forwardPrivateApi(request, "/api/v1/datasets/upload-url", {
     body: await request.text(),
     idempotencyKey,
     method: "POST",

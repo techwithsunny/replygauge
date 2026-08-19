@@ -422,6 +422,7 @@ def create_app(
     )
     def create_upload_url(
         request: UploadIntentRequest,
+        subject: Annotated[AuthenticatedSubject, Depends(authenticated_subject)],
         workspace: Annotated[WorkspaceResponse, Depends(current_workspace)],
         idempotency_key: Annotated[str, Header(alias="Idempotency-Key")],
     ) -> UploadIntentResponse:
@@ -438,6 +439,7 @@ def create_app(
                 declared_size_bytes=request.declared_size_bytes,
                 content_type=request.content_type,
                 raw_delete_due_at=requested_deadline,
+                actor_user_id=subject.subject,
             )
         except ValueError as error:
             raise HTTPException(
