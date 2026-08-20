@@ -17,6 +17,7 @@ const records = [
   "0009-cross-language-contract-conformance.md",
   "0023-idempotency-and-dead-letters.md",
   "0031-abuse-and-cost-admission.md",
+  "0032-deployment-and-operations.md",
 ];
 
 const requiredSections = [

@@ -1,0 +1,18 @@
+{
+	admin off
+	email {$RESOLVELAB_TLS_CONTACT_EMAIL}
+}
+
+{$RESOLVELAB_DOMAIN} {
+	encode zstd gzip
+
+	request_body {
+		max_size 2MB
+	}
+
+	reverse_proxy web:3000 {
+		health_uri /api/health/live
+		health_interval 30s
+		health_timeout 3s
+	}
+}

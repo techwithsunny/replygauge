@@ -1,6 +1,7 @@
 import pytest
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
+from resolvelab_worker.retention import OperationalSnapshot
 from resolvelab_worker.telemetry import (
     Telemetry,
     safe_attributes,
@@ -61,4 +62,29 @@ def test_error_span_exports_only_safe_exception_class() -> None:
     assert spans[0].attributes["error.type"] == "RuntimeError"
     assert spans[0].events == ()
     assert "synthetic-canary@example.test" not in repr(spans)
+    telemetry.shutdown()
+
+
+def test_operational_metrics_accept_only_non_negative_aggregate_counts() -> None:
+    telemetry = Telemetry.create(service_name="resolvelab-test", environment="test")
+    telemetry.record_operational_snapshot(
+        OperationalSnapshot(
+            overdue_raw_objects=0,
+            deletion_failures=1,
+            pending_dead_letters=2,
+            active_runs=3,
+            cost_mismatches=0,
+        )
+    )
+
+    with pytest.raises(ValueError, match="non-negative integers"):
+        telemetry.record_operational_snapshot(
+            OperationalSnapshot(
+                overdue_raw_objects=-1,
+                deletion_failures=0,
+                pending_dead_letters=0,
+                active_runs=0,
+                cost_mismatches=0,
+            )
+        )
     telemetry.shutdown()

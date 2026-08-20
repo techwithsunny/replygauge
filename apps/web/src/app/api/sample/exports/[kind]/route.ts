@@ -1,4 +1,5 @@
 import { isSampleExportKind } from "../../../../../lib/exports";
+import { apiBaseUrl } from "../../../../../lib/service-endpoints";
 import { withServerSpan } from "../../../../../lib/telemetry";
 
 export async function POST(
@@ -14,14 +15,14 @@ export async function POST(
     "web.sample_export.forward",
     { "http.request.method": "POST", "http.route": "/api/v1/sample/exports/{kind}" },
     async () => {
-      const apiBaseUrl = process.env.RESOLVELAB_API_BASE_URL ?? "http://127.0.0.1:8000";
+      const apiEndpoint = apiBaseUrl();
       const headers = new Headers({ "content-type": "application/json" });
       const forwardedFor = request.headers.get("x-forwarded-for");
       if (forwardedFor && forwardedFor.length <= 256) {
         headers.set("X-Forwarded-For", forwardedFor);
       }
       try {
-        const response = await fetch(`${apiBaseUrl}/api/v1/sample/exports/${kind}`, {
+        const response = await fetch(`${apiEndpoint}/api/v1/sample/exports/${kind}`, {
           body: "{}",
           cache: "no-store",
           headers,

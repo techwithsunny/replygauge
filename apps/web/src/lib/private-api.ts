@@ -2,6 +2,7 @@ import { headers } from "next/headers";
 
 import { getAuth } from "./auth-config";
 import { isTrustedMutationRequest } from "./request-security";
+import { apiBaseUrl } from "./service-endpoints";
 import { withServerSpan } from "./telemetry";
 
 export async function forwardPrivateApi(
@@ -48,7 +49,7 @@ async function forwardAuthenticatedRequest(
     return Response.json({ detail: "Authentication required" }, { status: 401 });
   }
 
-  const apiBaseUrl = process.env.RESOLVELAB_API_BASE_URL ?? "http://127.0.0.1:8000";
+  const apiEndpoint = apiBaseUrl();
   const outboundHeaders = new Headers({
     Authorization: `Bearer ${access.token}`,
     "Content-Type": "application/json",
@@ -69,7 +70,7 @@ async function forwardAuthenticatedRequest(
       signal: AbortSignal.timeout(12_000),
     };
     if (init.body !== undefined) requestInit.body = init.body;
-    const response = await fetch(`${apiBaseUrl}${path}`, requestInit);
+    const response = await fetch(`${apiEndpoint}${path}`, requestInit);
     return new Response(await response.text(), {
       headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
       status: response.status,

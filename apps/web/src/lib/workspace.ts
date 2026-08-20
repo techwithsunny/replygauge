@@ -1,6 +1,7 @@
 import { headers } from "next/headers";
 
 import { getAuth } from "./auth-config";
+import { apiBaseUrl } from "./service-endpoints";
 
 export interface WorkspaceSummary {
   readonly contract_version: "1.0.0";
@@ -30,8 +31,7 @@ export async function getWorkspaceView(): Promise<WorkspaceView> {
       return workspaceFailure();
     }
 
-    const apiBaseUrl = process.env.RESOLVELAB_API_BASE_URL ?? "http://127.0.0.1:8000";
-    const response = await fetch(`${apiBaseUrl}/api/v1/workspaces/current`, {
+    const response = await fetch(`${apiBaseUrl()}/api/v1/workspaces/current`, {
       cache: "no-store",
       headers: { Authorization: `Bearer ${access.token}` },
       signal: AbortSignal.timeout(8_000),

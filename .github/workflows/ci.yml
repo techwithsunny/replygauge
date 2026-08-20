@@ -76,6 +76,11 @@ jobs:
       - name: Run integration tests
         run: pnpm run test:integration
 
+      - name: Prove a disposable backup restore
+        env:
+          BETTER_AUTH_SECRET: recovery-ci-compose-only
+        run: pnpm run test:recovery
+
       - name: Stop integration infrastructure
         if: always()
         env:

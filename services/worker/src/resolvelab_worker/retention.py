@@ -12,6 +12,8 @@ from minio import Minio
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
+from .telemetry import Telemetry
+
 
 @dataclass(frozen=True, slots=True)
 class RetentionObligation:
@@ -34,6 +36,17 @@ class SweepReport:
     completed: int
     failed: int
     alerts: tuple[RetentionAlert, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class OperationalSnapshot:
+    """Content-free aggregate state used by operations dashboards and alerts."""
+
+    overdue_raw_objects: int
+    deletion_failures: int
+    pending_dead_letters: int
+    active_runs: int
+    cost_mismatches: int
 
 
 class RetentionRepository(Protocol):
@@ -100,6 +113,7 @@ class MinioRetentionObjectStore:
             access_key=os.getenv("RESOLVELAB_S3_ACCESS_KEY", "resolvelab-local"),
             secret_key=os.getenv("RESOLVELAB_S3_SECRET_KEY", "resolvelab-local-only"),
             secure=secure,
+            region=os.getenv("RESOLVELAB_S3_REGION") or None,
         )
 
     def delete(self, object_key: str) -> None:
@@ -233,8 +247,61 @@ class PostgresRetentionRepository:
                 ),
             )
 
+    def operational_snapshot(self, *, now: datetime) -> OperationalSnapshot:
+        with psycopg.connect(self._database_url, row_factory=dict_row) as connection:
+            row = connection.execute(
+                """
+                WITH settled_costs AS (
+                  SELECT workspace_id, run_id, COALESCE(SUM(actual_cost_usd), 0) AS cost_usd
+                  FROM application.budget_reservations
+                  WHERE status = 'settled'
+                  GROUP BY workspace_id, run_id
+                )
+                SELECT
+                  (
+                    SELECT COUNT(*)
+                    FROM application.datasets
+                    WHERE deleted_at IS NULL
+                      AND raw_deleted_at IS NULL
+                      AND raw_delete_due_at < %(now)s
+                  ) AS overdue_raw_objects,
+                  (
+                    SELECT COUNT(*)
+                    FROM application.datasets
+                    WHERE deleted_at IS NULL AND deletion_last_error_code IS NOT NULL
+                  ) AS deletion_failures,
+                  (
+                    SELECT COUNT(*)
+                    FROM application.dead_letter_items
+                    WHERE status IN ('open', 'retrying')
+                  ) AS pending_dead_letters,
+                  (
+                    SELECT COUNT(*)
+                    FROM application.evaluation_runs
+                    WHERE status IN ('queued', 'running')
+                  ) AS active_runs,
+                  (
+                    SELECT COUNT(*)
+                    FROM application.evaluation_runs AS run
+                    LEFT JOIN settled_costs AS settled
+                      ON settled.workspace_id = run.workspace_id AND settled.run_id = run.id
+                    WHERE ABS(run.cost_used_usd - COALESCE(settled.cost_usd, 0)) > 0.000001
+                  ) AS cost_mismatches
+                """,
+                {"now": now},
+            ).fetchone()
+        if row is None:
+            raise RuntimeError("Operational snapshot query returned no result")
+        return OperationalSnapshot(
+            overdue_raw_objects=int(row["overdue_raw_objects"]),
+            deletion_failures=int(row["deletion_failures"]),
+            pending_dead_letters=int(row["pending_dead_letters"]),
+            active_runs=int(row["active_runs"]),
+            cost_mismatches=int(row["cost_mismatches"]),
+        )
 
-def run_retention_loop(stop: Event) -> None:
+
+def run_retention_loop(stop: Event, telemetry: Telemetry | None = None) -> None:
     interval_seconds = max(5, int(os.getenv("RESOLVELAB_RETENTION_SWEEP_SECONDS", "60")))
     repository = PostgresRetentionRepository()
     object_store = MinioRetentionObjectStore()
@@ -242,6 +309,10 @@ def run_retention_loop(stop: Event) -> None:
     while not stop.is_set():
         try:
             sweeper.sweep(now=datetime.now(UTC))
+            if telemetry is not None:
+                telemetry.record_operational_snapshot(
+                    repository.operational_snapshot(now=datetime.now(UTC))
+                )
         except Exception:
             stop.wait(min(interval_seconds, 5))
             continue

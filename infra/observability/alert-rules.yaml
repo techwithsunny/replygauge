@@ -1,0 +1,42 @@
+version: 1
+environment_label: deployment_environment_name
+rules:
+  - id: raw-deletion-overdue
+    severity: critical
+    expression: max(resolvelab_operations_overdue_raw_objects{deployment_environment_name="$environment"}) > 0
+    for: 0m
+    runbook: docs/operations/incident-response.md
+  - id: deletion-failure
+    severity: critical
+    expression: max(resolvelab_operations_deletion_failures{deployment_environment_name="$environment"}) > 0
+    for: 5m
+    runbook: docs/operations/incident-response.md
+  - id: cost-accounting-mismatch
+    severity: critical
+    expression: max(resolvelab_operations_cost_mismatches{deployment_environment_name="$environment"}) > 0
+    for: 5m
+    runbook: docs/operations/incident-response.md
+  - id: dead-letter-growth
+    severity: warning
+    expression: max(resolvelab_operations_pending_dead_letters{deployment_environment_name="$environment"}) > 5
+    for: 15m
+    runbook: docs/operations/provider-outage.md
+  - id: active-run-backlog
+    severity: warning
+    expression: max(resolvelab_operations_active_runs{deployment_environment_name="$environment"}) > 25
+    for: 15m
+    runbook: docs/operations/provider-outage.md
+  - id: model-error-rate
+    severity: warning
+    expression: sum(rate(resolvelab_model_call_count_total{deployment_environment_name="$environment",resolvelab_result_class="error"}[10m])) > 0.1
+    for: 10m
+    runbook: docs/operations/provider-outage.md
+  - id: application-error-rate
+    severity: warning
+    expression: sum(rate(http_server_request_count_total{deployment_environment_name="$environment",resolvelab_result_class="error"}[10m])) / clamp_min(sum(rate(http_server_request_count_total{deployment_environment_name="$environment"}[10m])), 0.001) > 0.05
+    for: 10m
+    runbook: docs/operations/incident-response.md
+
+# The protected GitHub Deployment smoke workflow is the independent synthetic-availability alert.
+# Copy these reviewed expressions into separate staging/production Grafana-managed rules and attach
+# the named runbook. Do not add workspace, ticket, filename, object-key, prompt, or user labels.

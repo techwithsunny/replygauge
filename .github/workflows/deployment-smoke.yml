@@ -1,0 +1,38 @@
+name: Deployment smoke
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Protected GitHub environment to verify
+        required: true
+        type: choice
+        options:
+          - staging
+          - production
+      base_url:
+        description: HTTPS origin of the deployed web service
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deployment-smoke-${{ inputs.environment }}
+  cancel-in-progress: false
+
+jobs:
+  smoke:
+    name: Synthetic post-deploy smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: ${{ inputs.environment }}
+    steps:
+      - name: Check out the deployed revision
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+
+      - name: Verify liveness and the synthetic evaluation
+        env:
+          RESOLVELAB_SMOKE_BASE_URL: ${{ inputs.base_url }}
+        run: ./infra/deployment/smoke.sh "$RESOLVELAB_SMOKE_BASE_URL"

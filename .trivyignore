@@ -1,0 +1,7 @@
+# OpenTelemetry Collector 0.159.0 includes golang.org/x/mod v0.38.0 in its binary. These module
+# download verification paths are unreachable in the runtime-only, distroless Collector image:
+# ResolveLab supplies a static config and the image contains no Go toolchain. Remove both exceptions
+# after upgrading to the first clean upstream image; they expire immediately after the scheduled
+# Collector 0.160.0 release and do not authorize staging or production deployment.
+CVE-2026-56864 exp:2026-09-01
+CVE-2026-56865 exp:2026-09-01

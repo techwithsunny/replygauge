@@ -37,6 +37,7 @@ Architecture decision records (ADRs) capture choices that are expensive to rever
 | [0029](0029-ephemeral-export-review-flow.md)             | Ephemeral review-first export delivery              | Accepted |
 | [0030](0030-public-beta-security-boundaries.md)          | Public-beta application security boundaries         | Accepted |
 | [0031](0031-abuse-and-cost-admission.md)                 | Layered abuse and cost admission                    | Accepted |
+| [0032](0032-deployment-and-operations.md)                | Deployment topology and operational release gates   | Accepted |
 
 ## Record format
 
@@ -149,6 +150,11 @@ WP-7.2 records verified-email upload admission, hashed client/workspace limits, 
 concurrent-run caps, the public daily execution ceiling, kill switch, and evidence-gated CAPTCHA
 decision in [ADR-0031](0031-abuse-and-cost-admission.md).
 
+WP-7.4 records the dedicated budget VPS, self-hosted PostgreSQL/Temporal, private external S3,
+disposable synthetic staging, immutable migration/restore controls, owner-gated manual release, and
+aggregate operational alert surface in
+[ADR-0032](0032-deployment-and-operations.md).
+
 ## Specification deviations
 
 There is one historical, time-bounded implementation-sequencing deviation:
@@ -159,4 +165,8 @@ There is one historical, time-bounded implementation-sequencing deviation:
   control flow through [ADR-0022](0022-temporal-workflow-boundary.md); the public synthetic sample stays
   intentionally in-process and account-free.
 
-The other accepted records refine the specification without changing its product or trust-boundary requirements. Local MinIO is a development-only S3-compatible adapter, not a production-hosting deviation.
+ADR-0032 deliberately supersedes ADR-0002's managed Vercel/Render/Neon/R2/Temporal Cloud targets to
+meet the owner-approved portfolio budget. The dedicated Hostinger topology preserves the private
+service, pgvector, durable-workflow, S3-compatible, and provider-neutral boundaries, but accepts a
+single-host availability tradeoff with mandatory external backups. Local MinIO is a development and
+disposable synthetic-test adapter, not production storage.

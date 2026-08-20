@@ -1,0 +1,416 @@
+name: resolvelab-production
+
+services:
+  caddy:
+    image: caddy:2.11.4-alpine
+    restart: unless-stopped
+    depends_on:
+      web:
+        condition: service_healthy
+    environment:
+      RESOLVELAB_DOMAIN: ${RESOLVELAB_DOMAIN:?Set the exact production domain}
+      RESOLVELAB_TLS_CONTACT_EMAIL: ${RESOLVELAB_TLS_CONTACT_EMAIL:?Set the TLS contact email}
+    ports:
+      - "${RESOLVELAB_HTTP_PORT:-80}:80"
+      - "${RESOLVELAB_HTTPS_PORT:-443}:443"
+      - "${RESOLVELAB_HTTPS_PORT:-443}:443/udp"
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+    mem_limit: 64m
+    cpus: 0.10
+    pids_limit: 64
+    volumes:
+      - ./infra/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-config:/config
+      - caddy-data:/data
+    networks:
+      - edge
+
+  postgres:
+    image: pgvector/pgvector:0.8.5-pg17-bookworm
+    restart: unless-stopped
+    command:
+      - postgres
+      - -c
+      - shared_buffers=256MB
+      - -c
+      - max_connections=80
+      - -c
+      - work_mem=4MB
+      - -c
+      - maintenance_work_mem=96MB
+    environment:
+      POSTGRES_DB: resolvelab
+      POSTGRES_PASSWORD: ${RESOLVELAB_POSTGRES_PASSWORD:?Set a URL-safe PostgreSQL password}
+      POSTGRES_USER: resolvelab
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U resolvelab -d resolvelab"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    mem_limit: 1024m
+    cpus: 0.40
+    pids_limit: 200
+    shm_size: 256m
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    networks:
+      - backend
+
+  temporal-database-init:
+    image: pgvector/pgvector:0.8.5-pg17-bookworm
+    profiles: [operations]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGHOST: postgres
+      PGPASSWORD: ${RESOLVELAB_POSTGRES_PASSWORD:?Set a URL-safe PostgreSQL password}
+      PGUSER: resolvelab
+    entrypoint: ["/bin/sh", "/prepare-databases.sh"]
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:size=32m,mode=1777
+    volumes:
+      - ./infra/temporal/prepare-databases.sh:/prepare-databases.sh:ro
+      - temporal-schema-state:/state
+    networks:
+      - backend
+
+  temporal-schema:
+    image: temporalio/admin-tools:1.31.2
+    profiles: [operations]
+    depends_on:
+      temporal-database-init:
+        condition: service_completed_successfully
+    environment:
+      DB_PORT: "5432"
+      POSTGRES_PWD: ${RESOLVELAB_POSTGRES_PASSWORD:?Set a URL-safe PostgreSQL password}
+      POSTGRES_SEEDS: postgres
+      POSTGRES_USER: resolvelab
+    entrypoint: ["/bin/sh", "/setup-postgres.sh"]
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:size=32m,mode=1777
+    volumes:
+      - ./infra/temporal/setup-postgres.sh:/setup-postgres.sh:ro
+      - temporal-schema-state:/state:ro
+    networks:
+      - backend
+
+  temporal:
+    image: temporalio/server:1.31.2
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      BIND_ON_IP: 0.0.0.0
+      DB: postgres12
+      DBNAME: temporal
+      DB_PORT: "5432"
+      DYNAMIC_CONFIG_FILE_PATH: config/dynamicconfig/production-sql.yaml
+      NUM_HISTORY_SHARDS: "64"
+      POSTGRES_PWD: ${RESOLVELAB_POSTGRES_PASSWORD:?Set a URL-safe PostgreSQL password}
+      POSTGRES_SEEDS: postgres
+      POSTGRES_USER: resolvelab
+      SQL_MAX_CONNS: "10"
+      SQL_MAX_IDLE_CONNS: "5"
+      SQL_VIS_MAX_CONNS: "5"
+      SQL_VIS_MAX_IDLE_CONNS: "2"
+      VISIBILITY_DBNAME: temporal_visibility
+    healthcheck:
+      test: ["CMD", "nc", "-z", "127.0.0.1", "7233"]
+      interval: 10s
+      timeout: 3s
+      retries: 18
+      start_period: 30s
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    mem_limit: 1024m
+    cpus: 0.35
+    pids_limit: 256
+    volumes:
+      - ./infra/temporal/dynamicconfig:/etc/temporal/config/dynamicconfig:ro
+    networks:
+      - backend
+
+  temporal-namespace:
+    image: temporalio/admin-tools:1.31.2
+    profiles: [operations]
+    depends_on:
+      temporal:
+        condition: service_healthy
+    environment:
+      RESOLVELAB_TEMPORAL_NAMESPACE: resolvelab-production
+      TEMPORAL_ADDRESS: temporal:7233
+    entrypoint: ["/bin/sh", "/create-namespace.sh"]
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:size=32m,mode=1777
+    volumes:
+      - ./infra/temporal/create-namespace.sh:/create-namespace.sh:ro
+    networks:
+      - backend
+
+  postgres-migrate:
+    image: pgvector/pgvector:0.8.5-pg17-bookworm
+    profiles: [operations]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGDATABASE: resolvelab
+      PGHOST: postgres
+      PGPASSWORD: ${RESOLVELAB_POSTGRES_PASSWORD:?Set a URL-safe PostgreSQL password}
+      PGUSER: resolvelab
+    entrypoint: ["/bin/sh", "/migrate.sh"]
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:size=32m,mode=1777
+    volumes:
+      - ./infra/postgres/migrate.sh:/migrate.sh:ro
+      - ./infra/postgres/migrations:/migrations:ro
+    networks:
+      - backend
+
+  backup-transfer:
+    profiles: [operations]
+    build:
+      context: .
+      dockerfile: services/api/Dockerfile
+    environment:
+      RESOLVELAB_BACKUP_S3_ACCESS_KEY: ${RESOLVELAB_BACKUP_S3_ACCESS_KEY:?Set the backup-only access key}
+      RESOLVELAB_BACKUP_S3_BUCKET: ${RESOLVELAB_BACKUP_S3_BUCKET:?Set the private backup bucket}
+      RESOLVELAB_BACKUP_S3_HOST: ${RESOLVELAB_BACKUP_S3_HOST:?Set the backup S3 endpoint host}
+      RESOLVELAB_BACKUP_S3_REGION: ${RESOLVELAB_BACKUP_S3_REGION:?Set the backup S3 region}
+      RESOLVELAB_BACKUP_S3_SECRET_KEY: ${RESOLVELAB_BACKUP_S3_SECRET_KEY:?Set the backup-only secret}
+      RESOLVELAB_BACKUP_S3_SECURE: "true"
+      RESOLVELAB_BACKUP_S3_SERVER_SIDE_ENCRYPTION: "true"
+    entrypoint: ["/workspace/.venv/bin/python", "/backup-transfer.py"]
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    volumes:
+      - ./infra/postgres/backup-transfer.py:/backup-transfer.py:ro
+    networks:
+      - backend
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.159.0
+    restart: unless-stopped
+    command: ["--config=/etc/otelcol-contrib/config.yaml"]
+    environment:
+      GRAFANA_CLOUD_API_KEY: ${GRAFANA_CLOUD_API_KEY:?Set the write-only Grafana key}
+      GRAFANA_CLOUD_INSTANCE_ID: ${GRAFANA_CLOUD_INSTANCE_ID:?Set the Grafana instance ID}
+      GRAFANA_CLOUD_OTLP_ENDPOINT: ${GRAFANA_CLOUD_OTLP_ENDPOINT:?Set the Grafana OTLP endpoint}
+      PORT: "4318"
+    healthcheck:
+      test: ["CMD", "/otelcol-contrib", "validate", "--config=/etc/otelcol-contrib/config.yaml"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 512m
+    cpus: 0.10
+    pids_limit: 96
+    volumes:
+      - ./infra/otel-collector/config.production.yaml:/etc/otelcol-contrib/config.yaml:ro
+    networks:
+      - backend
+
+  api:
+    build:
+      context: .
+      dockerfile: services/api/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      temporal:
+        condition: service_healthy
+      otel-collector:
+        condition: service_healthy
+    environment:
+      LOKY_MAX_CPU_COUNT: "2"
+      RESOLVELAB_AUTH_AUDIENCE: resolvelab-api
+      RESOLVELAB_AUTH_ISSUER: https://${RESOLVELAB_DOMAIN:?Set the exact production domain}
+      RESOLVELAB_AUTH_JWKS_URL: https://${RESOLVELAB_DOMAIN:?Set the exact production domain}/api/auth/jwks
+      RESOLVELAB_DATABASE_URL: ${RESOLVELAB_DATABASE_URL:?Set the application PostgreSQL URL}
+      RESOLVELAB_ENVIRONMENT: production
+      RESOLVELAB_OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+      RESOLVELAB_POSTGRES_HOST: postgres
+      RESOLVELAB_POSTGRES_PORT: "5432"
+      RESOLVELAB_PRIVATE_IP_RATE_LIMIT_REQUESTS: "30"
+      RESOLVELAB_PRIVATE_RATE_LIMIT_WINDOW_SECONDS: "60"
+      RESOLVELAB_PRIVATE_WORKSPACE_RATE_LIMIT_REQUESTS: "60"
+      RESOLVELAB_PUBLIC_SAMPLE_ENABLED: ${RESOLVELAB_PUBLIC_SAMPLE_ENABLED:-false}
+      RESOLVELAB_RATE_LIMIT_HASH_SALT: ${RESOLVELAB_RATE_LIMIT_HASH_SALT:?Set a rate-limit hash salt}
+      RESOLVELAB_S3_ACCESS_KEY: ${RESOLVELAB_S3_ACCESS_KEY:?Set the bucket-scoped access key}
+      RESOLVELAB_S3_BUCKET: ${RESOLVELAB_S3_BUCKET:?Set the private bucket}
+      RESOLVELAB_S3_HOST: ${RESOLVELAB_S3_HOST:?Set the private S3 endpoint host}
+      RESOLVELAB_S3_PORT: "443"
+      RESOLVELAB_S3_PUBLIC_ENDPOINT: ${RESOLVELAB_S3_PUBLIC_ENDPOINT:?Set the browser S3 endpoint host}
+      RESOLVELAB_S3_REGION: ${RESOLVELAB_S3_REGION:?Set the private S3 region}
+      RESOLVELAB_S3_SECRET_KEY: ${RESOLVELAB_S3_SECRET_KEY:?Set the bucket-scoped secret}
+      RESOLVELAB_S3_SECURE: "true"
+      RESOLVELAB_SAMPLE_DAILY_EXECUTION_LIMIT: "100"
+      RESOLVELAB_TELEMETRY_HASH_SALT: ${RESOLVELAB_TELEMETRY_HASH_SALT:?Set a telemetry hash salt}
+      RESOLVELAB_TEMPORAL_HOST: temporal
+      RESOLVELAB_TEMPORAL_PORT: "7233"
+      RESOLVELAB_TRUST_PROXY_HEADERS: "true"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "/workspace/.venv/bin/python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=2)",
+        ]
+      interval: 10s
+      timeout: 4s
+      retries: 12
+      start_period: 20s
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:size=128m,mode=1777
+    mem_limit: 640m
+    cpus: 0.25
+    pids_limit: 128
+    networks:
+      - backend
+
+  worker:
+    build:
+      context: .
+      dockerfile: services/worker/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      temporal:
+        condition: service_healthy
+      otel-collector:
+        condition: service_healthy
+    environment:
+      LOKY_MAX_CPU_COUNT: "2"
+      RESOLVELAB_DATABASE_URL: ${RESOLVELAB_DATABASE_URL:?Set the application PostgreSQL URL}
+      RESOLVELAB_ENVIRONMENT: production
+      RESOLVELAB_OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+      RESOLVELAB_RETENTION_SWEEP_SECONDS: "60"
+      RESOLVELAB_S3_ACCESS_KEY: ${RESOLVELAB_S3_ACCESS_KEY:?Set the bucket-scoped access key}
+      RESOLVELAB_S3_BUCKET: ${RESOLVELAB_S3_BUCKET:?Set the private bucket}
+      RESOLVELAB_S3_HOST: ${RESOLVELAB_S3_HOST:?Set the private S3 endpoint host}
+      RESOLVELAB_S3_PORT: "443"
+      RESOLVELAB_S3_REGION: ${RESOLVELAB_S3_REGION:?Set the private S3 region}
+      RESOLVELAB_S3_SECRET_KEY: ${RESOLVELAB_S3_SECRET_KEY:?Set the bucket-scoped secret}
+      RESOLVELAB_S3_SECURE: "true"
+      RESOLVELAB_TELEMETRY_HASH_SALT: ${RESOLVELAB_TELEMETRY_HASH_SALT:?Set a telemetry hash salt}
+      RESOLVELAB_TEMPORAL_ADDRESS: temporal:7233
+      RESOLVELAB_TEMPORAL_DEPLOYMENT: private_network
+      RESOLVELAB_TEMPORAL_NAMESPACE: resolvelab-production
+      RESOLVELAB_TEMPORAL_TASK_QUEUE: resolvelab-evaluations-v1
+      RESOLVELAB_TEMPORAL_TLS: "false"
+      RESOLVELAB_VERIFICATION_EMAIL_BEARER_TOKEN: ${RESOLVELAB_VERIFICATION_EMAIL_BEARER_TOKEN:-}
+      RESOLVELAB_VERIFICATION_EMAIL_ENDPOINT: ${RESOLVELAB_VERIFICATION_EMAIL_ENDPOINT:-}
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "/workspace/.venv/bin/python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8010/health/live', timeout=2)",
+        ]
+      interval: 10s
+      timeout: 4s
+      retries: 12
+      start_period: 20s
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:size=256m,mode=1777
+    mem_limit: 1792m
+    cpus: 0.55
+    pids_limit: 192
+    networks:
+      - backend
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      target: runner
+      args:
+        RESOLVELAB_BROWSER_UPLOAD_ORIGIN: ${RESOLVELAB_BROWSER_UPLOAD_ORIGIN:?Set the exact HTTPS upload origin}
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?Set a high-entropy authentication secret}
+      BETTER_AUTH_URL: https://${RESOLVELAB_DOMAIN:?Set the exact production domain}
+      RESOLVELAB_API_BASE_URL: http://api:8000
+      RESOLVELAB_AUTH_DATABASE_URL: ${RESOLVELAB_AUTH_DATABASE_URL:?Set the authentication PostgreSQL URL}
+      RESOLVELAB_AUTH_JWT_AUDIENCE: resolvelab-api
+      RESOLVELAB_BROWSER_UPLOAD_ORIGIN: ${RESOLVELAB_BROWSER_UPLOAD_ORIGIN:?Set the exact HTTPS upload origin}
+      RESOLVELAB_ENVIRONMENT: production
+      RESOLVELAB_OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+      RESOLVELAB_VERIFICATION_EMAIL_BEARER_TOKEN: ${RESOLVELAB_VERIFICATION_EMAIL_BEARER_TOKEN:-}
+      RESOLVELAB_VERIFICATION_EMAIL_ENDPOINT: ${RESOLVELAB_VERIFICATION_EMAIL_ENDPOINT:-}
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/api/health/live').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 4s
+      retries: 18
+      start_period: 30s
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    mem_limit: 512m
+    cpus: 0.20
+    pids_limit: 128
+    networks:
+      - edge
+      - backend
+
+networks:
+  edge:
+  backend:
+
+volumes:
+  caddy-config:
+  caddy-data:
+  postgres-data:
+  temporal-schema-state:

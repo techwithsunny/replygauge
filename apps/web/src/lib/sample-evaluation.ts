@@ -2,6 +2,7 @@ import { isSampleEvaluationReport, type SampleEvaluationReport } from "@resolvel
 import { headers } from "next/headers";
 
 import { withServerSpan } from "./telemetry";
+import { apiBaseUrl } from "./service-endpoints";
 
 export type SampleEvaluationResult =
   | { readonly status: "complete"; readonly report: SampleEvaluationReport }
@@ -16,7 +17,7 @@ export async function runSampleEvaluation(): Promise<SampleEvaluationResult> {
 }
 
 async function runSampleEvaluationRequest(): Promise<SampleEvaluationResult> {
-  const apiBaseUrl = process.env.RESOLVELAB_API_BASE_URL ?? "http://127.0.0.1:8000";
+  const apiEndpoint = apiBaseUrl();
   const outboundHeaders = new Headers({ "content-type": "application/json" });
   try {
     const requestHeaders = await headers();
@@ -29,7 +30,7 @@ async function runSampleEvaluationRequest(): Promise<SampleEvaluationResult> {
   }
 
   try {
-    const response = await fetch(`${apiBaseUrl}/api/v1/sample/runs`, {
+    const response = await fetch(`${apiEndpoint}/api/v1/sample/runs`, {
       body: "{}",
       cache: "no-store",
       headers: outboundHeaders,

@@ -60,12 +60,14 @@ class MinioObjectStore:
             access_key=settings.s3_access_key,
             secret_key=settings.s3_secret_key,
             secure=settings.s3_secure,
+            region=settings.s3_region,
         )
         self._public = Minio(
             settings.s3_public_endpoint,
             access_key=settings.s3_access_key,
             secret_key=settings.s3_secret_key,
             secure=settings.s3_secure,
+            region=settings.s3_region,
         )
         scheme = "https" if settings.s3_secure else "http"
         self._upload_url = f"{scheme}://{settings.s3_public_endpoint}/{self._bucket}"

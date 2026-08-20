@@ -17,6 +17,8 @@ EXPOSE 3000
 CMD ["pnpm", "--filter", "@resolvelab/web", "dev"]
 
 FROM development AS builder
+ARG RESOLVELAB_BROWSER_UPLOAD_ORIGIN
+ENV RESOLVELAB_BROWSER_UPLOAD_ORIGIN=$RESOLVELAB_BROWSER_UPLOAD_ORIGIN
 RUN pnpm --filter @resolvelab/web build
 
 FROM node:24.18.1-bookworm-slim AS runner

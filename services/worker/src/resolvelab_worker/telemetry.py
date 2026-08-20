@@ -10,7 +10,7 @@ from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
 from time import monotonic
-from typing import Final
+from typing import Final, Protocol
 
 from opentelemetry.exporter.otlp.proto.http.metric_exporter import OTLPMetricExporter
 from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
@@ -52,6 +52,31 @@ ALLOWED_ATTRIBUTES: Final[frozenset[str]] = frozenset(
     }
 )
 _SAFE_NAME = re.compile(r"^[a-zA-Z0-9_.:/{}-]{1,160}$")
+
+
+class OperationalMetrics(Protocol):
+    """Aggregate-only state accepted by the operations metrics boundary."""
+
+    @property
+    def overdue_raw_objects(self) -> int: ...
+
+    @property
+    def deletion_failures(self) -> int: ...
+
+    @property
+    def pending_dead_letters(self) -> int: ...
+
+    @property
+    def active_runs(self) -> int: ...
+
+    @property
+    def cost_mismatches(self) -> int: ...
+
+
+class WritableGauge(Protocol):
+    """Small public surface used from OpenTelemetry's synchronous gauge."""
+
+    def set(self, amount: int) -> None: ...
 
 
 def workspace_hash(workspace_id: str, salt: str) -> str:
@@ -108,6 +133,11 @@ class Telemetry:
     _storage_duration: Histogram
     _database_count: Counter
     _database_duration: Histogram
+    _overdue_raw_objects: WritableGauge
+    _deletion_failures: WritableGauge
+    _pending_dead_letters: WritableGauge
+    _active_runs: WritableGauge
+    _cost_mismatches: WritableGauge
 
     @classmethod
     def create(
@@ -120,6 +150,7 @@ class Telemetry:
         span_exporter: object | None = None,
         metric_reader: object | None = None,
     ) -> Telemetry:
+        exporter_endpoint = _http_endpoint(endpoint) if endpoint else None
         resource = Resource.create(
             safe_attributes(
                 {
@@ -132,18 +163,18 @@ class Telemetry:
         tracer_provider = TracerProvider(resource=resource)
         if span_exporter is not None:
             tracer_provider.add_span_processor(BatchSpanProcessor(span_exporter))  # type: ignore[arg-type]
-        elif endpoint:
+        elif exporter_endpoint:
             tracer_provider.add_span_processor(
-                BatchSpanProcessor(OTLPSpanExporter(endpoint=f"{endpoint.rstrip('/')}/v1/traces"))
+                BatchSpanProcessor(OTLPSpanExporter(endpoint=f"{exporter_endpoint}/v1/traces"))
             )
 
         readers = []
         if metric_reader is not None:
             readers.append(metric_reader)
-        elif endpoint:
+        elif exporter_endpoint:
             readers.append(
                 PeriodicExportingMetricReader(
-                    OTLPMetricExporter(endpoint=f"{endpoint.rstrip('/')}/v1/metrics")
+                    OTLPMetricExporter(endpoint=f"{exporter_endpoint}/v1/metrics")
                 )
             )
         meter_provider = MeterProvider(resource=resource, metric_readers=readers)  # type: ignore[arg-type]
@@ -174,7 +205,35 @@ class Telemetry:
             _database_duration=meter.create_histogram(
                 "resolvelab.database.operation.duration", unit="ms"
             ),
+            _overdue_raw_objects=meter.create_gauge(
+                "resolvelab.operations.overdue_raw_objects", unit="{object}"
+            ),
+            _deletion_failures=meter.create_gauge(
+                "resolvelab.operations.deletion_failures", unit="{failure}"
+            ),
+            _pending_dead_letters=meter.create_gauge(
+                "resolvelab.operations.pending_dead_letters", unit="{item}"
+            ),
+            _active_runs=meter.create_gauge("resolvelab.operations.active_runs", unit="{run}"),
+            _cost_mismatches=meter.create_gauge(
+                "resolvelab.operations.cost_mismatches", unit="{record}"
+            ),
         )
+
+    def record_operational_snapshot(self, snapshot: OperationalMetrics) -> None:
+        """Record content-free aggregate operations state without workspace labels."""
+
+        values = (
+            (self._overdue_raw_objects, snapshot.overdue_raw_objects),
+            (self._deletion_failures, snapshot.deletion_failures),
+            (self._pending_dead_letters, snapshot.pending_dead_letters),
+            (self._active_runs, snapshot.active_runs),
+            (self._cost_mismatches, snapshot.cost_mismatches),
+        )
+        for gauge, value in values:
+            if not isinstance(value, int) or value < 0:
+                raise ValueError("Operational metrics must be non-negative integers")
+            gauge.set(value)
 
     @contextmanager
     def span(self, name: str, attributes: Mapping[str, AttributeValue | None]) -> Iterator[Span]:
@@ -252,3 +311,14 @@ def inert_telemetry(service_name: str) -> Telemetry:
     """Create a local SDK instance with no network exporter."""
 
     return Telemetry.create(service_name=service_name, environment="test")
+
+
+def _http_endpoint(value: str) -> str:
+    candidate = value.strip()
+    if not candidate:
+        raise ValueError("Telemetry endpoint must not be empty")
+    if "://" not in candidate:
+        candidate = f"http://{candidate}"
+    if not candidate.startswith(("http://", "https://")):
+        raise ValueError("Telemetry endpoint must use HTTP or HTTPS")
+    return candidate.rstrip("/")
