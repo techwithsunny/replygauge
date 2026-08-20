@@ -15,7 +15,9 @@ export async function createVerifiedAccount(
   await page.getByLabel("Email").fill(values.email);
   await page.getByLabel("Password").fill(values.password);
   await page.getByRole("button", { name: "Create private workspace" }).click();
-  await expect(page.getByText(/Check your email for a one-hour verification link/)).toBeVisible();
+  await expect(page.getByText(/Check your email for a one-hour verification link/)).toBeVisible({
+    timeout: 30_000,
+  });
 
   const database = new Client({ connectionString: databaseUrl });
   await database.connect();

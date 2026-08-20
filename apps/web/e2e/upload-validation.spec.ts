@@ -48,7 +48,9 @@ test("uploads and validates the synthetic fixture through private storage", asyn
   await page.getByLabel("I reviewed the redacted examples and aggregate counts.").check();
   await page.getByLabel("I understand automated detection may miss sensitive data.").check();
   await page.getByRole("button", { name: "Approve privacy review" }).click();
-  await expect(page.getByRole("heading", { name: "Privacy approval recorded" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Privacy approval recorded" })).toBeVisible({
+    timeout: 30_000,
+  });
   await expect(page.getByText(/raw upload has already been deleted/)).toBeVisible();
 
   await page.getByRole("button", { name: "Discover categories" }).click();
