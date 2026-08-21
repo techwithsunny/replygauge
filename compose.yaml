@@ -49,6 +49,23 @@ services:
       - ./infra/postgres/prepare-e2e.sh:/prepare-e2e.sh:ro
       - ./infra/postgres/migrations:/migrations:ro
 
+  postgres-restore-drill:
+    image: pgvector/pgvector:0.8.5-pg17-bookworm
+    profiles: [test]
+    depends_on:
+      postgres-migrate:
+        condition: service_completed_successfully
+    environment:
+      PGDATABASE: postgres
+      PGHOST: postgres
+      PGPASSWORD: resolvelab-local-only
+      PGUSER: resolvelab
+      RESOLVELAB_RESTORE_SOURCE_DATABASE: resolvelab
+      RESOLVELAB_RESTORE_TARGET_DATABASE: resolvelab_restore_drill
+    entrypoint: ["/bin/sh", "/restore-drill.sh"]
+    volumes:
+      - ./infra/postgres/restore-drill.sh:/restore-drill.sh:ro
+
   temporal:
     image: temporalio/temporal:1.8.1
     command: ["server", "start-dev", "--ip", "0.0.0.0"]
@@ -92,7 +109,7 @@ services:
         && mc anonymous set none local/resolvelab-local
 
   otel-collector:
-    image: otel/opentelemetry-collector-contrib:0.158.0
+    image: otel/opentelemetry-collector-contrib:0.159.0
     command: ["--config=/etc/otelcol-contrib/config.yaml"]
     ports:
       - "${RESOLVELAB_OTLP_GRPC_PORT:-4317}:4317"

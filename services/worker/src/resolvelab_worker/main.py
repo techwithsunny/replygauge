@@ -10,7 +10,7 @@ from types import FrameType
 from .activity_records import PostgresActivityRecordRepository
 from .health import health_payload
 from .retention import run_retention_loop
-from .telemetry import telemetry_hash_salt_from_environment
+from .telemetry import Telemetry, telemetry_hash_salt_from_environment
 from .temporal_activity import IdempotentStageExecutor, IdentifierStageExecutor
 from .temporal_worker import run_worker_thread
 
@@ -36,14 +36,20 @@ class HealthHandler(BaseHTTPRequestHandler):
 def run() -> None:
     """Serve liveness while Temporal and retention workers run in background threads."""
 
-    telemetry_hash_salt_from_environment(os.getenv("RESOLVELAB_ENVIRONMENT", "development"))
+    environment = os.getenv("RESOLVELAB_ENVIRONMENT", "development")
+    telemetry_hash_salt_from_environment(environment)
+    telemetry = Telemetry.create(
+        service_name="resolvelab-worker",
+        environment=environment,
+        endpoint=os.getenv("RESOLVELAB_OTEL_EXPORTER_OTLP_ENDPOINT") or None,
+    )
     host = os.getenv("RESOLVELAB_WORKER_HEALTH_HOST", "127.0.0.1")
     port = int(os.getenv("RESOLVELAB_WORKER_HEALTH_PORT", "8010"))
     server = ThreadingHTTPServer((host, port), HealthHandler)
     retention_stop = threading.Event()
     retention_thread = threading.Thread(
         target=run_retention_loop,
-        args=(retention_stop,),
+        args=(retention_stop, telemetry),
         daemon=True,
         name="retention-sweeper",
     )
@@ -59,6 +65,7 @@ def run() -> None:
         args=(
             retention_stop,
             IdempotentStageExecutor(activity_records, IdentifierStageExecutor()),
+            telemetry,
         ),
         daemon=True,
         name="temporal-evaluation-worker",
@@ -76,6 +83,7 @@ def run() -> None:
     retention_thread.join(timeout=5)
     temporal_thread.join(timeout=15)
     activity_records.close()
+    telemetry.shutdown()
 
 
 if __name__ == "__main__":

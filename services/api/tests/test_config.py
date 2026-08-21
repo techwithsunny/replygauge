@@ -29,3 +29,13 @@ def test_invalid_kill_switch_value_fails_closed(monkeypatch: pytest.MonkeyPatch)
 
     with pytest.raises(ValueError, match="must be true or false"):
         Settings.from_environment()
+
+
+def test_s3_region_is_optional_locally_and_configurable_for_managed_storage(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("RESOLVELAB_S3_REGION", raising=False)
+    assert Settings.from_environment().s3_region is None
+
+    monkeypatch.setenv("RESOLVELAB_S3_REGION", "eu-central-1")
+    assert Settings.from_environment().s3_region == "eu-central-1"

@@ -19,10 +19,12 @@
     "format:check": "pnpm exec prettier --check . && uv run --locked ruff format --check .",
     "lint": "pnpm --recursive --if-present run lint && uv run --locked ruff check .",
     "test": "pnpm run test:docs && pnpm --recursive --if-present run test && uv run --locked pytest -m 'not integration'",
-    "test:docs": "node --test tests/adr.test.mjs",
+    "test:docs": "node --test tests/*.test.mjs",
     "test:e2e": "pnpm --filter @resolvelab/web test:e2e",
     "test:integration": "uv run --locked pytest -m integration",
     "test:n8n-import": "./infra/n8n/test-import.sh",
+    "test:recovery": "docker compose --profile test run --rm postgres-restore-drill",
+    "test:deployment:resources": "./infra/deployment/resource-smoke.sh",
     "test:security": "./infra/security/scan.sh all",
     "typecheck": "pnpm --recursive --if-present run typecheck && uv run --locked mypy fixtures/synthetic packages/contracts/python/src services/api/src services/worker/src"
   },

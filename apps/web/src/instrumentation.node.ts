@@ -21,11 +21,12 @@ const endpoint = process.env.RESOLVELAB_OTEL_EXPORTER_OTLP_ENDPOINT;
 const runtime = globalThis as typeof globalThis & { __resolvelabTelemetry?: NodeSDK };
 
 if (endpoint && !runtime.__resolvelabTelemetry) {
+  const exporterEndpoint = endpoint.includes("://") ? endpoint : `http://${endpoint}`;
   const sdk = new NodeSDK({
     autoDetectResources: false,
     serviceName: "resolvelab-web",
     traceExporter: new ResolveLabTraceExporter({
-      url: `${endpoint.replace(/\/$/, "")}/v1/traces`,
+      url: `${exporterEndpoint.replace(/\/$/, "")}/v1/traces`,
     }),
   });
   sdk.start();

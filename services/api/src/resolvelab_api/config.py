@@ -21,6 +21,7 @@ class Settings:
     s3_secret_key: str = "resolvelab-local-only"  # noqa: S105 - isolated Compose fixture
     s3_bucket: str = "resolvelab-local"
     s3_public_endpoint: str = "localhost:9000"
+    s3_region: str | None = None
     s3_secure: bool = False
     temporal_host: str = "temporal"
     temporal_port: int = 7233
@@ -70,6 +71,7 @@ class Settings:
             s3_secret_key=os.getenv("RESOLVELAB_S3_SECRET_KEY", "resolvelab-local-only"),
             s3_bucket=os.getenv("RESOLVELAB_S3_BUCKET", "resolvelab-local"),
             s3_public_endpoint=os.getenv("RESOLVELAB_S3_PUBLIC_ENDPOINT", "localhost:9000"),
+            s3_region=os.getenv("RESOLVELAB_S3_REGION") or None,
             s3_secure=_boolean("RESOLVELAB_S3_SECURE", False),
             temporal_host=os.getenv("RESOLVELAB_TEMPORAL_HOST", "temporal"),
             temporal_port=_port("RESOLVELAB_TEMPORAL_PORT", 7233),

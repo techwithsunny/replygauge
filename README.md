@@ -4,7 +4,11 @@ ResolveLab is an AI support-automation evaluator. It is designed to help a suppo
 
 This is a normal standalone software project. It runs from this repository with Docker Compose and is intended for conventional cloud infrastructure under its own domain.
 
-> **Current baseline — WP-7.2:** the complete synthetic evaluation and review-first exports run locally with durable workflow, budget, failure, telemetry, privacy, security, and abuse controls. Private uploads remain synthetic-only and the repository is not production-ready until the remaining M7 release gates pass.
+> **Current baseline — WP-7.4:** the complete synthetic evaluation and review-first exports run
+> locally with durable workflow, budget, failure, telemetry, privacy, security, and abuse controls.
+> Deployment manifests, recovery proof, dashboards, alerts, smoke checks, and incident runbooks are
+> versioned, but no cloud resource has been provisioned and the remaining M7 release gates still
+> block production.
 
 ## Why it exists
 
@@ -30,6 +34,7 @@ The authoritative documents are [`docs/spec.md`](docs/spec.md) and [`docs/roadma
 | `fixtures`           | Synthetic contract fixtures and reproducible 300-ticket sample data     |
 | `docs/adr`           | Accepted decisions, specification alignment, and revisit triggers       |
 | `docs/security`      | Threat model, trust-boundary review, and audit-log evidence             |
+| `docs/operations`    | Deployment, rollback, recovery, incident, and outage runbooks           |
 
 ## Prerequisites
 
@@ -115,6 +120,7 @@ pnpm run lint
 pnpm run typecheck
 pnpm run test
 pnpm run test:integration
+pnpm run test:recovery
 pnpm run compose:config
 pnpm run test:security
 ```
@@ -150,6 +156,9 @@ Use `pnpm run format` to apply JavaScript/TypeScript and Python formatting. CI i
 [`infra/security/trivy-image.txt`](infra/security/trivy-image.txt) to scan locked dependencies,
 repository secrets/configuration, and the built web, API, and worker production images. It requires
 Docker and current vulnerability-database access; high or critical findings fail the command.
+Narrow, expiring upstream exceptions are disclosed in
+[`docs/security/vulnerability-exceptions.md`](docs/security/vulnerability-exceptions.md); an active
+exception may impose a stricter deployment block than the scanner exit code alone.
 
 ## Local architecture
 
@@ -177,7 +186,12 @@ deterministic and in-process so it needs no background infrastructure. PostgreSQ
 with pgvector enabled for application state. [ADR-0022](docs/adr/0022-temporal-workflow-boundary.md)
 records the workflow, retry, timeout, heartbeat, cancellation, and recovery boundary.
 
-MinIO is pinned to its final community release and used only as the account-free local S3 service. Its archived upstream distribution makes it unsuitable for production; production remains targeted at Cloudflare R2 through an internal S3-compatible boundary. [ADR-0002](docs/adr/0002-hosting-and-environments.md) and [ADR-0004](docs/adr/0004-data-location-and-retention.md) define that boundary and its revisit conditions.
+MinIO is pinned to its final community release and used only by account-free local and disposable
+synthetic tests. Its archived upstream distribution makes it unsuitable for production. Production
+uses a private external S3-compatible bucket whose provider must support ResolveLab's exact-key,
+content-type, and byte-range browser POST policy. The application remains behind its S3-compatible
+boundary; [ADR-0032](docs/adr/0032-deployment-and-operations.md) records the decision and revisit
+conditions.
 
 ## Security, privacy, and failure boundaries
 
@@ -252,7 +266,16 @@ security, workflow-recovery, privacy-documentation, and release gates pass.
 
 ## Production direction
 
-The deployment targets and alternatives are recorded in [ADR-0002](docs/adr/0002-hosting-and-environments.md). They remain design targets, not provisioned resources. No account, paid plan, domain, or API may be created without explicit owner approval and an expected-cost review.
+The reviewed budget topology is recorded in
+[ADR-0032](docs/adr/0032-deployment-and-operations.md): a separate EU-region Hostinger KVM 2-class VPS
+running Caddy, web, private API, worker, PostgreSQL/pgvector, Temporal, and the Collector; private
+external EU S3-compatible object/backup storage; and Grafana Cloud's free tier. The active n8n VPS is
+explicitly outside scope. Purchase is conditional on the full synthetic 2 vCPU/8 GiB resource test. The
+manifests and procedures are deployment inputs, not proof that any environment exists. See
+[the operations index](docs/operations/README.md) and
+[environment contract](infra/deployment/environment-contract.md). No account, paid plan, resource,
+domain, email/model provider, or API may be created without explicit owner approval and a refreshed
+cost review.
 
 ## Project status and licence
 
@@ -274,6 +297,10 @@ prompt and CSV handling, hardened audit evidence, a reviewed threat model, and b
 secret, configuration, and production-container scans.
 WP-7.2 adds verified-email upload admission, layered hashed request limits, an atomic concurrent-run
 cap, and public-sample daily-budget and kill-switch controls without adding a paid service or CAPTCHA.
+WP-7.3 publishes the public privacy, security, retention, acceptable-use, methodology, model
+disclosure, and limitations documentation. WP-7.4 adds isolated deployment Blueprints,
+checksum-locked migrations, disposable restore proof, aggregate dashboards and alerts, a protected
+synthetic smoke workflow, and operational runbooks without provisioning external infrastructure.
 The public sample still makes zero external model calls or paid-service requests.
 
 No open-source licence has been selected. All rights are reserved until the owner explicitly chooses one. The repository must remain private until its privacy, security, documentation, and release gates pass.

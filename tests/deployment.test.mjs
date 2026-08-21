@@ -1,0 +1,160 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { spawnSync } from "node:child_process";
+import test from "node:test";
+
+const root = new URL("../", import.meta.url);
+const read = (path) => readFile(new URL(path, root), "utf8");
+
+test("production Compose is pinned, private, and resource-capped", async () => {
+  const [production, smokeOverlay, caddy] = await Promise.all([
+    read("compose.production.yaml"),
+    read("compose.production-smoke.yaml"),
+    read("infra/caddy/Caddyfile"),
+  ]);
+
+  for (const image of [
+    "caddy:2.11.4-alpine",
+    "pgvector/pgvector:0.8.5-pg17-bookworm",
+    "temporalio/server:1.31.2",
+    "temporalio/admin-tools:1.31.2",
+    "otel/opentelemetry-collector-contrib:0.159.0",
+  ]) {
+    assert.match(production, new RegExp(image.replaceAll(".", "\\.")));
+  }
+  assert.equal((production.match(/^\s+ports:/gm) ?? []).length, 1);
+  assert.match(production, /RESOLVELAB_TEMPORAL_DEPLOYMENT: private_network/);
+  assert.match(production, /RESOLVELAB_TEMPORAL_ADDRESS: temporal:7233/);
+  assert.match(production, /RESOLVELAB_BACKUP_S3_SERVER_SIDE_ENCRYPTION: "true"/);
+  assert.doesNotMatch(production, /auto-setup|render|neon|temporal cloud/i);
+  assert.match(caddy, /reverse_proxy web:3000/);
+  assert.match(caddy, /request_body/);
+
+  assert.match(smokeOverlay, /synthetic-only/);
+  assert.match(smokeOverlay, /object-store-smoke-data/);
+  assert.match(smokeOverlay, /RESOLVELAB_BACKUP_S3_SECRET_KEY: resolvelab-smoke-only/);
+  assert.doesNotMatch(smokeOverlay, /production\.env|CHANGE_ME/);
+});
+
+test("runtime budget guard accepts the declared KVM 2 allocation", () => {
+  const services = {
+    caddy: { cpus: 0.1, mem_limit: 64 * 1024 ** 2 },
+    postgres: { cpus: 0.4, mem_limit: 1024 * 1024 ** 2 },
+    temporal: { cpus: 0.35, mem_limit: 1024 * 1024 ** 2 },
+    "otel-collector": { cpus: 0.1, mem_limit: 512 * 1024 ** 2 },
+    api: { cpus: 0.25, mem_limit: 640 * 1024 ** 2 },
+    worker: { cpus: 0.55, mem_limit: 1792 * 1024 ** 2 },
+    web: { cpus: 0.2, mem_limit: 512 * 1024 ** 2 },
+  };
+  const result = spawnSync(
+    "node",
+    [new URL("infra/deployment/resource-budget.mjs", root).pathname],
+    {
+      encoding: "utf8",
+      input: JSON.stringify({ services }),
+    },
+  );
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /1\.95 vCPU, 5\.44 GiB/);
+});
+
+test("operational assets cover recovery, visibility, smoke, and response", async () => {
+  const [alerts, dashboardText, smoke, collector, operationsIndex, backup, transfer] =
+    await Promise.all([
+      read("infra/observability/alert-rules.yaml"),
+      read("infra/observability/grafana-dashboard.json"),
+      read("infra/deployment/smoke.sh"),
+      read("infra/otel-collector/config.production.yaml"),
+      read("docs/operations/README.md"),
+      read("infra/postgres/backup-production.sh"),
+      read("infra/postgres/backup-transfer.py"),
+    ]);
+
+  for (const id of [
+    "raw-deletion-overdue",
+    "deletion-failure",
+    "cost-accounting-mismatch",
+    "dead-letter-growth",
+    "active-run-backlog",
+    "model-error-rate",
+    "application-error-rate",
+  ]) {
+    assert.match(alerts, new RegExp(`id: ${id}`));
+  }
+  const alertConfiguration = alerts
+    .split("\n")
+    .filter((line) => !line.trimStart().startsWith("#"))
+    .join("\n");
+  assert.doesNotMatch(
+    alertConfiguration,
+    /ticket_text|filename|object_key|prompt|user_id|workspace_id/,
+  );
+
+  const dashboard = JSON.parse(dashboardText);
+  assert.equal(dashboard.uid, "resolvelab-operations-v1");
+  assert.ok(dashboard.panels.length >= 7);
+  assert.match(smoke, /\/api\/health\/live/);
+  assert.match(smoke, /\/sample\?autostart=1/);
+  assert.match(collector, /attributes\/privacy/);
+  for (const database of ["resolvelab", "temporal", "temporal_visibility"]) {
+    assert.match(backup, new RegExp(database));
+  }
+  assert.match(transfer, /SseS3/);
+  assert.match(transfer, /timedelta\(days=7\)/);
+
+  for (const runbook of [
+    "deployment.md",
+    "rollback.md",
+    "backup-restore.md",
+    "incident-response.md",
+    "provider-outage.md",
+  ]) {
+    assert.match(operationsIndex, new RegExp(`\\(${runbook.replace(".", "\\.")}\\)`));
+  }
+});
+
+test("remote smoke remains a protected manual operation", async () => {
+  const workflow = await read(".github/workflows/deployment-smoke.yml");
+  assert.match(workflow, /^\s+workflow_dispatch:$/m);
+  assert.match(workflow, /environment: \$\{\{ inputs\.environment \}\}/);
+  assert.doesNotMatch(workflow, /^\s+(push|pull_request):$/m);
+  assert.match(workflow, /actions\/checkout@[0-9a-f]{40}/);
+  assert.match(workflow, /RESOLVELAB_SMOKE_BASE_URL: \$\{\{ inputs\.base_url \}\}/);
+});
+
+test("shell operations scripts pass a syntax check", () => {
+  for (const path of [
+    "infra/deployment/deploy-hostinger.sh",
+    "infra/deployment/resource-smoke.sh",
+    "infra/deployment/smoke.sh",
+    "infra/postgres/backup-production.sh",
+    "infra/postgres/migrate.sh",
+    "infra/postgres/restore-drill.sh",
+    "infra/postgres/restore-production-drill.sh",
+    "infra/temporal/create-namespace.sh",
+    "infra/temporal/prepare-databases.sh",
+    "infra/temporal/setup-postgres.sh",
+  ]) {
+    const result = spawnSync("sh", ["-n", new URL(path, root).pathname], { encoding: "utf8" });
+    assert.equal(result.status, 0, `${path}: ${result.stderr}`);
+  }
+});
+
+test("production environment example contains placeholders only", async () => {
+  const example = await read("infra/deployment/hostinger.env.example");
+  assert.match(example, /CHANGE_ME/);
+  assert.match(example, /RESOLVELAB_BACKUP_S3_SECRET_KEY=CHANGE_ME/);
+  assert.doesNotMatch(example, /AKIA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9_]{20,}/);
+});
+
+test("temporary vulnerability exceptions are explicit and expiring", async () => {
+  const [exceptions, register] = await Promise.all([
+    read(".trivyignore"),
+    read("docs/security/vulnerability-exceptions.md"),
+  ]);
+  for (const finding of ["CVE-2026-56864", "CVE-2026-56865"]) {
+    assert.match(exceptions, new RegExp(`${finding} exp:2026-09-01`));
+    assert.match(register, new RegExp(finding));
+  }
+  assert.match(register, /staging or production.*blocked/i);
+});
