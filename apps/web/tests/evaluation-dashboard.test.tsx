@@ -170,4 +170,23 @@ describe("evaluation report", () => {
     expect(html).toContain("40000000…");
     expect(html).not.toContain("synthetic customer said");
   });
+
+  it("paginates large held-out case collections instead of rendering an unbounded table", () => {
+    const example = report.examples[0]!;
+    const pagedReport: HeldOutEvaluationReport = {
+      ...report,
+      examples: Array.from({ length: 13 }, (_, index) => ({
+        ...example,
+        ticket_id: `${index.toString().padStart(8, "0")}-0000-4000-8000-000000000004`,
+      })),
+    };
+
+    const html = renderToStaticMarkup(<EvaluationReportPanel report={pagedReport} />);
+
+    expect(html).toContain("Showing 1–12 of 13 evaluated tickets.");
+    expect(html).toContain("Page 1 of 2");
+    expect(html).toContain("Previous cases");
+    expect(html).toContain("Next cases");
+    expect(html).not.toContain("00000012…");
+  });
 });

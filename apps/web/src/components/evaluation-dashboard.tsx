@@ -4,6 +4,8 @@ import { useMemo, useState } from "react";
 
 type MetricStatus = "measured" | "estimated" | "heuristic" | "directional" | "unavailable";
 
+const EXAMPLES_PER_PAGE = 12;
+
 interface MetricValue {
   readonly label: string;
   readonly value: number | null;
@@ -176,6 +178,7 @@ export function EvaluationReportPanel({ report }: { readonly report: HeldOutEval
     ),
   );
   const [thresholdIndex, setThresholdIndex] = useState(initialIndex);
+  const [examplePage, setExamplePage] = useState(0);
   const point = report.threshold_sweep[thresholdIndex] ?? report.threshold_sweep[0];
   const confusionLabels = useMemo(
     () =>
@@ -184,7 +187,11 @@ export function EvaluationReportPanel({ report }: { readonly report: HeldOutEval
       ).sort(),
     [report.routing.confusion],
   );
-  const visibleExamples = report.examples.slice(0, 12);
+  const examplePageCount = Math.max(1, Math.ceil(report.examples.length / EXAMPLES_PER_PAGE));
+  const visibleExamplePage = Math.min(examplePage, examplePageCount - 1);
+  const exampleStart = visibleExamplePage * EXAMPLES_PER_PAGE;
+  const visibleExamples = report.examples.slice(exampleStart, exampleStart + EXAMPLES_PER_PAGE);
+  const visibleExampleEnd = exampleStart + visibleExamples.length;
 
   if (!point) return null;
   return (
@@ -307,7 +314,12 @@ export function EvaluationReportPanel({ report }: { readonly report: HeldOutEval
               <MetricCard metric={report.routing.accuracy} />
               <MetricCard metric={report.routing.macro_f1} />
             </div>
-            <div className="confusion-table-wrap">
+            <div
+              aria-label="Routing confusion matrix; scroll horizontally for more columns"
+              className="confusion-table-wrap"
+              role="region"
+              tabIndex={0}
+            >
               <table>
                 <caption>
                   Rows are historical labels; columns are predicted routes.{" "}
@@ -386,7 +398,12 @@ export function EvaluationReportPanel({ report }: { readonly report: HeldOutEval
             <h3 id="examples-title">Why each held-out ticket routed this way</h3>
           </div>
         </div>
-        <div className="example-table-wrap">
+        <div
+          aria-label="Held-out ticket review; scroll horizontally for more columns"
+          className="example-table-wrap"
+          role="region"
+          tabIndex={0}
+        >
           <table>
             <thead>
               <tr>
@@ -431,11 +448,34 @@ export function EvaluationReportPanel({ report }: { readonly report: HeldOutEval
             </li>
           ))}
         </ul>
-        {report.examples.length > visibleExamples.length ? (
-          <p className="example-disclosure">
-            Showing 12 representative identifiers from {report.examples.length} evaluated tickets.
-            The immutable evaluation response retains every case result.
-          </p>
+        {examplePageCount > 1 ? (
+          <nav className="example-pagination" aria-label="Held-out ticket pages">
+            <p aria-live="polite">
+              Showing {exampleStart + 1}–{visibleExampleEnd} of {report.examples.length} evaluated
+              tickets.
+            </p>
+            <div>
+              <button
+                className="text-button"
+                disabled={visibleExamplePage === 0}
+                onClick={() => setExamplePage((page) => Math.max(0, page - 1))}
+                type="button"
+              >
+                Previous cases
+              </button>
+              <span aria-current="page">
+                Page {visibleExamplePage + 1} of {examplePageCount}
+              </span>
+              <button
+                className="text-button"
+                disabled={visibleExamplePage === examplePageCount - 1}
+                onClick={() => setExamplePage((page) => Math.min(examplePageCount - 1, page + 1))}
+                type="button"
+              >
+                Next cases
+              </button>
+            </div>
+          </nav>
         ) : null}
       </section>
 

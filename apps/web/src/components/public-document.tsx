@@ -55,8 +55,10 @@ export function DocumentTable({
   readonly columns: readonly string[];
   readonly rows: readonly (readonly ReactNode[])[];
 }) {
+  const accessibleLabel = `${columns.join(" and ")} table; scroll horizontally for more columns`;
+
   return (
-    <div className="document-table-wrap">
+    <div aria-label={accessibleLabel} className="document-table-wrap" role="region" tabIndex={0}>
       <table className="document-table">
         <thead>
           <tr>

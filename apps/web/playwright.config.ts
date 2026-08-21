@@ -59,6 +59,7 @@ export default defineConfig({
         RESOLVELAB_S3_PUBLIC_ENDPOINT: "127.0.0.1:9000",
         RESOLVELAB_S3_SECRET_KEY: "resolvelab-local-only",
         RESOLVELAB_S3_SECURE: "false",
+        RESOLVELAB_SAMPLE_RATE_LIMIT_REQUESTS: "100",
       },
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,

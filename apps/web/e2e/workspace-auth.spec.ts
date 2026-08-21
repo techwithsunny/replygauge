@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 
+import { expectNoAutomatedA11yViolations } from "./accessibility";
 import { createVerifiedAccount } from "./verified-account";
 
 test("creates, protects, and reopens a private workspace", async ({ page }, testInfo) => {
@@ -23,6 +24,7 @@ test("creates, protects, and reopens a private workspace", async ({ page }, test
     "0",
   );
   await expect(page.getByText("Evaluation runs", { exact: true }).locator("..")).toContainText("0");
+  await expectNoAutomatedA11yViolations(page);
   const developmentToolbar = page.locator("nextjs-portal");
   if ((await developmentToolbar.count()) > 0) {
     await developmentToolbar.evaluate((element) => element.remove());

@@ -8,6 +8,7 @@ allowBuilds:
   unrs-resolver: true
 
 catalog:
+  "@axe-core/playwright": 4.13.0
   "@opentelemetry/api": 1.9.1
   "@opentelemetry/exporter-trace-otlp-http": 0.221.0
   "@opentelemetry/sdk-node": 0.221.0

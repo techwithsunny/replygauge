@@ -2,6 +2,8 @@ import { expect, test } from "@playwright/test";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { expectNoAutomatedA11yViolations } from "./accessibility";
+import { measureReflow } from "./reflow";
 import { createVerifiedAccount } from "./verified-account";
 
 const repositoryRoot = fileURLToPath(new URL("../../..", import.meta.url));
@@ -24,6 +26,7 @@ test("uploads and validates the synthetic fixture through private storage", asyn
   await expect(
     page.getByRole("heading", { name: "Inspect the export before analysis." }),
   ).toBeVisible();
+  await expectNoAutomatedA11yViolations(page);
   await page
     .getByLabel("Choose synthetic CSV")
     .setInputFiles(path.join(repositoryRoot, "fixtures/synthetic/v1/tickets.csv"));
@@ -43,6 +46,7 @@ test("uploads and validates the synthetic fixture through private storage", asyn
   await expect(page.getByText(/cannot guarantee that all sensitive data was found/i)).toBeVisible();
   await expect(page.getByText("email", { exact: true })).toBeVisible();
   await expect(page.getByText(/Analysis remains locked until approval is recorded/)).toBeVisible();
+  await expectNoAutomatedA11yViolations(page);
 
   await page.getByLabel("I reviewed the canonical column mapping.").check();
   await page.getByLabel("I reviewed the redacted examples and aggregate counts.").check();
@@ -85,6 +89,25 @@ test("uploads and validates the synthetic fixture through private storage", asyn
   await expect(page.getByRole("heading", { name: "Confusion view" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Recorded candidate economics" })).toBeVisible();
   await expect(page.getByText(/not actual deflection/i).first()).toBeVisible();
+  const privateReportWidth = await measureReflow(page);
+  expect(
+    privateReportWidth.scrollWidth,
+    `private evaluation overflowed: ${JSON.stringify(privateReportWidth)}`,
+  ).toBeLessThanOrEqual(privateReportWidth.viewportWidth + 1);
+  await expectNoAutomatedA11yViolations(page);
+
+  const casePages = page.getByRole("navigation", { name: "Held-out ticket pages" });
+  await expect(casePages).toContainText(/Showing 1–12 of \d+ evaluated tickets/);
+  const nextCases = casePages.getByRole("button", { name: "Next cases" });
+  await nextCases.focus();
+  await expect(nextCases).toBeFocused();
+  await nextCases.press("Enter");
+  await expect(casePages.getByText(/Page 2 of \d+/)).toBeVisible();
+  const previousCases = casePages.getByRole("button", { name: "Previous cases" });
+  await previousCases.focus();
+  await expect(previousCases).toBeFocused();
+  await previousCases.press("Enter");
+  await expect(casePages.getByText(/Page 1 of \d+/)).toBeVisible();
 
   const developmentToolbar = page.locator("nextjs-portal");
   if ((await developmentToolbar.count()) > 0) {

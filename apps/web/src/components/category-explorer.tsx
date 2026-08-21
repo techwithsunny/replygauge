@@ -543,8 +543,10 @@ export function DraftDecisionPanel({
           {decision.confidence_components.map((component) => (
             <div key={component.key}>
               <dt>{component.label}</dt>
-              <dd>{Math.round(component.score * 100)} / 100</dd>
-              <small>{component.explanation}</small>
+              <dd>
+                {Math.round(component.score * 100)} / 100
+                <small>{component.explanation}</small>
+              </dd>
             </div>
           ))}
         </dl>
