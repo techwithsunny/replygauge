@@ -1,0 +1,46 @@
+{
+  "contract_version": "1.0.0",
+  "evidence_kind": "synthetic_held_out_regression",
+  "fixture_name": "held_out_evaluator_unit_v1",
+  "sample_size": 4,
+  "source_test": "services/api/tests/test_held_out_evaluation.py",
+  "disclosure": "Deterministic synthetic unit fixture; not production performance.",
+  "routing": {
+    "accuracy": 0.75,
+    "macro_f1": 0.73335
+  },
+  "reply": {
+    "human_review_rate": 0.5,
+    "abstention_rate": 0.25
+  },
+  "baseline": {
+    "projected_deflection": 0.0,
+    "human_review_rate": 1.0,
+    "quality": null,
+    "cost_per_evaluated_ticket_usd": 0.0,
+    "cost_per_projected_resolved_ticket_usd": null,
+    "per_ticket_p95_latency_ms": 0.0
+  },
+  "candidate": {
+    "projected_deflection": 0.25,
+    "human_review_rate": 0.75,
+    "quality": 1.0,
+    "cost_per_evaluated_ticket_usd": 0.01,
+    "cost_per_projected_resolved_ticket_usd": 0.04,
+    "per_ticket_p95_latency_ms": 400.0
+  },
+  "threshold_sweep": [
+    {
+      "confidence_threshold": 0.7,
+      "automation_coverage": 0.5
+    },
+    {
+      "confidence_threshold": 0.8,
+      "automation_coverage": 0.25
+    },
+    {
+      "confidence_threshold": 0.95,
+      "automation_coverage": 0.0
+    }
+  ]
+}
