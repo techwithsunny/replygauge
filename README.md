@@ -4,11 +4,12 @@ ResolveLab is an AI support-automation evaluator. It is designed to help a suppo
 
 This is a normal standalone software project. It runs from this repository with Docker Compose and is intended for conventional cloud infrastructure under its own domain.
 
-> **Current baseline — WP-8.2:** the complete synthetic evaluation and guided public demo run locally
+> **Current baseline — WP-8.3:** the complete synthetic evaluation and guided public demo run locally
 > with durable workflow, budget, failure, telemetry, privacy, security, abuse, accessibility, and
 > performance controls. The [engineering case study](docs/case-study.md) links every public result to
-> reproducible evidence. No cloud resource has been provisioned, and release gates still block
-> production.
+> reproducible evidence, while the [portfolio evidence pack](docs/evidence/README.md) provides a
+> checksum-verified product tour, screenshots, diagrams, a sample brief, and regression proof. No cloud
+> resource has been provisioned, and release gates still block production.
 
 ## Why it exists
 
@@ -24,6 +25,8 @@ The authoritative documents are [`docs/spec.md`](docs/spec.md) and [`docs/roadma
 
 [Engineering case study](docs/case-study.md) · [Evaluation methodology](apps/web/src/app/methodology/page.tsx) · [Threat model](docs/security/threat-model.md) · [Operations runbooks](docs/operations/README.md)
 
+[Portfolio evidence pack](docs/evidence/README.md) · [Contribution guide](CONTRIBUTING.md)
+
 ## Repository map
 
 | Path                 | Responsibility                                                          |
@@ -38,6 +41,7 @@ The authoritative documents are [`docs/spec.md`](docs/spec.md) and [`docs/roadma
 | `docs/security`      | Threat model, trust-boundary review, and audit-log evidence             |
 | `docs/operations`    | Deployment, rollback, recovery, incident, and outage runbooks           |
 | `docs/case-study.md` | Public engineering narrative with a versioned evidence ledger           |
+| `docs/evidence`      | Reproducible video, diagrams, screenshots, brief, and regression proof  |
 
 ## Prerequisites
 
@@ -315,7 +319,7 @@ synthetic smoke workflow, and operational runbooks without provisioning external
 WP-7.5 adds tested WCAG 2.2 AA, 360 px reflow, 200% text scaling, reduced-motion, and deterministic
 public-path performance budgets. WP-8.1 adds a three-moment guided sample story; WP-8.2 adds this
 public, evidence-linked engineering case study without converting synthetic results into production
-claims.
+claims. WP-8.3 packages the reproducible, synthetic-only portfolio evidence and contributor path.
 The public sample still makes zero external model calls or paid-service requests.
 
 No open-source licence has been selected. All rights are reserved until the owner explicitly chooses one. The repository must remain private until its privacy, security, documentation, and release gates pass.

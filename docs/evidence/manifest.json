@@ -1,0 +1,47 @@
+{
+  "contract_version": "1.0.0",
+  "data_classification": "synthetic_public_evidence",
+  "generated_from": "checked-in synthetic fixtures and deterministic local execution",
+  "artifacts": [
+    {
+      "path": "architecture.md",
+      "sha256": "019151ebd31214a0ef980ef011796d16211777fe5d94d2ce0e514ec9c2077910",
+      "size_bytes": 4719
+    },
+    {
+      "path": "assets/activity-trace.png",
+      "sha256": "32207d4d1f972d0ad8dadb9636ed2cbe0fb139230d085af2d2f329f5af0ee27f",
+      "size_bytes": 66745
+    },
+    {
+      "path": "assets/resolvelab-product-tour.webm",
+      "sha256": "863a1006609d683d791de0409d22154843bccc229093983ccd2c79b2747b57ed",
+      "size_bytes": 6942218
+    },
+    {
+      "path": "assets/worker-termination.png",
+      "sha256": "b7411d27170b17c6565cf9ea845b7a8178bb5d5b18cd3bbcca44f3777413bb9b",
+      "size_bytes": 79987
+    },
+    {
+      "path": "product-video-script.md",
+      "sha256": "bb2a2c6e79be17bd9331e2e598e3e480c078da75ac0455d1338dd301f3b34d52",
+      "size_bytes": 2689
+    },
+    {
+      "path": "public-regression-summary.md",
+      "sha256": "b23da04b1968d86345d3e4bf3336a2d3517b01a7be50e12031f152d7a12dcc5e",
+      "size_bytes": 2915
+    },
+    {
+      "path": "README.md",
+      "sha256": "81a34e02469bc11ad6cfcd7aab56d33491c7a0f96658ca4e0bb8391ccdfbba87",
+      "size_bytes": 5027
+    },
+    {
+      "path": "sample-implementation-brief.md",
+      "sha256": "d8746cbeebbbea42aacd0237a0a7d071b646c9f9741e1657f3d77bac03ddb641",
+      "size_bytes": 6121
+    }
+  ]
+}

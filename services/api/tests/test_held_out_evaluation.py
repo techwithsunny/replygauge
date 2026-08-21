@@ -1,5 +1,7 @@
 """Held-out metric formulas, leakage guards, and reproducibility tests."""
 
+import json
+from pathlib import Path
 from uuid import UUID
 
 import pytest
@@ -20,6 +22,7 @@ DATASET_ID = UUID("10000000-0000-4000-8000-000000000001")
 GENERATION_ID = UUID("20000000-0000-4000-8000-000000000002")
 CATEGORY_A = UUID("30000000-0000-4000-8000-000000000003")
 CATEGORY_B = UUID("40000000-0000-4000-8000-000000000004")
+REPOSITORY_ROOT = Path(__file__).resolve().parents[3]
 
 
 def evaluation_context() -> EvaluationContext:
@@ -199,6 +202,49 @@ def test_metric_formulas_threshold_sweep_and_baseline_are_exact() -> None:
     assert report.threshold_sweep[2].automation_coverage == 0
     assert report.threshold_sweep[2].quality is None
     assert "not actual deflection" in report.methodology_note
+
+    public_snapshot = json.loads(
+        (REPOSITORY_ROOT / "fixtures/evidence/v1/held-out-regression.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    assert public_snapshot["source_test"] == "services/api/tests/test_held_out_evaluation.py"
+    assert public_snapshot["sample_size"] == len(cases())
+    assert public_snapshot["routing"] == {
+        "accuracy": report.routing.accuracy.value,
+        "macro_f1": pytest.approx(report.routing.macro_f1.value),
+    }
+    assert public_snapshot["reply"] == {
+        "human_review_rate": report.reply.human_review_rate.value,
+        "abstention_rate": report.reply.abstention_rate.value,
+    }
+    assert public_snapshot["baseline"] == {
+        "projected_deflection": report.baseline.projected_deflection.value,
+        "human_review_rate": report.baseline.human_review_rate.value,
+        "quality": report.baseline.quality.value,
+        "cost_per_evaluated_ticket_usd": report.baseline.cost_per_evaluated_ticket.value,
+        "cost_per_projected_resolved_ticket_usd": (
+            report.baseline.cost_per_projected_resolved_ticket.value
+        ),
+        "per_ticket_p95_latency_ms": report.baseline.per_ticket_p95_latency.value,
+    }
+    assert public_snapshot["candidate"] == {
+        "projected_deflection": report.candidate.projected_deflection.value,
+        "human_review_rate": report.candidate.human_review_rate.value,
+        "quality": report.candidate.quality.value,
+        "cost_per_evaluated_ticket_usd": report.candidate.cost_per_evaluated_ticket.value,
+        "cost_per_projected_resolved_ticket_usd": (
+            report.candidate.cost_per_projected_resolved_ticket.value
+        ),
+        "per_ticket_p95_latency_ms": report.candidate.per_ticket_p95_latency.value,
+    }
+    assert public_snapshot["threshold_sweep"] == [
+        {
+            "confidence_threshold": point.threshold,
+            "automation_coverage": point.automation_coverage,
+        }
+        for point in report.threshold_sweep
+    ]
 
 
 @pytest.mark.parametrize(

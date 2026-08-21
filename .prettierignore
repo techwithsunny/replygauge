@@ -7,3 +7,5 @@ pnpm-lock.yaml
 uv.lock
 docs/spec.md
 docs/roadmap.md
+docs/evidence/public-regression-summary.md
+docs/evidence/sample-implementation-brief.md
