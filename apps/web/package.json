@@ -9,7 +9,9 @@
     "lint": "eslint . --max-warnings 0",
     "start": "node .next/standalone/apps/web/server.js",
     "test": "vitest run",
+    "test:accessibility": "playwright test e2e/accessibility-performance.spec.ts --grep-invert 'transfer and DOM budgets'",
     "test:e2e": "playwright test",
+    "test:performance": "playwright test e2e/accessibility-performance.spec.ts --grep 'transfer and DOM budgets'",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
@@ -24,6 +26,7 @@
     "react-dom": "catalog:"
   },
   "devDependencies": {
+    "@axe-core/playwright": "catalog:",
     "@playwright/test": "catalog:",
     "@types/pg": "catalog:",
     "@types/node": "catalog:",

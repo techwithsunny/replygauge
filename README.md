@@ -123,6 +123,8 @@ pnpm run test:integration
 pnpm run test:recovery
 pnpm run compose:config
 pnpm run test:security
+pnpm run test:accessibility
+pnpm run test:performance
 ```
 
 Install the pinned Playwright Chromium build once, then run the first end-to-end journey:
@@ -141,6 +143,12 @@ full-page screenshots for the 1440px desktop and 360px mobile projects. Local br
 `artifacts/playwright/`; CI retains them for 14 days for pull-request review.
 Browser tests use the separate `resolvelab_e2e` database and a public test-fixture signing key, so
 they never add identities or signing keys to the normal local-development database.
+
+Accessibility checks cover WCAG 2.2 AA rules, keyboard focus, reduced motion, 360px reflow, 200%
+text scaling, and critical authenticated states. Deterministic first-party transfer and DOM-node
+budgets protect the landing and sample-report paths. See
+[`docs/quality/accessibility-performance.md`](docs/quality/accessibility-performance.md) for the
+budgets and manual release checklist.
 
 Regenerate the checked-in synthetic product fixture with:
 
