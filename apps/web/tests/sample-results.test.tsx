@@ -192,6 +192,30 @@ describe("sample results dashboard", () => {
     expect(html).not.toContain("raw_ticket_text");
   });
 
+  it("guides the public demo through discovery, rejection, and measurement", () => {
+    const html = renderToStaticMarkup(<SampleResults report={sampleReport()} />);
+    const repetition = html.indexOf("Moment one: Repetition becomes visible.");
+    const rejection = html.indexOf("Moment two: Volume is not permission.");
+    const measurement = html.indexOf("Moment three: A safe candidate earns a bounded pilot.");
+
+    expect(html).toContain("See the decision in three moments.");
+    expect(html).toContain('href="#moment-repetition"');
+    expect(html).toContain('href="#moment-rejection"');
+    expect(html).toContain('href="#moment-measurement"');
+    expect(repetition).toBeGreaterThan(-1);
+    expect(rejection).toBeGreaterThan(repetition);
+    expect(measurement).toBeGreaterThan(rejection);
+    expect(html).toContain("Auto-resolution rejected");
+    expect(html).toContain("Password and access issues");
+    expect(html).toContain("72 recurring tickets");
+    expect(html).toContain("11 test tickets");
+    expect(html).toContain("Account Ownership · Identity");
+    expect(html).toContain("Product how-to earned the candidate lane.");
+    expect(html).toContain("48 tickets");
+    expect(html).toContain("7 tickets");
+    expect(html).toContain("Bounded pilot candidate");
+  });
+
   it("shows missing evidence as a partial report, never as a zero", () => {
     const report = sampleReport();
     const partial = {
