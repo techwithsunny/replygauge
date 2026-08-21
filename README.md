@@ -4,11 +4,11 @@ ResolveLab is an AI support-automation evaluator. It is designed to help a suppo
 
 This is a normal standalone software project. It runs from this repository with Docker Compose and is intended for conventional cloud infrastructure under its own domain.
 
-> **Current baseline — WP-7.4:** the complete synthetic evaluation and review-first exports run
-> locally with durable workflow, budget, failure, telemetry, privacy, security, and abuse controls.
-> Deployment manifests, recovery proof, dashboards, alerts, smoke checks, and incident runbooks are
-> versioned, but no cloud resource has been provisioned and the remaining M7 release gates still
-> block production.
+> **Current baseline — WP-8.2:** the complete synthetic evaluation and guided public demo run locally
+> with durable workflow, budget, failure, telemetry, privacy, security, abuse, accessibility, and
+> performance controls. The [engineering case study](docs/case-study.md) links every public result to
+> reproducible evidence. No cloud resource has been provisioned, and release gates still block
+> production.
 
 ## Why it exists
 
@@ -21,6 +21,8 @@ Convincing AI replies are not the same as safe automation. ResolveLab's product 
 - expose retries, timeouts, cost, and failure states without exposing private text.
 
 The authoritative documents are [`docs/spec.md`](docs/spec.md) and [`docs/roadmap.md`](docs/roadmap.md). Work proceeds one packet at a time under the rules in [`AGENTS.md`](AGENTS.md).
+
+[Engineering case study](docs/case-study.md) · [Evaluation methodology](apps/web/src/app/methodology/page.tsx) · [Threat model](docs/security/threat-model.md) · [Operations runbooks](docs/operations/README.md)
 
 ## Repository map
 
@@ -35,6 +37,7 @@ The authoritative documents are [`docs/spec.md`](docs/spec.md) and [`docs/roadma
 | `docs/adr`           | Accepted decisions, specification alignment, and revisit triggers       |
 | `docs/security`      | Threat model, trust-boundary review, and audit-log evidence             |
 | `docs/operations`    | Deployment, rollback, recovery, incident, and outage runbooks           |
+| `docs/case-study.md` | Public engineering narrative with a versioned evidence ledger           |
 
 ## Prerequisites
 
@@ -309,6 +312,10 @@ WP-7.3 publishes the public privacy, security, retention, acceptable-use, method
 disclosure, and limitations documentation. WP-7.4 adds isolated deployment Blueprints,
 checksum-locked migrations, disposable restore proof, aggregate dashboards and alerts, a protected
 synthetic smoke workflow, and operational runbooks without provisioning external infrastructure.
+WP-7.5 adds tested WCAG 2.2 AA, 360 px reflow, 200% text scaling, reduced-motion, and deterministic
+public-path performance budgets. WP-8.1 adds a three-moment guided sample story; WP-8.2 adds this
+public, evidence-linked engineering case study without converting synthetic results into production
+claims.
 The public sample still makes zero external model calls or paid-service requests.
 
 No open-source licence has been selected. All rights are reserved until the owner explicitly chooses one. The repository must remain private until its privacy, security, documentation, and release gates pass.
