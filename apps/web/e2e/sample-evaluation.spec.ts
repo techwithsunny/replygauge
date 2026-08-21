@@ -26,6 +26,39 @@ test("runs the synthetic sample from CTA through progress to an inspectable repo
       name: /sample tickets are candidates for deflection/i,
     }),
   ).toBeVisible();
+  const storyGuide = page.getByRole("navigation", { name: "See the decision in three moments." });
+  await expect(storyGuide).toBeVisible();
+  await expect(storyGuide.getByRole("link", { name: /discover repetition/i })).toHaveAttribute(
+    "href",
+    "#moment-repetition",
+  );
+  await expect(storyGuide.getByRole("link", { name: /reject unsafe automation/i })).toHaveAttribute(
+    "href",
+    "#moment-rejection",
+  );
+  await expect(
+    storyGuide.getByRole("link", { name: /measure the safe candidate/i }),
+  ).toHaveAttribute("href", "#moment-measurement");
+  await expect(
+    page.getByRole("heading", { name: "Moment one: Repetition becomes visible." }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Moment two: Volume is not permission." }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Moment three: A safe candidate earns a bounded pilot." }),
+  ).toBeVisible();
+  const rejectedDecision = page.getByRole("article", { name: "Password and access issues" });
+  await expect(
+    rejectedDecision.getByText("Auto-resolution rejected", { exact: true }),
+  ).toBeVisible();
+  await expect(rejectedDecision.getByText("72 recurring tickets", { exact: true })).toBeVisible();
+  await expect(
+    rejectedDecision.getByText("Account Ownership · Identity", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Product how-to earned the candidate lane." }),
+  ).toBeVisible();
   const reviewRegister = page.getByRole("complementary", { name: "Mandatory review register" });
   await expect(reviewRegister).toBeVisible();
   await expect(
@@ -34,9 +67,7 @@ test("runs the synthetic sample from CTA through progress to an inspectable repo
   await expect(
     reviewRegister.getByText("Cancellation and refund requests", { exact: true }),
   ).toBeVisible();
-  await expect(
-    page.getByRole("heading", { name: "The trade-off, with the claim type attached." }),
-  ).toBeVisible();
+  await expect(page.getByText("Projected deflection", { exact: true })).toBeVisible();
 
   await page.getByText("Inspect trace", { exact: true }).click();
   for (const step of traceSteps) {

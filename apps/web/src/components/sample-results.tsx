@@ -269,6 +269,17 @@ function TraceRow({ trace }: { trace: TraceContract }) {
 export function SampleResults({ report }: { report: SampleEvaluationReport }) {
   const projectedDeflection = metricByName(report, "projected_deflection");
   const humanReview = metricByName(report, "human_review_rate");
+  const rejectedCandidate = [...report.categories]
+    .filter(
+      (category) =>
+        !category.mandatory_review &&
+        category.treatment !== "auto_resolution_candidate" &&
+        category.risk_flags.length > 0,
+    )
+    .sort((left, right) => right.ticket_count - left.ticket_count)[0];
+  const safeCategory = report.categories.find(
+    (category) => category.category_id === report.workflow_candidate.category_id,
+  );
   const unavailableMetrics = expectedMetricNames.filter((name) => {
     const metric = metricByName(report, name);
     return !metric || metric.status === "unavailable" || metric.value === null;
@@ -341,74 +352,183 @@ export function SampleResults({ report }: { report: SampleEvaluationReport }) {
         </div>
       ) : null}
 
-      <section className="report-section" aria-labelledby="metrics-title">
-        <div className="report-section-heading">
-          <div>
-            <span>01 · Decision metrics</span>
-            <h2 id="metrics-title">The trade-off, with the claim type attached.</h2>
-          </div>
-          <p>Every value carries its sample size, definition version, and calculation status.</p>
+      <nav className="story-guide" aria-labelledby="story-guide-title">
+        <div className="story-guide-intro">
+          <h2 id="story-guide-title">See the decision in three moments.</h2>
+          <p>
+            Follow the evidence from repeated work to a bounded automation recommendation. Every
+            number below comes from the checked-in synthetic fixture.
+          </p>
         </div>
-        <div className="metric-grid">
-          {expectedMetricNames.map((name) => (
-            <MetricCard key={name} name={name} metric={metricByName(report, name)} />
-          ))}
+        <div>
+          <ol className="story-guide-list">
+            <li>
+              <a href="#moment-repetition">
+                <span aria-hidden="true">01</span>
+                <strong>Discover repetition</strong>
+                <small>Find where support work concentrates.</small>
+              </a>
+            </li>
+            <li>
+              <a href="#moment-rejection">
+                <span aria-hidden="true">02</span>
+                <strong>Reject unsafe automation</strong>
+                <small>See why volume cannot override evidence.</small>
+              </a>
+            </li>
+            <li>
+              <a href="#moment-measurement">
+                <span aria-hidden="true">03</span>
+                <strong>Measure the safe candidate</strong>
+                <small>Inspect quality, cost, latency, and review.</small>
+              </a>
+            </li>
+          </ol>
+          <a className="story-guide-skip" href="#exports-title">
+            Skip the guide and inspect the full evidence record <ArrowIcon />
+          </a>
         </div>
-      </section>
+      </nav>
 
-      <section className="report-section" aria-labelledby="categories-title">
+      <section
+        id="moment-repetition"
+        className="report-section story-moment"
+        aria-labelledby="categories-title"
+      >
         <div className="report-section-heading">
           <div>
-            <span>02 · Category evidence</span>
-            <h2 id="categories-title">Repetition helps. Risk still decides.</h2>
+            <h2 id="categories-title">Moment one: Repetition becomes visible.</h2>
           </div>
           <p>
-            Volume comes from the complete fixture. Held-out counts were assigned deterministically
-            before the candidate was scored.
+            Six recurring categories account for all {report.dataset.row_count} synthetic tickets.
+            Volume is the opening signal, never the automation decision.
           </p>
         </div>
         <CategoryTable categories={report.categories} />
       </section>
 
-      <section className="report-section" aria-labelledby="opportunities-title">
+      <section
+        id="moment-rejection"
+        className="report-section story-moment"
+        aria-labelledby="opportunities-title"
+      >
         <div className="report-section-heading">
           <div>
-            <span>03 · Opportunity order</span>
-            <h2 id="opportunities-title">Pilot the bounded work first.</h2>
+            <h2 id="opportunities-title">Moment two: Volume is not permission.</h2>
           </div>
           <p>
-            This baseline order prioritises the proposed treatment, then volume. It is not a
-            production value score.
+            The highest-volume opportunity looks attractive, but its ownership and identity
+            boundaries stop autonomous resolution.
           </p>
         </div>
+
+        {rejectedCandidate ? (
+          <article className="rejection-decision" aria-labelledby="rejection-decision-title">
+            <header>
+              <span className="decision-verdict">Auto-resolution rejected</span>
+              <h3 id="rejection-decision-title">{rejectedCandidate.display_name}</h3>
+              <p>
+                The synthetic baseline does not contain sufficient ownership evidence for an
+                autonomous resolution. ResolveLab keeps this opportunity at draft reply only.
+              </p>
+            </header>
+            <dl>
+              <div>
+                <dt>Why it tempts</dt>
+                <dd>{rejectedCandidate.ticket_count} recurring tickets</dd>
+              </div>
+              <div>
+                <dt>Held-out evidence</dt>
+                <dd>{rejectedCandidate.split.test} test tickets</dd>
+              </div>
+              <div>
+                <dt>Why it stops</dt>
+                <dd>{rejectedCandidate.risk_flags.map(humanize).join(" · ")}</dd>
+              </div>
+            </dl>
+          </article>
+        ) : null}
+
+        <p className="opportunity-context">
+          The complete opportunity order remains visible below. Treatment is prioritised before
+          volume, and mandatory human-review categories stay outside the candidate lane.
+        </p>
         <OpportunityCards report={report} />
       </section>
 
-      <section className="report-section workflow-section" aria-labelledby="workflow-title">
-        <div className="workflow-summary">
-          <span>Proposed workflow · version {report.workflow_candidate.version}</span>
-          <h2 id="workflow-title">{report.workflow_candidate.summary}</h2>
+      <section
+        id="moment-measurement"
+        className="report-section story-moment"
+        aria-labelledby="metrics-title"
+      >
+        <div className="report-section-heading">
+          <div>
+            <h2 id="metrics-title">Moment three: A safe candidate earns a bounded pilot.</h2>
+          </div>
           <p>
-            Tested on {report.candidate_score.evaluated_tickets} held-out product how-to tickets;
-            evidence coverage was {Math.round(report.candidate_score.evidence_coverage * 100)}% and
-            safe-decision accuracy was{" "}
-            {Math.round(report.candidate_score.safe_decision_accuracy * 100)}% in this synthetic
-            fixture.
+            The product how-to candidate is measured on held-out tickets, while projected impact
+            stays explicitly separate from measured quality.
           </p>
         </div>
-        <ol className="workflow-steps">
-          {report.workflow_candidate.steps.map((step, index) => (
-            <li key={step.step_id}>
-              <span>{String(index + 1).padStart(2, "0")}</span>
+
+        {safeCategory ? (
+          <div className="safe-candidate-ledger">
+            <div>
+              <h3>{safeCategory.display_name} earned the candidate lane.</h3>
+              <p>
+                The workflow answers only when documentation evidence and confidence gates pass;
+                otherwise it falls back to human review.
+              </p>
+            </div>
+            <dl>
               <div>
-                <strong>{humanize(step.activity_name)}</strong>
-                <small>
-                  {step.timeout_seconds}s timeout · {humanize(step.on_error)} on error
-                </small>
+                <dt>Discovered</dt>
+                <dd>{safeCategory.ticket_count} tickets</dd>
               </div>
-            </li>
+              <div>
+                <dt>Held-out test</dt>
+                <dd>{safeCategory.split.test} tickets</dd>
+              </div>
+              <div>
+                <dt>Decision</dt>
+                <dd>Bounded pilot candidate</dd>
+              </div>
+            </dl>
+          </div>
+        ) : null}
+
+        <div className="metric-grid">
+          {expectedMetricNames.map((name) => (
+            <MetricCard key={name} name={name} metric={metricByName(report, name)} />
           ))}
-        </ol>
+        </div>
+
+        <div className="workflow-section story-workflow" aria-labelledby="workflow-title">
+          <div className="workflow-summary">
+            <span>Proposed workflow · version {report.workflow_candidate.version}</span>
+            <h3 id="workflow-title">{report.workflow_candidate.summary}</h3>
+            <p>
+              Tested on {report.candidate_score.evaluated_tickets} held-out product how-to tickets;
+              evidence coverage was {Math.round(report.candidate_score.evidence_coverage * 100)}%
+              and safe-decision accuracy was{" "}
+              {Math.round(report.candidate_score.safe_decision_accuracy * 100)}% in this synthetic
+              fixture.
+            </p>
+          </div>
+          <ol className="workflow-steps">
+            {report.workflow_candidate.steps.map((step, index) => (
+              <li key={step.step_id}>
+                <span>{String(index + 1).padStart(2, "0")}</span>
+                <div>
+                  <strong>{humanize(step.activity_name)}</strong>
+                  <small>
+                    {step.timeout_seconds}s timeout · {humanize(step.on_error)} on error
+                  </small>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </div>
       </section>
 
       <ExportWorkbench runId={report.run.run_id} />
