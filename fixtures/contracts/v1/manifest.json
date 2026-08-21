@@ -68,6 +68,24 @@
       "path": "valid/error-response.json"
     },
     {
+      "name": "launch event",
+      "contract": "launch_event",
+      "expect": "valid",
+      "path": "valid/launch-event.json"
+    },
+    {
+      "name": "launch event with private field",
+      "contract": "launch_event",
+      "expect": "invalid",
+      "path": "invalid/launch-event-private-field.json"
+    },
+    {
+      "name": "launch event rating on wrong event",
+      "contract": "launch_event",
+      "expect": "invalid",
+      "path": "invalid/launch-event-invalid-rating.json"
+    },
+    {
       "name": "model output missing citations",
       "contract": "model_output",
       "expect": "invalid",

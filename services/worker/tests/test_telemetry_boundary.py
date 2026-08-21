@@ -1,4 +1,5 @@
 import pytest
+from opentelemetry.sdk.metrics.export import InMemoryMetricReader
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 from resolvelab_worker.retention import OperationalSnapshot
@@ -87,4 +88,38 @@ def test_operational_metrics_accept_only_non_negative_aggregate_counts() -> None
                 cost_mismatches=0,
             )
         )
+    telemetry.shutdown()
+
+
+def test_product_events_are_closed_aggregate_metrics() -> None:
+    reader = InMemoryMetricReader()
+    telemetry = Telemetry.create(
+        service_name="resolvelab-test",
+        environment="test",
+        metric_reader=reader,
+    )
+
+    telemetry.record_product_event("sample_started")
+    telemetry.record_product_event("usefulness_rated", "partly")
+
+    metrics = reader.get_metrics_data().resource_metrics[0].scope_metrics[0].metrics
+    product_metric = next(
+        metric for metric in metrics if metric.name == "resolvelab.product.event.count"
+    )
+    attributes = [dict(point.attributes) for point in product_metric.data.data_points]
+    assert {item["resolvelab.product.event.name"] for item in attributes} == {
+        "sample_started",
+        "usefulness_rated",
+    }
+    assert all(
+        not {"filename", "ticket.text", "user_id", "workspace_id"} & set(item)
+        for item in attributes
+    )
+
+    with pytest.raises(ValueError, match="not allowlisted"):
+        telemetry.record_product_event("ticket_opened")
+    with pytest.raises(ValueError, match="Only usefulness"):
+        telemetry.record_product_event("sample_completed", "yes")
+    with pytest.raises(ValueError, match="requires"):
+        telemetry.record_product_event("usefulness_rated", "maybe")
     telemetry.shutdown()

@@ -6,6 +6,7 @@ import {
   isErrorResponse,
   isEvidenceCitation,
   isExportContract,
+  isLaunchEventContract,
   isMetricContract,
   isModelOutput,
   isPrivacySummary,
@@ -27,6 +28,7 @@ export const contractNames = [
   "trace",
   "export",
   "error_response",
+  "launch_event",
 ] as const;
 export type ContractName = (typeof contractNames)[number];
 
@@ -42,6 +44,7 @@ export const contractValidators: Readonly<Record<ContractName, Validator<unknown
   trace: isTraceContract,
   export: isExportContract,
   error_response: isErrorResponse,
+  launch_event: isLaunchEventContract,
 };
 
 export function isContractName(value: unknown): value is ContractName {

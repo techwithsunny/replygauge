@@ -1,13 +1,15 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import test from "node:test";
 
 const root = new URL("../", import.meta.url);
 const read = (path) => readFile(new URL(path, root), "utf8");
 
 test("production Compose is pinned, private, and resource-capped", async () => {
-  const [production, smokeOverlay, caddy] = await Promise.all([
+  const [local, production, smokeOverlay, caddy] = await Promise.all([
+    read("compose.yaml"),
     read("compose.production.yaml"),
     read("compose.production-smoke.yaml"),
     read("infra/caddy/Caddyfile"),
@@ -30,6 +32,12 @@ test("production Compose is pinned, private, and resource-capped", async () => {
   assert.match(caddy, /reverse_proxy web:3000/);
   assert.match(caddy, /request_body/);
 
+  assert.equal((local.match(/RESOLVELAB_S3_REGION: us-east-1/g) ?? []).length, 2);
+  assert.match(
+    local,
+    /RESOLVELAB_SAMPLE_RATE_LIMIT_REQUESTS: \$\{RESOLVELAB_SAMPLE_RATE_LIMIT_REQUESTS:-10\}/,
+  );
+
   assert.match(smokeOverlay, /synthetic-only/);
   assert.match(smokeOverlay, /object-store-smoke-data/);
   assert.match(smokeOverlay, /RESOLVELAB_BACKUP_S3_SECRET_KEY: resolvelab-smoke-only/);
@@ -48,7 +56,7 @@ test("runtime budget guard accepts the declared KVM 2 allocation", () => {
   };
   const result = spawnSync(
     "node",
-    [new URL("infra/deployment/resource-budget.mjs", root).pathname],
+    [fileURLToPath(new URL("infra/deployment/resource-budget.mjs", root))],
     {
       encoding: "utf8",
       input: JSON.stringify({ services }),
@@ -92,7 +100,10 @@ test("operational assets cover recovery, visibility, smoke, and response", async
 
   const dashboard = JSON.parse(dashboardText);
   assert.equal(dashboard.uid, "resolvelab-operations-v1");
-  assert.ok(dashboard.panels.length >= 7);
+  assert.ok(dashboard.panels.length >= 9);
+  assert.match(dashboardText, /resolvelab_product_event_count_total/);
+  assert.match(dashboardText, /Privacy-safe launch events/);
+  assert.doesNotMatch(dashboardText, /filename|ticket_text|prompt|user_id|workspace_id/);
   assert.match(smoke, /\/api\/health\/live/);
   assert.match(smoke, /\/sample\?autostart=1/);
   assert.match(collector, /attributes\/privacy/);
@@ -135,7 +146,9 @@ test("shell operations scripts pass a syntax check", () => {
     "infra/temporal/prepare-databases.sh",
     "infra/temporal/setup-postgres.sh",
   ]) {
-    const result = spawnSync("sh", ["-n", new URL(path, root).pathname], { encoding: "utf8" });
+    const result = spawnSync("sh", ["-n", fileURLToPath(new URL(path, root))], {
+      encoding: "utf8",
+    });
     assert.equal(result.status, 0, `${path}: ${result.stderr}`);
   }
 });

@@ -1,0 +1,6 @@
+{
+  "contract_version": "1.0.0",
+  "event_name": "upload_flow_completed",
+  "rating": null,
+  "filename": "synthetic-canary.csv"
+}

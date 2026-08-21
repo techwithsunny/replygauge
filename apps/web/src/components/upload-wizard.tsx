@@ -2,6 +2,8 @@
 
 import { useId, useMemo, useRef, useState } from "react";
 
+import { trackLaunchEvent } from "../lib/launch-events";
+
 import {
   CategoryExplorer,
   type CategoryAnalysisReport,
@@ -169,6 +171,7 @@ export function UploadWizard() {
 
   async function uploadAndValidate() {
     if (!file) return;
+    void trackLaunchEvent("upload_flow_started");
     setState("uploading");
     setMessage("Creating a five-minute private upload window…");
     try {
@@ -241,6 +244,7 @@ export function UploadWizard() {
     setApprovalChecks({ mapping: false, preview: false, residualRisk: false });
     setMapping({ ...parsed.applied_mapping });
     setState("result");
+    void trackLaunchEvent("upload_flow_completed");
     setMessage(
       parsed.status === "valid"
         ? "The file passed structural validation. Analysis remains locked until privacy controls are complete."
@@ -343,6 +347,7 @@ export function UploadWizard() {
       datasetId.current = null;
       setState("deleted");
       setMessage("Primary data deletion completed.");
+      void trackLaunchEvent("delete_completed");
     } catch (error) {
       setState("error");
       setMessage(error instanceof Error ? error.message : "Dataset deletion could not complete.");
@@ -747,7 +752,10 @@ export function UploadWizard() {
                 ) : (
                   <button
                     className="button button-secondary"
-                    onClick={() => setConfirmDelete(true)}
+                    onClick={() => {
+                      setConfirmDelete(true);
+                      void trackLaunchEvent("delete_requested");
+                    }}
                     type="button"
                   >
                     Delete dataset now

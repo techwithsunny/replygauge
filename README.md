@@ -4,12 +4,13 @@ ResolveLab is an AI support-automation evaluator. It is designed to help a suppo
 
 This is a normal standalone software project. It runs from this repository with Docker Compose and is intended for conventional cloud infrastructure under its own domain.
 
-> **Current baseline — WP-8.3:** the complete synthetic evaluation and guided public demo run locally
+> **Current baseline — WP-8.4:** the complete synthetic evaluation and guided public demo run locally
 > with durable workflow, budget, failure, telemetry, privacy, security, abuse, accessibility, and
-> performance controls. The [engineering case study](docs/case-study.md) links every public result to
-> reproducible evidence, while the [portfolio evidence pack](docs/evidence/README.md) provides a
-> checksum-verified product tour, screenshots, diagrams, a sample brief, and regression proof. No cloud
-> resource has been provisioned, and release gates still block production.
+> performance controls. A closed, aggregate-only event contract now measures the launch funnel and a
+> bounded usefulness rating without user/session identifiers or report content. The
+> [engineering case study](docs/case-study.md) and [portfolio evidence pack](docs/evidence/README.md)
+> link claims to reproducible evidence. All planned roadmap packets are implemented locally; no cloud
+> resource has been provisioned, and the production release gates still apply.
 
 ## Why it exists
 

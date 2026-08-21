@@ -112,6 +112,14 @@ test("runs the synthetic sample from CTA through progress to an inspectable repo
     type: "n8n-nodes-base.manualTrigger",
   });
 
+  const usefulness = page.getByRole("region", {
+    name: "Did this report change what you would automate?",
+  });
+  await usefulness.getByRole("button", { name: "Partly" }).click();
+  await expect(
+    usefulness.getByText("Rating recorded. No ticket content or identity was included."),
+  ).toBeVisible();
+
   await page.evaluate(() => {
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     document.querySelector<HTMLElement>(".skip-link")?.setAttribute("hidden", "");

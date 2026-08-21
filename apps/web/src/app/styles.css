@@ -2181,6 +2181,93 @@ h2 {
   border-top: 1px solid var(--line-strong);
 }
 
+.usefulness-panel {
+  display: grid;
+  grid-template-columns: minmax(280px, 1fr) minmax(360px, 1fr);
+  gap: clamp(40px, 8vw, 100px);
+  padding: 42px;
+  border: 1px solid var(--line-strong);
+  background: var(--panel);
+}
+
+.usefulness-panel h2 {
+  max-width: 620px;
+  margin: 16px 0 14px;
+  font-size: 1.35rem;
+  letter-spacing: -0.025em;
+  line-height: 1.2;
+}
+
+.usefulness-panel p {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.55;
+}
+
+.usefulness-panel fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.usefulness-panel legend {
+  margin-bottom: 14px;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 720;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.usefulness-options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border: 1px solid var(--line-strong);
+}
+
+.usefulness-options button {
+  min-height: 48px;
+  padding: 10px 14px;
+  border: 0;
+  border-right: 1px solid var(--line-strong);
+  color: var(--ink);
+  background: transparent;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 720;
+  cursor: pointer;
+}
+
+.usefulness-options button:last-child {
+  border-right: 0;
+}
+
+.usefulness-options button:hover:not(:disabled),
+.usefulness-options button.is-selected {
+  color: #fff;
+  background: var(--accent);
+}
+
+.usefulness-options button:disabled {
+  cursor: default;
+}
+
+.usefulness-status {
+  min-height: 2.4em;
+  padding-top: 14px;
+  font-size: 0.78rem;
+}
+
+.usefulness-status-recorded {
+  color: var(--accent-strong) !important;
+  font-weight: 680;
+}
+
+.usefulness-status-failed {
+  color: var(--review) !important;
+}
+
 .limitations-panel h2 {
   margin: 0;
   font-family: inherit;
@@ -4191,6 +4278,7 @@ h2 {
   .safe-candidate-ledger,
   .opportunity-layout,
   .workflow-section,
+  .usefulness-panel,
   .limitations-panel {
     grid-template-columns: 1fr;
   }
@@ -4903,6 +4991,11 @@ h2 {
 
   .limitations-panel {
     gap: 30px;
+  }
+
+  .usefulness-panel {
+    gap: 28px;
+    padding: 30px 24px;
   }
 
   .sample-state-page {

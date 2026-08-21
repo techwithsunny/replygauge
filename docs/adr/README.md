@@ -38,6 +38,7 @@ Architecture decision records (ADRs) capture choices that are expensive to rever
 | [0030](0030-public-beta-security-boundaries.md)          | Public-beta application security boundaries         | Accepted |
 | [0031](0031-abuse-and-cost-admission.md)                 | Layered abuse and cost admission                    | Accepted |
 | [0032](0032-deployment-and-operations.md)                | Deployment topology and operational release gates   | Accepted |
+| [0033](0033-privacy-safe-launch-instrumentation.md)      | Privacy-safe aggregate launch instrumentation       | Accepted |
 
 ## Record format
 
@@ -154,6 +155,10 @@ WP-7.4 records the dedicated budget VPS, self-hosted PostgreSQL/Temporal, privat
 disposable synthetic staging, immutable migration/restore controls, owner-gated manual release, and
 aggregate operational alert surface in
 [ADR-0032](0032-deployment-and-operations.md).
+
+WP-8.4 records the closed product-event contract, same-origin collection path, salted admission,
+aggregate-only counters, and bounded usefulness response in
+[ADR-0033](0033-privacy-safe-launch-instrumentation.md).
 
 ## Specification deviations
 

@@ -10,6 +10,7 @@ import Link from "next/link";
 import { ArrowIcon } from "./arrow-icon";
 import { FailureLab } from "./failure-lab";
 import { ExportWorkbench } from "./export-workbench";
+import { UsefulnessRatingPanel } from "./usefulness-rating";
 
 const expectedMetricNames = [
   "projected_deflection",
@@ -551,6 +552,8 @@ export function SampleResults({ report }: { report: SampleEvaluationReport }) {
       </section>
 
       <FailureLab />
+
+      <UsefulnessRatingPanel />
 
       <aside className="limitations-panel" aria-labelledby="limitations-title">
         <h2 id="limitations-title">Read this result as a baseline, not a promise.</h2>

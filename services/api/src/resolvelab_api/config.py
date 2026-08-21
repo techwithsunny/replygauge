@@ -34,6 +34,8 @@ class Settings:
     private_ip_rate_limit_requests: int = 120
     private_workspace_rate_limit_requests: int = 300
     private_rate_limit_window_seconds: int = 60
+    launch_event_rate_limit_requests: int = 30
+    launch_event_rate_limit_window_seconds: int = 60
     trust_proxy_headers: bool = False
     otel_exporter_otlp_endpoint: str | None = None
     telemetry_hash_salt: str = "resolvelab-local-telemetry-salt"
@@ -93,6 +95,12 @@ class Settings:
             ),
             private_rate_limit_window_seconds=_positive_int(
                 "RESOLVELAB_PRIVATE_RATE_LIMIT_WINDOW_SECONDS", 60
+            ),
+            launch_event_rate_limit_requests=_positive_int(
+                "RESOLVELAB_LAUNCH_EVENT_RATE_LIMIT_REQUESTS", 30
+            ),
+            launch_event_rate_limit_window_seconds=_positive_int(
+                "RESOLVELAB_LAUNCH_EVENT_RATE_LIMIT_WINDOW_SECONDS", 60
             ),
             trust_proxy_headers=_boolean("RESOLVELAB_TRUST_PROXY_HEADERS", False),
             otel_exporter_otlp_endpoint=(

@@ -199,6 +199,26 @@ class ExportStatus(StrEnum):
     DELETED = "deleted"
 
 
+class LaunchEventName(StrEnum):
+    SAMPLE_STARTED = "sample_started"
+    SAMPLE_COMPLETED = "sample_completed"
+    UPLOAD_FLOW_STARTED = "upload_flow_started"
+    UPLOAD_FLOW_COMPLETED = "upload_flow_completed"
+    RUN_COMPLETED = "run_completed"
+    RUN_FAILED = "run_failed"
+    BRIEF_EXPORTED = "brief_exported"
+    N8N_EXPORTED = "n8n_exported"
+    DELETE_REQUESTED = "delete_requested"
+    DELETE_COMPLETED = "delete_completed"
+    USEFULNESS_RATED = "usefulness_rated"
+
+
+class UsefulnessRating(StrEnum):
+    YES = "yes"
+    PARTLY = "partly"
+    NOT_YET = "not_yet"
+
+
 class CanonicalTicket(StrictContract):
     contract_version: ContractVersion
     ticket_id: ShortText
@@ -467,6 +487,21 @@ class ExportContract(StrictContract):
     def ready_exports_have_artifact_metadata(self) -> Self:
         if self.status is ExportStatus.READY and (self.object_key is None or self.checksum is None):
             raise ValueError("ready exports require object_key and checksum")
+        return self
+
+
+class LaunchEventContract(StrictContract):
+    contract_version: ContractVersion
+    event_name: LaunchEventName
+    rating: UsefulnessRating | None
+
+    @model_validator(mode="after")
+    def rating_matches_event(self) -> Self:
+        if self.event_name is LaunchEventName.USEFULNESS_RATED:
+            if self.rating is None:
+                raise ValueError("usefulness_rated requires a rating")
+        elif self.rating is not None:
+            raise ValueError("only usefulness_rated can include a rating")
         return self
 
 

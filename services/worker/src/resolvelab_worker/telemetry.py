@@ -41,6 +41,8 @@ ALLOWED_ATTRIBUTES: Final[frozenset[str]] = frozenset(
         "model.operation.name",
         "model.output.tokens",
         "resolvelab.result.class",
+        "resolvelab.product.event.name",
+        "resolvelab.product.event.rating",
         "resolvelab.run.id",
         "resolvelab.workspace.hash",
         "service.name",
@@ -52,6 +54,22 @@ ALLOWED_ATTRIBUTES: Final[frozenset[str]] = frozenset(
     }
 )
 _SAFE_NAME = re.compile(r"^[a-zA-Z0-9_.:/{}-]{1,160}$")
+PRODUCT_EVENT_NAMES: Final[frozenset[str]] = frozenset(
+    {
+        "sample_started",
+        "sample_completed",
+        "upload_flow_started",
+        "upload_flow_completed",
+        "run_completed",
+        "run_failed",
+        "brief_exported",
+        "n8n_exported",
+        "delete_requested",
+        "delete_completed",
+        "usefulness_rated",
+    }
+)
+USEFULNESS_RATINGS: Final[frozenset[str]] = frozenset({"yes", "partly", "not_yet"})
 
 
 class OperationalMetrics(Protocol):
@@ -133,6 +151,7 @@ class Telemetry:
     _storage_duration: Histogram
     _database_count: Counter
     _database_duration: Histogram
+    _product_event_count: Counter
     _overdue_raw_objects: WritableGauge
     _deletion_failures: WritableGauge
     _pending_dead_letters: WritableGauge
@@ -205,6 +224,9 @@ class Telemetry:
             _database_duration=meter.create_histogram(
                 "resolvelab.database.operation.duration", unit="ms"
             ),
+            _product_event_count=meter.create_counter(
+                "resolvelab.product.event.count", unit="{event}"
+            ),
             _overdue_raw_objects=meter.create_gauge(
                 "resolvelab.operations.overdue_raw_objects", unit="{object}"
             ),
@@ -234,6 +256,26 @@ class Telemetry:
             if not isinstance(value, int) or value < 0:
                 raise ValueError("Operational metrics must be non-negative integers")
             gauge.set(value)
+
+    def record_product_event(self, event_name: str, rating: str | None = None) -> None:
+        """Record one closed, content-free launch event as an aggregate counter."""
+
+        if event_name not in PRODUCT_EVENT_NAMES:
+            raise ValueError("Product event name is not allowlisted")
+        if event_name == "usefulness_rated":
+            if rating not in USEFULNESS_RATINGS:
+                raise ValueError("Usefulness event requires an allowlisted rating")
+        elif rating is not None:
+            raise ValueError("Only usefulness events may include a rating")
+        self._product_event_count.add(
+            1,
+            safe_attributes(
+                {
+                    "resolvelab.product.event.name": event_name,
+                    "resolvelab.product.event.rating": rating,
+                }
+            ),
+        )
 
     @contextmanager
     def span(self, name: str, attributes: Mapping[str, AttributeValue | None]) -> Iterator[Span]:

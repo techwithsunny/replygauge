@@ -138,11 +138,39 @@
       ],
       "title": "Model gateway outcomes",
       "type": "timeseries"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "fieldConfig": { "defaults": { "unit": "cps" }, "overrides": [] },
+      "gridPos": { "h": 8, "w": 16, "x": 0, "y": 21 },
+      "id": 8,
+      "targets": [
+        {
+          "expr": "sum by (resolvelab_product_event_name) (rate(resolvelab_product_event_count_total{deployment_environment_name=\"$environment\"}[15m]))",
+          "legendFormat": "{{resolvelab_product_event_name}}"
+        }
+      ],
+      "title": "Privacy-safe launch events",
+      "type": "timeseries"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "fieldConfig": { "defaults": { "unit": "short" }, "overrides": [] },
+      "gridPos": { "h": 8, "w": 8, "x": 16, "y": 21 },
+      "id": 9,
+      "targets": [
+        {
+          "expr": "sum by (resolvelab_product_event_rating) (increase(resolvelab_product_event_count_total{deployment_environment_name=\"$environment\",resolvelab_product_event_name=\"usefulness_rated\"}[24h]))",
+          "legendFormat": "{{resolvelab_product_event_rating}}"
+        }
+      ],
+      "title": "Usefulness responses · 24h",
+      "type": "stat"
     }
   ],
   "refresh": "30s",
   "schemaVersion": 41,
-  "tags": ["resolvelab", "privacy-safe", "wp-7.4"],
+  "tags": ["resolvelab", "privacy-safe", "wp-8.4"],
   "templating": {
     "list": [
       {
@@ -163,5 +191,5 @@
   "timezone": "utc",
   "title": "ResolveLab operations",
   "uid": "resolvelab-operations-v1",
-  "version": 1
+  "version": 2
 }

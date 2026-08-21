@@ -91,6 +91,12 @@ export default function PrivacyPage() {
                 contain ticket text, prompts, provider responses, filenames, email addresses,
                 secrets, raw errors, or raw workspace identifiers.
               </p>
+              <p>
+                Launch analytics are aggregate counters for sample, upload, evaluation, export,
+                deletion, and usefulness events. They contain no user, account, workspace, dataset,
+                run, filename, or session identifier. The usefulness question accepts only Yes,
+                Partly, or Not yet; there is no free-text analytics field.
+              </p>
             </>
           ),
         },

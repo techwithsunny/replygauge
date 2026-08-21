@@ -7,6 +7,7 @@ import {
   type SampleExportArtifact,
   type SampleExportKind,
 } from "../lib/exports";
+import { trackLaunchEvent } from "../lib/launch-events";
 
 interface ExportDefinition {
   readonly kind: SampleExportKind;
@@ -99,6 +100,7 @@ export function ExportWorkbench({ runId }: { readonly runId: string }) {
     anchor.download = selectedArtifact.filename;
     anchor.click();
     URL.revokeObjectURL(url);
+    void trackLaunchEvent(selectedKind === "brief" ? "brief_exported" : "n8n_exported");
   }
 
   async function copyChecksum(): Promise<void> {

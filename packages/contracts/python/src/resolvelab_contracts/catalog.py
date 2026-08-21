@@ -14,6 +14,7 @@ from .models import (
     ErrorResponse,
     EvidenceCitation,
     ExportContract,
+    LaunchEventContract,
     MetricContract,
     ModelOutput,
     PrivacySummary,
@@ -34,6 +35,7 @@ type ContractName = Literal[
     "trace",
     "export",
     "error_response",
+    "launch_event",
 ]
 
 CONTRACT_MODELS: Final[Mapping[ContractName, type[BaseModel]]] = MappingProxyType(
@@ -49,6 +51,7 @@ CONTRACT_MODELS: Final[Mapping[ContractName, type[BaseModel]]] = MappingProxyTyp
         "trace": TraceContract,
         "export": ExportContract,
         "error_response": ErrorResponse,
+        "launch_event": LaunchEventContract,
     }
 )
 

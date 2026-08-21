@@ -2,6 +2,8 @@
 
 import { useMemo, useState } from "react";
 
+import { trackLaunchEvent } from "../lib/launch-events";
+
 type MetricStatus = "measured" | "estimated" | "heuristic" | "directional" | "unavailable";
 
 const EXAMPLES_PER_PAGE = 12;
@@ -136,8 +138,10 @@ export function EvaluationDashboard({
         throw new Error(detail);
       }
       setReport(payload);
+      void trackLaunchEvent("run_completed");
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "The evaluation could not complete.");
+      void trackLaunchEvent("run_failed");
     } finally {
       setIsEvaluating(false);
     }

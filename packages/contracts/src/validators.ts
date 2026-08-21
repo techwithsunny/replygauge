@@ -6,6 +6,7 @@ import {
   evidenceSourceTypes,
   exportStatuses,
   exportTypes,
+  launchEventNames,
   metricStatuses,
   metricUnits,
   modelDecisions,
@@ -17,6 +18,7 @@ import {
   runStates,
   ticketSplits,
   traceStatuses,
+  usefulnessRatings,
   workflowErrorPaths,
   workflowTreatments,
   type CanonicalTicket,
@@ -26,6 +28,7 @@ import {
   type ErrorResponse,
   type EvidenceCitation,
   type ExportContract,
+  type LaunchEventContract,
   type MetricContract,
   type ModelOutput,
   type PrivacyEntityCount,
@@ -607,6 +610,22 @@ export function isExportContract(value: unknown): value is ExportContract {
     return false;
   }
   return value.status !== "ready" || (value.object_key !== null && value.checksum !== null);
+}
+
+export function isLaunchEventContract(value: unknown): value is LaunchEventContract {
+  if (
+    !isRecord(value) ||
+    !hasExactKeys(value, ["contract_version", "event_name", "rating"]) ||
+    !hasContractVersion(value.contract_version) ||
+    !isEnumValue(value.event_name, launchEventNames) ||
+    !isNullable(value.rating, (item): item is LaunchEventContract["rating"] =>
+      isEnumValue(item, usefulnessRatings),
+    )
+  ) {
+    return false;
+  }
+
+  return value.event_name === "usefulness_rated" ? value.rating !== null : value.rating === null;
 }
 
 function isErrorDetail(value: unknown): value is ErrorDetail {

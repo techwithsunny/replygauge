@@ -27,6 +27,8 @@ Production data, credentials, backups, traces, and volumes never enter staging, 
 - **Backups:** a different private EU-region bucket and backup-only credential, server-side
   encryption, and seven-day lifecycle. Application containers do not receive this credential.
 - **Telemetry:** Grafana OTLP endpoint, instance ID, and write-only key held only by the Collector.
+- **Launch events:** aggregate-only API admission defaults to 30 events per client hash per minute;
+  no raw address, visitor profile, or event row is retained.
 - **Feature gates:** `RESOLVELAB_PUBLIC_SAMPLE_ENABLED=false` for initial deployment. Email and model
   credentials stay absent until separately approved.
 

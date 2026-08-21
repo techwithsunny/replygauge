@@ -9,6 +9,7 @@ from uuid import NAMESPACE_URL, UUID, uuid5
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from resolvelab_contracts import LaunchEventContract
 from resolvelab_worker.categories import (
     EMBEDDING_VERSION,
     CategoryPipeline,
@@ -84,6 +85,7 @@ from .ingestion import (
     UploadLimits,
     validate_csv,
 )
+from .launch_events import LaunchEventRateLimitExceeded, LaunchEventService
 from .model_gateway import (
     DeterministicFakeProvider,
     ModelGateway,
@@ -179,6 +181,13 @@ def create_app(
         ip_request_limit=resolved_settings.private_ip_rate_limit_requests,
         workspace_request_limit=resolved_settings.private_workspace_rate_limit_requests,
         window_seconds=resolved_settings.private_rate_limit_window_seconds,
+    )
+    resolved_launch_events = LaunchEventService(
+        store=resolved_sample_admission_store,
+        telemetry=resolved_telemetry,
+        hash_salt=resolved_settings.rate_limit_hash_salt,
+        request_limit=resolved_settings.launch_event_rate_limit_requests,
+        window_seconds=resolved_settings.launch_event_rate_limit_window_seconds,
     )
     resolved_token_verifier = token_verifier or JwksTokenVerifier(
         audience=resolved_settings.auth_audience,
@@ -361,6 +370,7 @@ def create_app(
             http_request,
             trust_proxy_headers=resolved_settings.trust_proxy_headers,
         )
+        resolved_telemetry.record_product_event("sample_started")
         try:
             result = resolved_sample_run_service.run(
                 request,
@@ -384,7 +394,35 @@ def create_app(
                 detail="Public sample is temporarily paused",
             ) from error
         response.headers["X-ResolveLab-Sample-Cache"] = "hit" if result.cached else "miss"
+        resolved_telemetry.record_product_event("sample_completed")
         return result.report
+
+    @app.post(
+        "/api/v1/product-events",
+        status_code=status.HTTP_202_ACCEPTED,
+        tags=["telemetry"],
+        summary="Record an allowlisted aggregate product event",
+    )
+    def create_product_event(
+        event: LaunchEventContract,
+        http_request: Request,
+        response: Response,
+    ) -> None:
+        try:
+            resolved_launch_events.record(
+                event,
+                client_identity=_client_identity(
+                    http_request,
+                    trust_proxy_headers=resolved_settings.trust_proxy_headers,
+                ),
+            )
+        except LaunchEventRateLimitExceeded as error:
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail="Launch event rate limit reached",
+                headers={"Retry-After": str(error.retry_after_seconds)},
+            ) from error
+        response.headers["Cache-Control"] = "no-store"
 
     @app.post(
         "/api/v1/sample/exports/brief",

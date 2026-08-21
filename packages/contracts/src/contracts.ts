@@ -128,6 +128,24 @@ export type ExportType = (typeof exportTypes)[number];
 export const exportStatuses = ["pending", "ready", "failed", "deleted"] as const;
 export type ExportStatus = (typeof exportStatuses)[number];
 
+export const launchEventNames = [
+  "sample_started",
+  "sample_completed",
+  "upload_flow_started",
+  "upload_flow_completed",
+  "run_completed",
+  "run_failed",
+  "brief_exported",
+  "n8n_exported",
+  "delete_requested",
+  "delete_completed",
+  "usefulness_rated",
+] as const;
+export type LaunchEventName = (typeof launchEventNames)[number];
+
+export const usefulnessRatings = ["yes", "partly", "not_yet"] as const;
+export type UsefulnessRating = (typeof usefulnessRatings)[number];
+
 export interface CanonicalTicket {
   readonly contract_version: ContractVersion;
   readonly ticket_id: string;
@@ -326,6 +344,12 @@ export interface ExportContract {
   readonly created_at: string;
   readonly expires_at: string;
   readonly requires_review: true;
+}
+
+export interface LaunchEventContract {
+  readonly contract_version: ContractVersion;
+  readonly event_name: LaunchEventName;
+  readonly rating: UsefulnessRating | null;
 }
 
 export interface ErrorDetail {
