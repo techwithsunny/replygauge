@@ -25,6 +25,9 @@ test("production Compose is pinned, private, and resource-capped", async () => {
     assert.match(production, new RegExp(image.replaceAll(".", "\\.")));
   }
   assert.equal((production.match(/^\s+ports:/gm) ?? []).length, 1);
+  assert.match(production, /RESOLVELAB_AUTH_ISSUER: https:\/\/\$\{RESOLVELAB_DOMAIN:/);
+  assert.match(production, /RESOLVELAB_AUTH_JWKS_URL: http:\/\/web:3000\/api\/auth\/jwks/);
+  assert.doesNotMatch(production, /RESOLVELAB_AUTH_JWKS_URL: https:\/\//);
   assert.match(production, /RESOLVELAB_TEMPORAL_DEPLOYMENT: private_network/);
   assert.match(production, /RESOLVELAB_TEMPORAL_ADDRESS: temporal:7233/);
   assert.match(production, /RESOLVELAB_BACKUP_S3_SERVER_SIDE_ENCRYPTION: "true"/);
