@@ -64,3 +64,9 @@ under `infra/otel-collector`, `infra/deployment`, `infra/observability`, and `in
 not create, configure, or deploy an external resource. Follow
 [`docs/operations/deployment.md`](../docs/operations/deployment.md) only after the owner approves the
 current provider costs and account boundaries.
+
+The email-only Worker under `infra/cloudflare/privacy-email-worker` preserves the existing
+`privacy@replygauge.app` forwarding route and adds one fixed acknowledgement without reading or
+storing message content. It has no HTTP route and must not be activated until the owner approves the
+Cloudflare resource and routing-rule change. [ADR-0037](../docs/adr/0037-privacy-inbox-auto-reply.md)
+defines its privacy and failure boundaries.

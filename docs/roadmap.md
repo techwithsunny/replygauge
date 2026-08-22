@@ -587,6 +587,29 @@ Never track file names, ticket contents, prompts, replies, evidence, or PII coun
 - Record launch evidence without credentials, raw uploads, email addresses, OTPs, or private provider
   responses.
 
+### WP-8.7 — Privacy inbox acknowledgement
+
+- Keep `privacy@replygauge.app` routed to one verified private destination for human review.
+- Process the address through a dedicated Cloudflare Email Routing Worker that forwards the original
+  message without parsing, storing, or logging its body.
+- Send a branded plain-text and HTML acknowledgement only after forwarding succeeds and only when
+  the inbound message is eligible for an automatic reply.
+- Suppress replies to automated senders, mailing lists, bounces, and messages that request automatic
+  response suppression.
+- Keep the Worker email-only, without a public HTTP route, message storage, analytics payloads, or
+  committed destination addresses.
+
+**Acceptance criteria**
+
+- Tests cover forwarding, acknowledgement content, reply-loop suppression, malformed envelope
+  addresses, missing configuration, and reply failure after successful forwarding.
+- The acknowledgement matches the ReplyGauge transactional-email identity, includes a plain-text
+  fallback, promises no unsupported response time, and states that a human review is still required.
+- A test from an external mailbox reaches the verified destination and receives one acknowledgement;
+  the test records no sender, subject, message body, attachment, or destination address in the repo.
+- Rollback changes the routing action back to the existing verified destination without changing MX
+  records or the public privacy address.
+
 ### M8 exit gate
 
 A reviewer can use the product, understand the engineering decisions, inspect reliability evidence, and reproduce the synthetic evaluation without receiving private access.

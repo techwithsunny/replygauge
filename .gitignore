@@ -25,6 +25,7 @@ coverage/
 *.tsbuildinfo
 .turbo/
 .pnpm-store/
+.wrangler/
 
 # Python
 .venv

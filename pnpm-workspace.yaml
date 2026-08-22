@@ -1,11 +1,14 @@
 packages:
   - apps/*
   - packages/*
+  - infra/cloudflare/*
 
 allowBuilds:
+  esbuild: true
   protobufjs: true
   sharp: true
   unrs-resolver: true
+  workerd: true
 
 catalog:
   "@axe-core/playwright": 4.13.0
@@ -26,6 +29,7 @@ catalog:
   react-dom: 19.2.8
   typescript: 6.0.3
   vitest: 4.1.10
+  wrangler: 4.125.0
 
 # Next.js 16.2.12 pins vulnerable exact transitive versions. Remove these scoped
 # overrides when a stable Next.js release depends on PostCSS >=8.5.18 and Sharp >=0.35.0.
