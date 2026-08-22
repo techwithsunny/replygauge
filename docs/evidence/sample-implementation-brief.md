@@ -1,4 +1,4 @@
-# ResolveLab implementation brief
+# ReplyGauge implementation brief
 
 > Aggregate-only export. No ticket text or ticket examples are included.
 
@@ -113,4 +113,4 @@ Values below reproduce the results API contract without recalculation.
 
 ---
 
-Generated deterministically by ResolveLab from the recorded results contract.
+Generated deterministically by ReplyGauge from the recorded results contract.

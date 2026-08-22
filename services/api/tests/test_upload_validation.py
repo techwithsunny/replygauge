@@ -52,7 +52,7 @@ class InMemoryWorkspaceRepository:
         workspace_id = WORKSPACE_A if owner_user_id == "owner-a" else WORKSPACE_B
         return WorkspaceResponse(
             workspace_id=workspace_id,
-            name="ResolveLab workspace",
+            name="ReplyGauge workspace",
             dataset_count=0,
             run_count=0,
         )

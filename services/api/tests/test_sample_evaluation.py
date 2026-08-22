@@ -91,8 +91,8 @@ async def test_sample_run_endpoint_returns_the_aggregate_report() -> None:
         repeated = await client.post("/api/v1/sample/runs", json={})
 
     assert response.status_code == 200
-    assert response.headers["x-resolvelab-sample-cache"] == "miss"
-    assert repeated.headers["x-resolvelab-sample-cache"] == "hit"
+    assert response.headers["x-replygauge-sample-cache"] == "miss"
+    assert repeated.headers["x-replygauge-sample-cache"] == "hit"
     assert repeated.json() == response.json()
     payload = response.json()
     assert payload["fixture_version"] == "1.0.0"

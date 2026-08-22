@@ -1,7 +1,7 @@
 [project]
 name = "resolvelab-worker"
 version = "0.1.0"
-description = "ResolveLab evaluation worker bootstrap"
+description = "ReplyGauge evaluation worker bootstrap"
 requires-python = ">=3.13,<3.14"
 dependencies = [
     "minio==7.2.20",

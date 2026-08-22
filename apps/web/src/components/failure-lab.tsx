@@ -55,7 +55,7 @@ export function FailureLab() {
           <h2 id="failure-lab-title">See the fallback before trusting the happy path.</h2>
           <p>
             These simulations use no uploaded data, provider call, or live dependency. They show the
-            exact bounded retry and terminal policy ResolveLab expects under failure.
+            exact bounded retry and terminal policy ReplyGauge expects under failure.
           </p>
         </div>
         <span className="injected-badge">Injected failure</span>

@@ -6,7 +6,7 @@
 
 ## Context
 
-ResolveLab must detect and replace configured PII, secrets, and tenant-specific identifiers before
+ReplyGauge must detect and replace configured PII, secrets, and tenant-specific identifiers before
 ticket text can enter analysis. The detector must run locally without a paid model or a downloaded
 language model, tests need a deterministic fake, and the product must never imply that automated
 detection guarantees complete anonymisation.

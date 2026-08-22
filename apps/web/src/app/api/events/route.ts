@@ -1,5 +1,6 @@
 import { isLaunchEventContract } from "@resolvelab/contracts";
 
+import { allowsAnonymousUsage } from "../../../lib/cookie-consent";
 import { isTrustedMutationRequest } from "../../../lib/request-security";
 import { apiBaseUrl } from "../../../lib/service-endpoints";
 import { withServerSpan } from "../../../lib/telemetry";
@@ -9,6 +10,9 @@ const MAXIMUM_EVENT_BYTES = 256;
 export async function POST(request: Request): Promise<Response> {
   if (!isTrustedMutationRequest(request, process.env.BETTER_AUTH_URL)) {
     return Response.json({ detail: "Request origin is not allowed" }, { status: 403 });
+  }
+  if (!allowsAnonymousUsage(request.headers.get("cookie") ?? "")) {
+    return Response.json({ detail: "Anonymous usage measurement is not allowed" }, { status: 403 });
   }
   const contentType = request.headers.get("content-type")?.split(";", 1)[0]?.trim().toLowerCase();
   if (contentType !== "application/json") {

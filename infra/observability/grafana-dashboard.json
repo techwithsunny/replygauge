@@ -189,7 +189,7 @@
   },
   "time": { "from": "now-6h", "to": "now" },
   "timezone": "utc",
-  "title": "ResolveLab operations",
+  "title": "ReplyGauge operations",
   "uid": "resolvelab-operations-v1",
   "version": 2
 }

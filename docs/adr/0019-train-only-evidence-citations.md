@@ -6,7 +6,7 @@
 
 ## Context
 
-ResolveLab must ground future draft replies without letting held-out answers leak into retrieval or
+ReplyGauge must ground future draft replies without letting held-out answers leak into retrieval or
 allowing a draft to cite deleted, cross-category, cross-dataset, or otherwise unselected evidence.
 The upload contract currently supplies redacted historical replies/resolutions and knowledge
 reference identifiers, but it does not ingest full knowledge-base documents.

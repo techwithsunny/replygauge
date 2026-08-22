@@ -7,7 +7,7 @@
 ## Context
 
 The typed model gateway can return a valid draft contract, but its decision and confidence fields
-cannot by themselves establish whether a reply is safe. ResolveLab must independently verify active
+cannot by themselves establish whether a reply is safe. ReplyGauge must independently verify active
 citations, enforce mandatory-review risks, and explain abstention without presenting raw model
 self-confidence as a probability.
 

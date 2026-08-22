@@ -1,13 +1,13 @@
 import { betterAuth } from "better-auth";
-import { jwt } from "better-auth/plugins";
+import { emailOTP, jwt } from "better-auth/plugins";
 import { Pool } from "pg";
 
-import { createVerificationEmailSender } from "./verification-email";
+import { createVerificationOtpEmailSender } from "./verification-email";
 
 const THIRTY_DAYS_SECONDS = 60 * 60 * 24 * 30;
 
 type AuthGlobals = typeof globalThis & {
-  resolvelabAuth?: ReturnType<typeof createResolveLabAuth>;
+  resolvelabAuth?: ReturnType<typeof createReplyGaugeAuth>;
   resolvelabAuthPool?: Pool;
 };
 
@@ -32,14 +32,14 @@ function authPool(): Pool {
   return shared.resolvelabAuthPool;
 }
 
-export function createResolveLabAuth() {
+export function createReplyGaugeAuth() {
   const baseURL = requiredEnvironment("BETTER_AUTH_URL");
   const environment = process.env.RESOLVELAB_ENVIRONMENT ?? "development";
   const isProduction = environment === "production";
-  const sendVerificationEmail = createVerificationEmailSender(environment);
+  const sendVerificationOtpEmail = createVerificationOtpEmailSender(environment);
 
   return betterAuth({
-    appName: "ResolveLab",
+    appName: "ReplyGauge",
     baseURL,
     database: authPool(),
     emailAndPassword: {
@@ -50,16 +50,13 @@ export function createResolveLabAuth() {
     },
     emailVerification: {
       autoSignInAfterVerification: true,
-      expiresIn: 3_600,
       sendOnSignIn: true,
       sendOnSignUp: true,
-      sendVerificationEmail: ({ user, url }) =>
-        sendVerificationEmail({ recipient: user.email, verificationUrl: url }),
     },
     secret: requiredEnvironment("BETTER_AUTH_SECRET"),
     trustedOrigins: [baseURL],
     advanced: {
-      cookiePrefix: "resolvelab",
+      cookiePrefix: "replygauge",
       crossSubDomainCookies: { enabled: false },
       defaultCookieAttributes: {
         httpOnly: true,
@@ -78,10 +75,24 @@ export function createResolveLabAuth() {
       customRules: {
         "/sign-in/email": { max: 10, window: 60 },
         "/sign-up/email": { max: environment === "test" ? 20 : 5, window: 300 },
-        "/send-verification-email": { max: 3, window: 300 },
+        "/email-otp/send-verification-otp": { max: 3, window: 300 },
+        "/email-otp/verify-email": { max: 10, window: 300 },
       },
     },
     plugins: [
+      emailOTP({
+        allowedAttempts: 3,
+        expiresIn: 300,
+        otpLength: 6,
+        overrideDefaultEmailVerification: true,
+        resendStrategy: "rotate",
+        sendVerificationOnSignUp: true,
+        sendVerificationOTP: ({ email, otp, type }) => {
+          if (type !== "email-verification") return Promise.resolve();
+          return sendVerificationOtpEmail({ otp, recipient: email });
+        },
+        storeOTP: "hashed",
+      }),
       jwt({
         jwks: {
           gracePeriod: THIRTY_DAYS_SECONDS,
@@ -102,10 +113,10 @@ export function createResolveLabAuth() {
   });
 }
 
-export function getAuth(): ReturnType<typeof createResolveLabAuth> {
+export function getAuth(): ReturnType<typeof createReplyGaugeAuth> {
   const shared = globalThis as AuthGlobals;
   if (!shared.resolvelabAuth) {
-    shared.resolvelabAuth = createResolveLabAuth();
+    shared.resolvelabAuth = createReplyGaugeAuth();
   }
   return shared.resolvelabAuth;
 }

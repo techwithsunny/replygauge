@@ -3,14 +3,14 @@ import type { Metadata } from "next";
 import { PublicDocument } from "../../components/public-document";
 
 export const metadata: Metadata = {
-  description: "ResolveLab acceptable-use rules and prohibited data for support-ticket evaluation.",
+  description: "ReplyGauge acceptable-use rules and prohibited data for support-ticket evaluation.",
   title: "Acceptable use",
 };
 
 export default function AcceptableUsePage() {
   return (
     <PublicDocument
-      description="ResolveLab is a bounded evaluator, not a live support agent or a place to store unrestricted customer data. These rules protect ticket subjects, workspace owners, providers, and the public demo."
+      description="ReplyGauge is a bounded evaluator, not a live support agent or a place to store unrestricted customer data. These rules protect ticket subjects, workspace owners, providers, and the public demo."
       sections={[
         {
           id: "intended-use",
@@ -110,7 +110,7 @@ export default function AcceptableUsePage() {
           content: (
             <>
               <p>
-                ResolveLab proposals are evidence for a deployment decision, not permission to
+                ReplyGauge proposals are evidence for a deployment decision, not permission to
                 automate. Security, privacy, billing disputes, refunds, legal threats, safety,
                 identity, account ownership, and sensitive-data cases remain mandatory human-review
                 paths. Confidence and volume cannot override that policy.
@@ -130,7 +130,7 @@ export default function AcceptableUsePage() {
           content: (
             <>
               <p>
-                ResolveLab may reject an upload, throttle work, force human review, cancel a run,
+                ReplyGauge may reject an upload, throttle work, force human review, cancel a run,
                 disable the public demo, suspend access, or delete prohibited data when needed to
                 protect people, the service, or its cost boundary. Content-free security evidence
                 may be retained under the published schedule.
@@ -145,7 +145,7 @@ export default function AcceptableUsePage() {
           ),
         },
       ]}
-      title="Use ResolveLab to evaluate, never to act without review."
+      title="Use ReplyGauge to evaluate, never to act without review."
     />
   );
 }

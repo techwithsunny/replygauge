@@ -28,7 +28,7 @@ test("keeps public release documentation readable and connected", async ({ page 
     .getByText("Acceptable use")
     .click();
   await expect(
-    page.getByRole("heading", { name: "Use ResolveLab to evaluate, never to act without review." }),
+    page.getByRole("heading", { name: "Use ReplyGauge to evaluate, never to act without review." }),
   ).toBeVisible();
 
   await page.goto("/methodology");

@@ -6,7 +6,7 @@
 
 ## Context
 
-ResolveLab needs enough launch evidence to understand whether reviewers reach the sample result,
+ReplyGauge needs enough launch evidence to understand whether reviewers reach the sample result,
 complete the private workflow, use the exports, delete data, and find the report useful. Ticket data
 is sensitive and the product must not turn analytics into another customer-data store. ADR-0025
 already forbids direct browser exporters and arbitrary telemetry attributes.

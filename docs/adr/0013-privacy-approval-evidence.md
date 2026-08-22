@@ -6,7 +6,7 @@
 
 ## Context
 
-Automated redaction cannot authorize analysis by itself. ResolveLab needs evidence that a specific
+Automated redaction cannot authorize analysis by itself. ReplyGauge needs evidence that a specific
 authenticated user reviewed the current mapping and redacted preview, accepted residual detector
 risk, and approved the exact source and detector result. Approval must become stale automatically if
 any material input changes.

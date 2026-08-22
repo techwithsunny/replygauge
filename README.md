@@ -1,20 +1,22 @@
-# ResolveLab
+# ReplyGauge
 
-ResolveLab is an AI support-automation evaluator. It is designed to help a support team find repetitive work, propose bounded automation, test drafts on held-out tickets, and understand projected quality, deflection, cost, latency, and human-review rates before operating on a live help desk.
+ReplyGauge is an AI support-automation evaluator. It is designed to help a support team find repetitive work, propose bounded automation, test drafts on held-out tickets, and understand projected quality, deflection, cost, latency, and human-review rates before operating on a live help desk.
 
 This is a normal standalone software project. It runs from this repository with Docker Compose and is intended for conventional cloud infrastructure under its own domain.
 
-> **Current baseline — WP-8.4:** the complete synthetic evaluation and guided public demo run locally
+> **Current baseline — WP-8.5:** the complete synthetic evaluation and guided public demo run locally
 > with durable workflow, budget, failure, telemetry, privacy, security, abuse, accessibility, and
-> performance controls. A closed, aggregate-only event contract now measures the launch funnel and a
-> bounded usefulness rating without user/session identifiers or report content. The
+> performance controls. The ReplyGauge launch packet adds numeric email verification, explicit
+> cookie choices, and consent-gated aggregate events without user/session identifiers or report
+> content. The
 > [engineering case study](docs/case-study.md) and [portfolio evidence pack](docs/evidence/README.md)
-> link claims to reproducible evidence. All planned roadmap packets are implemented locally; no cloud
-> resource has been provisioned, and the production release gates still apply.
+> link claims to reproducible evidence. The dedicated VPS, private R2 buckets, and Grafana Cloud
+> destination are provisioned, but the application is not yet live; production release gates still
+> apply.
 
 ## Why it exists
 
-Convincing AI replies are not the same as safe automation. ResolveLab's product direction is to make the evidence and trade-offs inspectable:
+Convincing AI replies are not the same as safe automation. ReplyGauge's product direction is to make the evidence and trade-offs inspectable:
 
 - evaluate on deterministic held-out data rather than demo examples;
 - cite evidence and abstain when evidence is insufficient;
@@ -71,17 +73,18 @@ docker compose up --build
 The initial image download and builds can take several minutes. Compose applies tracked PostgreSQL
 migrations, waits for Temporal and S3 readiness, starts the API, and then starts the web app. No cloud
 identity service or paid account is used. Uploads require a verified email; production-like delivery
-uses the provider-neutral HTTPS endpoint documented in [`.env.example`](.env.example). The browser
-suite marks only its synthetic test accounts verified directly in its isolated database. For a manual
-local-only account, use `synthetic-owner@example.test`, open `psql` with
-`docker compose exec postgres psql --username resolvelab --dbname resolvelab`, and set only that fixture
-with `UPDATE auth."user" SET "emailVerified" = true WHERE "email" = 'synthetic-owner@example.test';`.
-Never use this test-only shortcut outside local development.
+sends a six-digit, five-minute challenge through the HTTPS endpoint documented in
+[`.env.example`](.env.example). The browser suite exercises the complete signup flow against an
+isolated local email sink: it submits a deliberately wrong code, retrieves the generated code for a
+synthetic `@example.test` address, verifies it, and signs in. It never calls a real email provider or
+bypasses verification in the database.
 
-The production verification adapter receives an authenticated `POST` with JSON fields `recipient`
-and `verification_url`, must return a 2xx response within eight seconds, and must never log the bearer
-secret, verification URL, or token. Selecting or provisioning the actual email service remains a
-deployment decision that requires owner approval and cost review.
+The production verification adapter sends an authenticated transactional-email `POST`, must return a
+2xx response within eight seconds, and must never log the bearer secret, recipient, or one-time code.
+The approved production transport is Resend's HTTPS API with a sending-only key scoped to
+`auth.replygauge.app`. The domain is verified, TLS is enforced, and open/click tracking is disabled.
+The remaining email release gate is a successful signup and OTP verification on the deployed
+`replygauge.app` origin.
 
 | Service       | Local address                        | Purpose                             |
 | ------------- | ------------------------------------ | ----------------------------------- |
@@ -215,7 +218,7 @@ observed size/type validation, mismatch deletion, CORS, and external staging gat
 - Browser mutations are accepted only from the exact configured origin. Production authentication
   cookies are host-only, `HttpOnly`, `Secure`, and `SameSite=Lax`; CSP, anti-framing, MIME-sniffing,
   referrer, permissions, opener, and HSTS headers are defined and tested in the repository.
-- Better Auth owns the `auth` schema; ResolveLab owns workspace authorization in the `application`
+- Better Auth owns the `auth` schema; ReplyGauge owns workspace authorization in the `application`
   schema. Upload admission requires a boolean verified-email JWT claim at both web and API boundaries;
   the API then loads workspace ownership itself.
 - Private traffic is limited independently by salted client and workspace hashes, with no raw address
@@ -295,7 +298,7 @@ cost review.
 
 ## Project status and licence
 
-Through WP-4.5, ResolveLab provides deterministic opportunity scoring, typed workflow candidates,
+Through WP-4.5, ReplyGauge provides deterministic opportunity scoring, typed workflow candidates,
 evidence-backed draft decisions, held-out evaluation, and a threshold-sensitive evaluation dashboard.
 WP-5.1 adds the durable Temporal control plane and recovery tests; WP-5.2 adds transactional activity
 idempotency, usage deduplication, and redacted dead-letter records. WP-5.3 adds atomic run budgets,

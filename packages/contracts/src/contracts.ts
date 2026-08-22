@@ -1,4 +1,4 @@
-/** Versioned ResolveLab wire types. JSON field names intentionally use snake_case. */
+/** Versioned ReplyGauge wire types. JSON field names intentionally use snake_case. */
 
 export const contractVersion = "1.0.0" as const;
 export type ContractVersion = typeof contractVersion;

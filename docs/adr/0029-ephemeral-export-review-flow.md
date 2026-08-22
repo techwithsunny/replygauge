@@ -6,7 +6,7 @@
 
 ## Context
 
-ResolveLab must let a user preview and download the Markdown brief and disabled n8n template while
+ReplyGauge must let a user preview and download the Markdown brief and disabled n8n template while
 keeping warnings, integrity metadata, expiry, and setup steps visible. The public synthetic sample
 does not need private object storage and must not imply that generated files are durable deployments.
 

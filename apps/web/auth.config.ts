@@ -1,3 +1,3 @@
-import { createResolveLabAuth } from "./src/lib/auth-config";
+import { createReplyGaugeAuth } from "./src/lib/auth-config";
 
-export const auth = createResolveLabAuth();
+export const auth = createReplyGaugeAuth();

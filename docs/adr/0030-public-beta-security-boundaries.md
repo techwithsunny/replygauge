@@ -6,7 +6,7 @@
 
 ## Context
 
-ResolveLab's private upload, evaluation, export, and telemetry paths now cross enough trust boundaries
+ReplyGauge's private upload, evaluation, export, and telemetry paths now cross enough trust boundaries
 that implicit framework defaults are insufficient evidence for public-beta review. The repository
 needs explicit browser, workspace, model-input, audit, and software-supply-chain controls that remain
 testable without a cloud account.
@@ -46,7 +46,7 @@ risk, schema, threshold, and human-review gates.
 
 The first clean-scan pass required scoped Next.js transitive overrides for patched PostCSS and Sharp,
 upgrading `cryptography` to 50.0.0, and replacing the version-capped Presidio Anonymizer layer with a
-small deterministic span replacer. Presidio Analyzer and ResolveLab's custom recognisers remain the
+small deterministic span replacer. Presidio Analyzer and ReplyGauge's custom recognisers remain the
 detection boundary; the detector/redactor version moved to `presidio-regex-v2` so persisted approvals
 cannot silently claim the earlier implementation.
 

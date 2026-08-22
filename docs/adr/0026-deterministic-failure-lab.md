@@ -6,7 +6,7 @@
 
 ## Context
 
-ResolveLab must demonstrate how it behaves under failure without making the public sample depend on
+ReplyGauge must demonstrate how it behaves under failure without making the public sample depend on
 an unstable provider, terminating a real worker, or accepting arbitrary failure payloads. The lab
 also needs user-visible retry evidence that is safe to display and stable enough for CI.
 

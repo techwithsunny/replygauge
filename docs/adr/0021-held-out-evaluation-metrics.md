@@ -6,7 +6,7 @@
 
 ## Context
 
-ResolveLab must compare a proposed workflow with a no-automation baseline without leaking train or
+ReplyGauge must compare a proposed workflow with a no-automation baseline without leaking train or
 validation evidence into test results, overstating small datasets, or allowing a model to be the
 only judge of its own output.
 

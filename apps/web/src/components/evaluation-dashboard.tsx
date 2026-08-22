@@ -154,7 +154,7 @@ export function EvaluationDashboard({
           <span className="data-label">Held-out evaluation</span>
           <h2 id="evaluation-launch-title">Measure the workflow on unseen tickets</h2>
           <p>
-            Run the recorded candidate against the test split. ResolveLab will expose the formulas,
+            Run the recorded candidate against the test split. ReplyGauge will expose the formulas,
             sample sizes, unavailable metrics, and quality-versus-coverage trade-off.
           </p>
           {error ? <p className="evaluation-error">{error}</p> : null}

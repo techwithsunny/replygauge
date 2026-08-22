@@ -1,11 +1,11 @@
-# ResolveLab 90-second product video script
+# ReplyGauge 90-second product video script
 
 The committed WebM is silent and carries these ideas as on-screen captions. This script can be used as
 a voice-over without changing the product claims.
 
 | Time        | Screen                        | Voice-over                                                                                                                            |
 | ----------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| 00:00–00:05 | Landing page                  | “ResolveLab evaluates support automation before a team puts it in front of customers.”                                                |
+| 00:00–00:05 | Landing page                  | “ReplyGauge evaluates support automation before a team puts it in front of customers.”                                                |
 | 00:05–00:13 | Completed sample summary      | “This anonymous run uses 300 synthetic tickets, a fixed split seed, and zero model calls.”                                            |
 | 00:13–00:21 | Three-moment guide            | “The decision trail moves from repetition, to rejection, to a bounded pilot.”                                                         |
 | 00:21–00:32 | Category table                | “Six recurring categories become visible, but volume is only the first signal.”                                                       |

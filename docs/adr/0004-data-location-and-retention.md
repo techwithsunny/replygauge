@@ -6,7 +6,7 @@
 
 ## Context
 
-Uploads are sensitive even when users describe them as anonymised. ResolveLab needs SQL joins and workspace authorization across at most 5,000 ticket rows per public-beta dataset, while raw files and generated artifacts need private object storage and lifecycle deletion. The product must state exact default retention and explain how deletion propagates through backups.
+Uploads are sensitive even when users describe them as anonymised. ReplyGauge needs SQL joins and workspace authorization across at most 5,000 ticket rows per public-beta dataset, while raw files and generated artifacts need private object storage and lifecycle deletion. The product must state exact default retention and explain how deletion propagates through backups.
 
 ## Decision
 

@@ -27,17 +27,17 @@ if [ -n "$expected_revision" ] && [ "$revision" != "$expected_revision" ]; then
   exit 2
 fi
 if [ "$(getconf _NPROCESSORS_ONLN)" -lt 2 ]; then
-  echo "ResolveLab requires at least 2 vCPU" >&2
+  echo "ReplyGauge requires at least 2 vCPU" >&2
   exit 2
 fi
 memory_kib="$(awk '/MemTotal/ {print $2}' /proc/meminfo)"
 if [ "$memory_kib" -lt 7600000 ]; then
-  echo "ResolveLab requires an 8 GiB VPS class; host memory is below the safety floor" >&2
+  echo "ReplyGauge requires an 8 GiB VPS class; host memory is below the safety floor" >&2
   exit 2
 fi
 free_kib="$(df -Pk "$root_dir" | awk 'NR == 2 {print $4}')"
 if [ "$free_kib" -lt 20000000 ]; then
-  echo "ResolveLab requires at least 20 GB free before deployment" >&2
+  echo "ReplyGauge requires at least 20 GB free before deployment" >&2
   exit 2
 fi
 
@@ -63,4 +63,4 @@ if [ -z "$domain" ]; then
 fi
 "$root_dir/infra/deployment/smoke.sh" "https://$domain"
 
-echo "ResolveLab deployed from approved revision $revision"
+echo "ReplyGauge deployed from approved revision $revision"

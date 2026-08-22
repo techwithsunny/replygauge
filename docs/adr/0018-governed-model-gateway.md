@@ -6,7 +6,7 @@
 
 ## Context
 
-ResolveLab needs structured model operations without allowing provider SDKs, arbitrary prompts,
+ReplyGauge needs structured model operations without allowing provider SDKs, arbitrary prompts,
 private payloads, duplicate spend, malformed output, or changing provider pricing shapes to leak into
 domain code. Local development and the public sample must remain deterministic and free. No provider,
 region, retention agreement, billable API, or production model has been approved yet.

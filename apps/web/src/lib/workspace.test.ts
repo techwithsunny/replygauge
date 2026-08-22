@@ -35,7 +35,7 @@ describe("workspace server boundary", () => {
     const workspace = {
       contract_version: "1.0.0",
       dataset_count: 0,
-      name: "ResolveLab workspace",
+      name: "ReplyGauge workspace",
       role: "owner",
       run_count: 0,
       workspace_id: "10000000-0000-4000-8000-000000000001",
@@ -57,7 +57,7 @@ describe("workspace server boundary", () => {
             JSON.stringify({
               contract_version: "1.0.0",
               dataset_count: 0,
-              name: "ResolveLab workspace",
+              name: "ReplyGauge workspace",
               private_ticket_text: "must never reach the page",
               role: "owner",
               run_count: 0,

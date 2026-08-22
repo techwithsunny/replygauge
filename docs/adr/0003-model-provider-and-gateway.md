@@ -6,7 +6,7 @@
 
 ## Context
 
-ResolveLab needs embeddings and constrained language-model outputs, but its domain contracts, budgets, privacy controls, and evaluation history must not depend on one provider's SDK. The synthetic demo must work without an API key or paid call. Uploaded text is sensitive even after redaction, and a provider's default retention behavior may be broader than ResolveLab's own retention window.
+ReplyGauge needs embeddings and constrained language-model outputs, but its domain contracts, budgets, privacy controls, and evaluation history must not depend on one provider's SDK. The synthetic demo must work without an API key or paid call. Uploaded text is sensitive even after redaction, and a provider's default retention behavior may be broader than ReplyGauge's own retention window.
 
 ## Decision
 
@@ -14,7 +14,7 @@ ResolveLab needs embeddings and constrained language-model outputs, but its doma
 2. Internal requests include operation name, prompt/configuration version, JSON Schema, budget ceiling, timeout, idempotency fingerprint, and already-redacted input. Internal responses contain normalized output, token/usage data, latency, provider/model identifiers, refusal state, and safe error classes.
 3. Provider SDK types, request shapes, retries, and exceptions remain inside adapters. The gateway performs the final secret/PII scan, schema validation, usage accounting, deadline enforcement, and redacted telemetry.
 4. A deterministic fake adapter is the default for local development, CI, M1, and failure tests. It performs no network calls.
-5. OpenAI is the first planned production adapter. Text generation uses the Responses API with Structured Outputs and `store: false`; embeddings use the embeddings endpoint. ResolveLab will not use provider-hosted conversation state, files, vector stores, or remote tools for ticket processing.
+5. OpenAI is the first planned production adapter. Text generation uses the Responses API with Structured Outputs and `store: false`; embeddings use the embeddings endpoint. ReplyGauge will not use provider-hosted conversation state, files, vector stores, or remote tools for ticket processing.
 6. The exact model snapshots are configuration chosen and pinned by WP-4.1 evaluation, not imported into domain types. A model or prompt version cannot become default until ADR-0008's applicable gates pass.
 7. The anonymous public sample has a hard model budget of **$0 per run** and uses deterministic or precomputed outputs. For authenticated private evaluation, the initial configurable hard ceiling is **$1.00 per run**, subject to a lower evidence-based default after WP-4.4; budget exhaustion returns partial results rather than overspending.
 8. `store: false` is mandatory but is not represented as zero data retention. Before any real uploaded data is sent, the owner must approve the provider, region, data-processing terms, and documented retention. Zero Data Retention or EU data residency is treated as an eligibility-dependent enhancement, not an assumption.
@@ -32,7 +32,7 @@ ResolveLab needs embeddings and constrained language-model outputs, but its doma
 
 - The gateway adds adapter and conformance-test work.
 - Normalization may hide useful provider features unless the domain operation is deliberately extended.
-- OpenAI's standard abuse-monitoring retention can exceed ResolveLab's primary-data retention; this must be disclosed and gated before private use.
+- OpenAI's standard abuse-monitoring retention can exceed ReplyGauge's primary-data retention; this must be disclosed and gated before private use.
 - A $1.00 ceiling is a safety limit, not a cost estimate or promise, and needs recalibration against real token/latency measurements on synthetic data.
 
 ## Alternatives considered
@@ -41,7 +41,7 @@ ResolveLab needs embeddings and constrained language-model outputs, but its doma
 - **Anthropic, Google, or Azure OpenAI as the first adapter:** all remain viable behind the port; OpenAI is selected first because its current APIs cover structured generation and embeddings with one provider surface.
 - **Self-host an open model:** improves data control but adds model serving, capacity, security, and quality-evaluation work outside the first-release budget.
 - **Paid live calls in the public sample:** rejected because cache misses, abuse, or traffic spikes could produce uncontrolled cost and non-deterministic portfolio results.
-- **Provider-hosted file/vector state:** rejected because it creates additional retention and deletion surfaces that ResolveLab does not need initially.
+- **Provider-hosted file/vector state:** rejected because it creates additional retention and deletion surfaces that ReplyGauge does not need initially.
 
 ## Specification alignment
 

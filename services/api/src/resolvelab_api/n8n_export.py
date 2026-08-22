@@ -79,7 +79,7 @@ def generate_n8n_workflow(report: SampleEvaluationReport) -> N8nWorkflowExport:
     checksum = hashlib.sha256(workflow_json.encode("utf-8")).hexdigest()
     return N8nWorkflowExport(
         run_id=report.run.run_id,
-        filename=f"resolvelab-n8n-template-{report.run.run_id}.json",
+        filename=f"replygauge-n8n-template-{report.run.run_id}.json",
         checksum=f"sha256:{checksum}",
         workflow_json=workflow_json,
     )

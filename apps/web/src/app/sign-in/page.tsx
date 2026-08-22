@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { AuthForm } from "../../components/auth-form";
 
 export const metadata: Metadata = {
-  description: "Sign in to an isolated ResolveLab workspace.",
+  description: "Sign in to an isolated ReplyGauge workspace.",
   title: "Sign in",
 };
 
@@ -21,7 +21,7 @@ export default async function SignInPage({ searchParams }: SignInPageProps = {})
         <span className="data-label">Private workspace</span>
         <h1 id="auth-title">Keep private evaluation work inside one ownership boundary.</h1>
         <p>
-          Sign in before ResolveLab creates or reads any user-owned dataset or run. Workspace
+          Sign in before ReplyGauge creates or reads any user-owned dataset or run. Workspace
           membership is checked again by the API for every private query.
         </p>
 

@@ -271,7 +271,7 @@ def create_app(
         docs_url="/api/docs",
         openapi_url="/api/openapi.json",
         redoc_url=None,
-        title="ResolveLab API",
+        title="ReplyGauge API",
         version="0.1.0",
         lifespan=lifespan,
     )
@@ -393,7 +393,7 @@ def create_app(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
                 detail="Public sample is temporarily paused",
             ) from error
-        response.headers["X-ResolveLab-Sample-Cache"] = "hit" if result.cached else "miss"
+        response.headers["X-ReplyGauge-Sample-Cache"] = "hit" if result.cached else "miss"
         resolved_telemetry.record_product_event("sample_completed")
         return result.report
 
@@ -462,7 +462,7 @@ def create_app(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
                 detail="Public sample is temporarily paused",
             ) from error
-        response.headers["X-ResolveLab-Sample-Cache"] = "hit" if result.cached else "miss"
+        response.headers["X-ReplyGauge-Sample-Cache"] = "hit" if result.cached else "miss"
         return deliver_sample_export(generate_implementation_brief(result.report))
 
     @app.post(
@@ -503,7 +503,7 @@ def create_app(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
                 detail="Public sample is temporarily paused",
             ) from error
-        response.headers["X-ResolveLab-Sample-Cache"] = "hit" if result.cached else "miss"
+        response.headers["X-ReplyGauge-Sample-Cache"] = "hit" if result.cached else "miss"
         return deliver_sample_export(generate_n8n_workflow(result.report))
 
     @app.post(

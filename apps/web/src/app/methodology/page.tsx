@@ -6,7 +6,7 @@ import { DocumentTable, PublicDocument } from "../../components/public-document"
 
 export const metadata: Metadata = {
   description:
-    "ResolveLab evaluation methodology, metric definitions, model disclosure, reproducibility, and known limitations.",
+    "ReplyGauge evaluation methodology, metric definitions, model disclosure, reproducibility, and known limitations.",
   title: "Methodology",
 };
 
@@ -16,7 +16,7 @@ const statusRows = [
   ["Heuristic", "A directional value from a documented baseline rule that is not calibrated."],
   [
     "Unavailable",
-    "Evidence or a valid denominator is missing; ResolveLab returns no numeric stand-in.",
+    "Evidence or a valid denominator is missing; ReplyGauge returns no numeric stand-in.",
   ],
 ] as const;
 
@@ -40,7 +40,7 @@ const metricRows = [
 export default function MethodologyPage() {
   return (
     <PublicDocument
-      description="ResolveLab fixes the taxonomy and workflow before looking at the test split, keeps evidence provenance visible, and labels every result according to what the evaluation can actually support."
+      description="ReplyGauge fixes the taxonomy and workflow before looking at the test split, keeps evidence provenance visible, and labels every result according to what the evaluation can actually support."
       sections={[
         {
           id: "claims",
@@ -49,7 +49,7 @@ export default function MethodologyPage() {
             <>
               <p>
                 A number is not useful without its claim type, sample size, formula, and definition
-                version. ResolveLab does not replace missing evidence with zero and does not call a
+                version. ReplyGauge does not replace missing evidence with zero and does not call a
                 projection an observed production outcome.
               </p>
               <DocumentTable columns={["Status", "Meaning"]} rows={statusRows} />

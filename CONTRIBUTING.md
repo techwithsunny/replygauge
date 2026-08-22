@@ -1,6 +1,6 @@
-# Contributing to ResolveLab
+# Contributing to ReplyGauge
 
-ResolveLab is built as a public engineering product, but no open-source licence has been selected yet.
+ReplyGauge is built as a public engineering product, but no open-source licence has been selected yet.
 Until the owner makes that decision, contributions are accepted only through the repository's normal
 review workflow and all rights remain reserved.
 

@@ -5,12 +5,14 @@ import { fileURLToPath } from "node:url";
 
 const repositoryRoot = fileURLToPath(new URL("../..", import.meta.url));
 const apiPort = process.env.RESOLVELAB_E2E_API_PORT ?? "8100";
+const emailSinkPort = process.env.RESOLVELAB_E2E_EMAIL_SINK_PORT ?? "8200";
 const webPort = process.env.RESOLVELAB_E2E_WEB_PORT ?? "3100";
 const baseURL = process.env.RESOLVELAB_E2E_BASE_URL ?? `http://127.0.0.1:${webPort}`;
 const authSecret =
   process.env.BETTER_AUTH_SECRET ??
-  createHash("sha256").update("ResolveLab public local E2E fixture key").digest("base64url");
+  createHash("sha256").update("ReplyGauge public local E2E fixture key").digest("base64url");
 const databasePort = process.env.RESOLVELAB_POSTGRES_PORT ?? "5432";
+const objectStorePort = process.env.RESOLVELAB_S3_PORT ?? "9000";
 const databaseUrl =
   process.env.RESOLVELAB_DATABASE_URL ??
   `postgresql://resolvelab:resolvelab-local-only@127.0.0.1:${databasePort}/resolvelab_e2e`;
@@ -40,6 +42,17 @@ export default defineConfig({
   },
   webServer: [
     {
+      command: `node apps/web/e2e/email-sink.mjs`,
+      cwd: repositoryRoot,
+      env: {
+        ...process.env,
+        RESOLVELAB_E2E_EMAIL_SINK_PORT: emailSinkPort,
+      },
+      reuseExistingServer: !process.env.CI,
+      timeout: 30_000,
+      url: `http://127.0.0.1:${emailSinkPort}/health`,
+    },
+    {
       command: `.venv/bin/uvicorn resolvelab_api.main:app --host 127.0.0.1 --port ${apiPort}`,
       cwd: repositoryRoot,
       env: {
@@ -55,8 +68,8 @@ export default defineConfig({
         RESOLVELAB_S3_ACCESS_KEY: "resolvelab-local",
         RESOLVELAB_S3_BUCKET: "resolvelab-local",
         RESOLVELAB_S3_HOST: "127.0.0.1",
-        RESOLVELAB_S3_PORT: "9000",
-        RESOLVELAB_S3_PUBLIC_ENDPOINT: "127.0.0.1:9000",
+        RESOLVELAB_S3_PORT: objectStorePort,
+        RESOLVELAB_S3_PUBLIC_ENDPOINT: `127.0.0.1:${objectStorePort}`,
         RESOLVELAB_S3_SECRET_KEY: "resolvelab-local-only",
         RESOLVELAB_S3_SECURE: "false",
         RESOLVELAB_SAMPLE_RATE_LIMIT_REQUESTS: "100",
@@ -76,8 +89,11 @@ export default defineConfig({
         RESOLVELAB_API_BASE_URL: `http://127.0.0.1:${apiPort}`,
         RESOLVELAB_AUTH_DATABASE_URL: databaseUrl,
         RESOLVELAB_AUTH_JWT_AUDIENCE: "resolvelab-api",
-        RESOLVELAB_BROWSER_UPLOAD_ORIGIN: "http://127.0.0.1:9000",
+        RESOLVELAB_BROWSER_UPLOAD_ORIGIN: `http://127.0.0.1:${objectStorePort}`,
         RESOLVELAB_ENVIRONMENT: "test",
+        RESOLVELAB_VERIFICATION_EMAIL_BEARER_TOKEN: "synthetic-e2e-email-token",
+        RESOLVELAB_VERIFICATION_EMAIL_ENDPOINT: `http://127.0.0.1:${emailSinkPort}/emails`,
+        RESOLVELAB_VERIFICATION_EMAIL_FROM: "ReplyGauge <verify@auth.replygauge.test>",
       },
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,

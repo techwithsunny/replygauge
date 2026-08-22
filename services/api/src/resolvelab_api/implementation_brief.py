@@ -40,7 +40,7 @@ def generate_implementation_brief(report: SampleEvaluationReport) -> Implementat
     )
 
     lines = [
-        "# ResolveLab implementation brief",
+        "# ReplyGauge implementation brief",
         "",
         "> Aggregate-only export. No ticket text or ticket examples are included.",
         "",
@@ -222,7 +222,7 @@ def generate_implementation_brief(report: SampleEvaluationReport) -> Implementat
             "",
             "---",
             "",
-            "Generated deterministically by ResolveLab from the recorded results contract.",
+            "Generated deterministically by ReplyGauge from the recorded results contract.",
             "",
         ]
     )
@@ -231,7 +231,7 @@ def generate_implementation_brief(report: SampleEvaluationReport) -> Implementat
     checksum = hashlib.sha256(markdown.encode("utf-8")).hexdigest()
     return ImplementationBriefExport(
         run_id=run.run_id,
-        filename=f"resolvelab-implementation-brief-{run.run_id}.md",
+        filename=f"replygauge-implementation-brief-{run.run_id}.md",
         checksum=f"sha256:{checksum}",
         markdown=markdown,
     )

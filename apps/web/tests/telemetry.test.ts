@@ -26,7 +26,7 @@ describe("server telemetry allowlist", () => {
     ).toThrow("unsafe");
   });
 
-  it("exports only ResolveLab-owned spans with an allowlisted payload", () => {
+  it("exports only ReplyGauge-owned spans with an allowlisted payload", () => {
     expect(
       isExportableServerSpan("resolvelab-web", {
         "http.request.method": "GET",

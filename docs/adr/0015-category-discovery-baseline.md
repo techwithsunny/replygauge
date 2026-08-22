@@ -6,7 +6,7 @@
 
 ## Context
 
-ResolveLab must discover repetitive categories without letting validation or test tickets shape the
+ReplyGauge must discover repetitive categories without letting validation or test tickets shape the
 taxonomy later evaluated against them. It also needs provider-neutral embeddings, deterministic local
 development without a paid model account, cache identity, stability evidence, inspectable names, and
 representative redacted evidence. WP-4.1 owns the model gateway, so WP-3.1 cannot route an external

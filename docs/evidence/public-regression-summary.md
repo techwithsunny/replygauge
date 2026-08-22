@@ -1,4 +1,4 @@
-# ResolveLab public regression summary
+# ReplyGauge public regression summary
 
 > Synthetic evidence only. These deterministic results are not a production benchmark,
 > customer result, or promise of live deflection.
@@ -53,7 +53,7 @@ Routing accuracy is 75%; macro F1 is approximately `0.73335`. Reply human review
 | `0.80` | 25% |
 | `0.95` | 0% |
 
-At the strictest threshold, coverage becomes 0% and quality becomes unavailable; ResolveLab does not turn missing quality evidence into a zero score.
+At the strictest threshold, coverage becomes 0% and quality becomes unavailable; ReplyGauge does not turn missing quality evidence into a zero score.
 
 ## Verification
 

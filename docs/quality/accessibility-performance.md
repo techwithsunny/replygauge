@@ -1,6 +1,6 @@
 # Accessibility and performance release gate
 
-ResolveLab targets WCAG 2.2 AA and a usable 360 px mobile experience. Automated checks are a release guardrail, not a substitute for assistive-technology and keyboard review.
+ReplyGauge targets WCAG 2.2 AA and a usable 360 px mobile experience. Automated checks are a release guardrail, not a substitute for assistive-technology and keyboard review.
 
 ## Automated coverage
 

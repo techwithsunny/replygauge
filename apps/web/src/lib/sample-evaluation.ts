@@ -60,7 +60,7 @@ async function runSampleEvaluationRequest(): Promise<SampleEvaluationResult> {
     if (!isSampleEvaluationReport(payload)) {
       return {
         status: "failed",
-        message: "The evaluator returned a report ResolveLab could not safely validate.",
+        message: "The evaluator returned a report ReplyGauge could not safely validate.",
       };
     }
     return { status: "complete", report: payload };

@@ -4,14 +4,14 @@ import { PublicDocument } from "../../components/public-document";
 
 export const metadata: Metadata = {
   description:
-    "ResolveLab security overview covering identity, isolation, uploads, model boundaries, workflows, and known gaps.",
+    "ReplyGauge security overview covering identity, isolation, uploads, model boundaries, workflows, and known gaps.",
   title: "Security",
 };
 
 export default function SecurityPage() {
   return (
     <PublicDocument
-      description="ResolveLab layers identity, workspace isolation, privacy processing, cost admission, and evidence gates. This overview states what the repository implements and what still blocks production release."
+      description="ReplyGauge layers identity, workspace isolation, privacy processing, cost admission, and evidence gates. This overview states what the repository implements and what still blocks production release."
       sections={[
         {
           id: "principles",
@@ -133,7 +133,7 @@ export default function SecurityPage() {
           content: (
             <>
               <p className="document-callout">
-                ResolveLab is not claiming SOC 2, ISO 27001, HIPAA, PCI DSS, penetration-test, or
+                ReplyGauge is not claiming SOC 2, ISO 27001, HIPAA, PCI DSS, penetration-test, or
                 regulatory certification. Passing repository tests is evidence about the tested
                 build, not proof that a future deployment is secure.
               </p>
@@ -166,7 +166,7 @@ export default function SecurityPage() {
           content: (
             <>
               <p>
-                Do not include ticket content, personal data, credentials, verification links, or
+                Do not include ticket content, personal data, credentials, verification codes, or
                 exploit payloads in a public issue. A dedicated private reporting address, response
                 targets, safe-harbour statement, and incident escalation path must be published
                 before the service accepts public users.

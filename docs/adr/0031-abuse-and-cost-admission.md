@@ -23,7 +23,7 @@ and vendor costs without evidence that it is needed.
 2. Email delivery is an internal authenticated HTTPS webhook contract implemented with the platform
    `fetch` API. Staging and production refuse to start authentication without an endpoint and bearer
    secret; no vendor account or SDK is selected here. Local and test environments may use a
-   deterministic test-only verification fixture and never print verification links or tokens.
+   deterministic test-only verification fixture and never print verification codes or tokens.
 3. Authenticated API traffic consumes fixed-window per-client and per-workspace counters. PostgreSQL
    stores salted, namespaced SHA-256 hashes only. Trusted forwarded addresses are read only when the
    deployment explicitly enables the controlled-proxy setting; malformed values fall back to the

@@ -6,7 +6,7 @@
 
 ## Context
 
-ResolveLab's pre-M5 sample runner and domain services intentionally kept orchestration behind an
+ReplyGauge's pre-M5 sample runner and domain services intentionally kept orchestration behind an
 application-owned interface. Private evaluation eventually includes multi-minute computation, external
 calls, deletion obligations, and user cancellation, so an API process cannot safely own its lifetime.
 The specification requires Temporal recovery, explicit activity policies, and histories that do not

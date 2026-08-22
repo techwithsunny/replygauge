@@ -6,7 +6,7 @@
 
 ## Context
 
-ResolveLab must rank automation opportunities without turning a high-volume category into a safety
+ReplyGauge must rank automation opportunities without turning a high-volume category into a safety
 recommendation or leaking held-out evaluation tickets into the proposal. The score also needs to be
 inspectable: users must see its inputs, weights, status, formula, and sample size rather than receive an
 opaque confidence number.

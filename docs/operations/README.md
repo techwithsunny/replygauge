@@ -1,4 +1,4 @@
-# ResolveLab operations
+# ReplyGauge operations
 
 These runbooks turn WP-7.4's deployment controls into repeatable operator actions. They never grant
 authority to create an account, resource, paid plan, domain, provider key, or deployment. Obtain owner

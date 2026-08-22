@@ -96,7 +96,7 @@ async def test_sample_n8n_export_endpoint_uses_the_sample_results_contract() -> 
 
     assert results.status_code == 200
     assert export.status_code == 200
-    assert export.headers["x-resolvelab-sample-cache"] == "hit"
+    assert export.headers["x-replygauge-sample-cache"] == "hit"
     payload = export.json()
     assert payload["run_id"] == results.json()["run"]["run_id"]
     assert payload["export_type"] == "n8n_template"

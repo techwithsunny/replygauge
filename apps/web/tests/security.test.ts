@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { applicationSecurityHeaders } from "../next.config";
 import { isTrustedMutationRequest } from "../src/lib/request-security";
 
-const APP_ORIGIN = "https://app.resolvelab.example";
+const APP_ORIGIN = "https://app.replygauge.example";
 
 function mutation(headers: HeadersInit): Request {
   return new Request(`${APP_ORIGIN}/api/private/datasets/upload-url`, {
@@ -28,7 +28,7 @@ describe("private mutation boundary", () => {
     ).toBe(false);
     expect(
       isTrustedMutationRequest(
-        mutation({ cookie: "resolvelab.session=opaque", "sec-fetch-site": "same-origin" }),
+        mutation({ cookie: "replygauge.session=opaque", "sec-fetch-site": "same-origin" }),
         APP_ORIGIN,
       ),
     ).toBe(false);
@@ -43,7 +43,7 @@ describe("private mutation boundary", () => {
 describe("browser security headers", () => {
   it("sets the production policy and keeps development support explicit", () => {
     const production = Object.fromEntries(
-      applicationSecurityHeaders("production", "https://uploads.resolvelab.example").map(
+      applicationSecurityHeaders("production", "https://uploads.replygauge.example").map(
         ({ key, value }) => [key, value],
       ),
     );
@@ -54,7 +54,7 @@ describe("browser security headers", () => {
     expect(production["Content-Security-Policy"]).toContain("frame-ancestors 'none'");
     expect(production["Content-Security-Policy"]).toContain("object-src 'none'");
     expect(production["Content-Security-Policy"]).toContain(
-      "connect-src 'self' https://uploads.resolvelab.example",
+      "connect-src 'self' https://uploads.replygauge.example",
     );
     expect(production["Content-Security-Policy"]).toContain("upgrade-insecure-requests");
     expect(production["Content-Security-Policy"]).not.toContain("'unsafe-eval'");

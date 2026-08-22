@@ -40,6 +40,8 @@ Architecture decision records (ADRs) capture choices that are expensive to rever
 | [0032](0032-deployment-and-operations.md)                | Deployment topology and operational release gates   | Accepted |
 | [0033](0033-privacy-safe-launch-instrumentation.md)      | Privacy-safe aggregate launch instrumentation       | Accepted |
 | [0034](0034-r2-compatible-presigned-put.md)              | R2-compatible direct browser upload                 | Accepted |
+| [0035](0035-replygauge-product-identity.md)              | ReplyGauge public identity and technical namespace  | Accepted |
+| [0036](0036-email-otp-and-cookie-consent.md)             | Numeric email OTP and explicit cookie consent       | Accepted |
 
 ## Record format
 
@@ -164,6 +166,11 @@ aggregate-only counters, and bounded usefulness response in
 Deployment readiness replaces the POST-specific upload mechanism from ADR-0011 and ADR-0032 with
 the R2-compatible presigned PUT, immediate mismatch deletion, and external staging gate in
 [ADR-0034](0034-r2-compatible-presigned-put.md).
+
+WP-8.5 records the ReplyGauge public identity and stable technical namespace in
+[ADR-0035](0035-replygauge-product-identity.md), and the numeric signup OTP, scoped transactional
+email provider, essential-cookie boundary, and explicit anonymous-measurement choice in
+[ADR-0036](0036-email-otp-and-cookie-consent.md).
 
 ## Specification deviations
 

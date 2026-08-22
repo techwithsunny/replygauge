@@ -33,13 +33,13 @@ class InMemoryWorkspaceRepository:
         self.workspaces = {
             "owner-a": WorkspaceResponse(
                 workspace_id=OWNER_A_WORKSPACE,
-                name="ResolveLab workspace",
+                name="ReplyGauge workspace",
                 dataset_count=0,
                 run_count=0,
             ),
             "owner-b": WorkspaceResponse(
                 workspace_id=OWNER_B_WORKSPACE,
-                name="ResolveLab workspace",
+                name="ReplyGauge workspace",
                 dataset_count=1,
                 run_count=1,
             ),
@@ -105,7 +105,7 @@ def test_private_workspace_models_reject_extra_fields() -> None:
     with pytest.raises(ValueError):
         WorkspaceResponse(
             workspace_id=OWNER_A_WORKSPACE,
-            name="ResolveLab workspace",
+            name="ReplyGauge workspace",
             dataset_count=0,
             run_count=0,
             private_ticket_text="must not be accepted",
@@ -145,7 +145,7 @@ async def test_authenticated_owner_can_read_their_workspace() -> None:
     assert response.json() == {
         "contract_version": "1.0.0",
         "workspace_id": str(OWNER_A_WORKSPACE),
-        "name": "ResolveLab workspace",
+        "name": "ReplyGauge workspace",
         "role": "owner",
         "dataset_count": 0,
         "run_count": 0,

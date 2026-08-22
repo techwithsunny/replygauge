@@ -6,7 +6,7 @@
 
 ## Context
 
-ResolveLab has a TypeScript web application and Python API/worker. Both runtimes must reject malformed data at their boundaries without exposing database models, provider SDK types, or orchestration SDK types as public contracts. An automatic code-generation toolchain would add production or build dependencies before the contract surface is stable, while handwritten interfaces without shared tests could silently drift.
+ReplyGauge has a TypeScript web application and Python API/worker. Both runtimes must reject malformed data at their boundaries without exposing database models, provider SDK types, or orchestration SDK types as public contracts. An automatic code-generation toolchain would add production or build dependencies before the contract surface is stable, while handwritten interfaces without shared tests could silently drift.
 
 ## Decision
 

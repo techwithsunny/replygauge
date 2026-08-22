@@ -6,7 +6,7 @@
 
 ## Context
 
-ResolveLab must turn evaluation results into a useful Markdown implementation brief while preserving
+ReplyGauge must turn evaluation results into a useful Markdown implementation brief while preserving
 reproducibility and the product's privacy boundary. The first export milestone does not yet include
 persisted artifacts, download controls, or automation-platform templates.
 

@@ -17,8 +17,10 @@ describe("public release documentation", () => {
     expect(html).toContain("365 days");
     expect(html).toContain("rolling seven-day window");
     expect(html).toContain("does not claim instant erasure from backups");
-    expect(html).toContain("current repository remains synthetic-only");
-    expect(html).toContain("privacy contact must be published");
+    expect(html).toContain("Public-beta access remains synthetic-only");
+    expect(html).toContain('href="mailto:privacy@replygauge.app"');
+    expect(html).toContain("Hostinger, Cloudflare, Grafana Labs, and Resend");
+    expect(html).toContain("stored in the United States regardless of dispatch region");
   });
 
   it("prohibits unsafe data and unreviewed automation", () => {

@@ -2,7 +2,7 @@
 
 `compose.yaml` is the reproducible local development environment. It starts:
 
-- PostgreSQL 17 with pgvector, Better Auth's isolated `auth` schema, and ResolveLab's
+- PostgreSQL 17 with pgvector, Better Auth's isolated `auth` schema, and ReplyGauge's
   workspace-owned `application` schema;
 - Temporal's official embedded development server and UI;
 - MinIO's S3-compatible server with a private local bucket;
@@ -16,7 +16,7 @@ ordered SQL files in `infra/postgres/migrations`, records each filename and SHA-
 `public.schema_migrations`, rejects drift, and safely advances an existing local volume. The
 `postgres-restore-drill` test-profile service restores a disposable dump, verifies pgvector and every
 migration checksum, then removes the drill database. Better Auth owns migration `0002` and the
-`auth` schema; ResolveLab owns
+`auth` schema; ReplyGauge owns
 migration `0003` and the `application` schema. [ADR-0010](../docs/adr/0010-auth-schema-and-workspace-enforcement.md)
 defines the authorization and production-role boundaries.
 

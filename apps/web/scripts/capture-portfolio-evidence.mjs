@@ -30,10 +30,10 @@ page.setDefaultTimeout(20_000);
 async function setCaption(kicker, title, body) {
   await page.evaluate(
     ({ body, kicker, title }) => {
-      let caption = document.querySelector("[data-resolvelab-evidence-caption]");
+      let caption = document.querySelector("[data-replygauge-evidence-caption]");
       if (!caption) {
         caption = document.createElement("aside");
-        caption.setAttribute("data-resolvelab-evidence-caption", "true");
+        caption.setAttribute("data-replygauge-evidence-caption", "true");
         Object.assign(caption.style, {
           background: "#102c24",
           border: "1px solid rgba(255, 255, 255, 0.35)",
@@ -84,7 +84,7 @@ async function show(selector, durationMs, caption) {
 try {
   await page.goto(baseURL, { waitUntil: "networkidle" });
   await setCaption(
-    "ResolveLab · 00:00",
+    "ReplyGauge · 00:00",
     "Evaluate before you automate.",
     "A synthetic, evidence-first test bench for support automation.",
   );
@@ -95,12 +95,12 @@ try {
 
   if (!screenshotsOnly) {
     await show(".results-heading", 8_000, {
-      kicker: "ResolveLab · 00:05",
+      kicker: "ReplyGauge · 00:05",
       title: "One run, five honest decision metrics.",
       body: "The 300-ticket sample makes zero model calls and labels projections separately from measurements.",
     });
     await show(".story-guide", 8_000, {
-      kicker: "ResolveLab · 00:13",
+      kicker: "ReplyGauge · 00:13",
       title: "Follow the decision in three moments.",
       body: "Repetition is discovered, unsafe automation is rejected, and only then is a bounded pilot measured.",
     });
@@ -153,7 +153,7 @@ try {
     await page.waitForTimeout(12_000);
   }
 
-  const evidenceCaption = page.locator("[data-resolvelab-evidence-caption]");
+  const evidenceCaption = page.locator("[data-replygauge-evidence-caption]");
   if ((await evidenceCaption.count()) > 0) {
     await evidenceCaption.evaluate((node) => node.remove());
   }
@@ -170,7 +170,7 @@ try {
   await context.close();
   if (video) {
     const recordedPath = await video.path();
-    const finalPath = path.join(evidenceDir, "resolvelab-product-tour.webm");
+    const finalPath = path.join(evidenceDir, "replygauge-product-tour.webm");
     await rm(finalPath, { force: true });
     await rename(recordedPath, finalPath);
   }

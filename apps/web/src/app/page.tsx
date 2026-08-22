@@ -22,7 +22,7 @@ export default function Home() {
         <div className="hero-copy">
           <h1 id="page-title">Find the support work AI can handle—and the work it should not.</h1>
           <p className="lede">
-            ResolveLab tests proposed automation against held-out tickets, makes human-review
+            ReplyGauge tests proposed automation against held-out tickets, makes human-review
             boundaries explicit, and reports the operational trade-offs in one evidence trail.
           </p>
           <div className="action-row" aria-label="Get started">
@@ -121,7 +121,7 @@ export default function Home() {
         <div>
           <p>
             The built-in dataset is deterministic and entirely synthetic, so you can inspect how
-            ResolveLab communicates opportunity, risk, and review requirements.
+            ReplyGauge communicates opportunity, risk, and review requirements.
           </p>
           <Link className="button button-inverse" href="/sample?autostart=1" prefetch={false}>
             Run the sample evaluation <ArrowIcon />

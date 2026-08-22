@@ -1,4 +1,4 @@
-# ResolveLab repository rules
+# ReplyGauge repository rules
 
 These instructions apply to every contributor and coding agent working in this repository.
 

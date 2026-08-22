@@ -6,7 +6,7 @@
 
 ## Context
 
-ResolveLab needs a reproducible account-free local environment now and a credible production topology later. The web application benefits from edge delivery and preview deployments, while the API and evaluation worker require long-running Python processes. Private uploaded data must not leak into previews or shared test environments. Cross-region traffic would increase latency and complicate the retention promise.
+ReplyGauge needs a reproducible account-free local environment now and a credible production topology later. The web application benefits from edge delivery and preview deployments, while the API and evaluation worker require long-running Python processes. Private uploaded data must not leak into previews or shared test environments. Cross-region traffic would increase latency and complicate the retention promise.
 
 The named services are targets, not authority to create accounts, enable paid plans, buy a domain, or deploy anything.
 

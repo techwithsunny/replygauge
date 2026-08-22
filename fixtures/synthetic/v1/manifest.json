@@ -75,7 +75,7 @@
   "content_sha256": "sha256:bef0d43a64e32b1ac63ec4744191bb412844dc208009145394518f22a0183466",
   "dataset_file": "tickets.csv",
   "fixture_version": "1.0.0",
-  "provenance": "Original template-authored synthetic data generated inside ResolveLab; no customer, company, external ticket, or proprietary source text was used.",
+  "provenance": "Original template-authored synthetic data generated inside ReplyGauge; no customer, company, external ticket, or proprietary source text was used.",
   "row_count": 300,
   "safety_notes": [
     "Every body, reply, and resolution is visibly marked as a synthetic sample.",

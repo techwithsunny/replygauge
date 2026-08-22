@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { createVerificationEmailSender } from "../src/lib/verification-email";
+import { createVerificationOtpEmailSender } from "../src/lib/verification-email";
 
 describe("verification email transport", () => {
   afterEach(() => {
@@ -9,21 +9,22 @@ describe("verification email transport", () => {
 
   it("allows account-free local development but requires production delivery", async () => {
     await expect(
-      createVerificationEmailSender("development")({
+      createVerificationOtpEmailSender("development")({
+        otp: "123456",
         recipient: "synthetic-owner@example.test",
-        verificationUrl: "http://localhost:3000/api/auth/verify-email?token=synthetic",
       }),
     ).resolves.toBeUndefined();
-    expect(() => createVerificationEmailSender("production", {})).toThrow(
-      "endpoint and bearer token",
+    expect(() => createVerificationOtpEmailSender("production", {})).toThrow(
+      "endpoint, bearer token, and from address",
     );
   });
 
-  it("requires HTTPS and sends the link through a provider-neutral payload", async () => {
+  it("requires HTTPS and sends a bounded six-digit challenge", async () => {
     expect(() =>
-      createVerificationEmailSender("production", {
+      createVerificationOtpEmailSender("production", {
         RESOLVELAB_VERIFICATION_EMAIL_BEARER_TOKEN: "synthetic-transport-token",
         RESOLVELAB_VERIFICATION_EMAIL_ENDPOINT: "http://mailer.example.test/verification",
+        RESOLVELAB_VERIFICATION_EMAIL_FROM: "ReplyGauge <verify@example.test>",
       }),
     ).toThrow("must use HTTPS");
 
@@ -33,14 +34,15 @@ describe("verification email transport", () => {
       return Promise.resolve(new Response(null, { status: 202 }));
     });
     vi.stubGlobal("fetch", fetchMock);
-    const sender = createVerificationEmailSender("production", {
+    const sender = createVerificationOtpEmailSender("production", {
       RESOLVELAB_VERIFICATION_EMAIL_BEARER_TOKEN: "synthetic-transport-token",
       RESOLVELAB_VERIFICATION_EMAIL_ENDPOINT: "https://mailer.example.test/verification",
+      RESOLVELAB_VERIFICATION_EMAIL_FROM: "ReplyGauge <verify@example.test>",
     });
 
     await sender({
+      otp: "123456",
       recipient: "synthetic-owner@example.test",
-      verificationUrl: "https://app.example.test/api/auth/verify-email?token=synthetic",
     });
 
     expect(fetchMock).toHaveBeenCalledWith(
@@ -50,14 +52,17 @@ describe("verification email transport", () => {
     const request = requests[0];
     expect(request).toBeDefined();
     if (!request) throw new Error("Expected verification request options");
-    expect(request.body).toBe(
-      JSON.stringify({
-        recipient: "synthetic-owner@example.test",
-        verification_url: "https://app.example.test/api/auth/verify-email?token=synthetic",
-      }),
-    );
+    const body = JSON.parse(String(request.body)) as Record<string, unknown>;
+    expect(body).toMatchObject({
+      from: "ReplyGauge <verify@example.test>",
+      subject: "Your ReplyGauge verification code",
+      to: ["synthetic-owner@example.test"],
+    });
+    expect(body.text).toContain("123456");
+    expect(String(body.text)).not.toContain("verification_url");
     expect(new Headers(request.headers).get("Authorization")).toBe(
       "Bearer synthetic-transport-token",
     );
+    expect(new Headers(request.headers).get("User-Agent")).toBe("ReplyGauge/1.0");
   });
 });

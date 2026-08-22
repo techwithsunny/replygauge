@@ -1,4 +1,4 @@
-"""Strict, versioned ResolveLab wire models."""
+"""Strict, versioned ReplyGauge wire models."""
 
 from __future__ import annotations
 

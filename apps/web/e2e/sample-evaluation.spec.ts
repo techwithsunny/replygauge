@@ -15,6 +15,10 @@ test("runs the synthetic sample from CTA through progress to an inspectable repo
   page,
 }, testInfo) => {
   await page.goto("/");
+  await page
+    .getByRole("region", { name: "Cookie choices" })
+    .getByRole("button", { name: "Allow anonymous usage" })
+    .click();
 
   await page
     .getByLabel("Get started")
@@ -85,11 +89,11 @@ test("runs the synthetic sample from CTA through progress to an inspectable repo
   await page.getByRole("button", { name: "Download file" }).click();
   const briefDownload = await briefDownloadEvent;
   expect(briefDownload.suggestedFilename()).toMatch(
-    /^resolvelab-implementation-brief-[a-f0-9-]+\.md$/,
+    /^replygauge-implementation-brief-[a-f0-9-]+\.md$/,
   );
   const briefPath = await briefDownload.path();
   expect(briefPath).not.toBeNull();
-  expect(await readFile(briefPath!, "utf8")).toContain("# ResolveLab implementation brief");
+  expect(await readFile(briefPath!, "utf8")).toContain("# ReplyGauge implementation brief");
 
   const n8nRow = page.getByRole("article").filter({ hasText: "n8n pilot template" });
   await n8nRow.getByRole("button", { name: "Prepare preview" }).click();
@@ -99,7 +103,7 @@ test("runs the synthetic sample from CTA through progress to an inspectable repo
   const n8nDownloadEvent = page.waitForEvent("download");
   await page.getByRole("button", { name: "Download file" }).click();
   const n8nDownload = await n8nDownloadEvent;
-  expect(n8nDownload.suggestedFilename()).toMatch(/^resolvelab-n8n-template-[a-f0-9-]+\.json$/);
+  expect(n8nDownload.suggestedFilename()).toMatch(/^replygauge-n8n-template-[a-f0-9-]+\.json$/);
   const n8nPath = await n8nDownload.path();
   expect(n8nPath).not.toBeNull();
   const n8nWorkflow = JSON.parse(await readFile(n8nPath!, "utf8")) as {

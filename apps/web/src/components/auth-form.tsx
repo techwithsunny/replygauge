@@ -7,60 +7,149 @@ import { type FormEvent, useState } from "react";
 import { authClient } from "../lib/auth-client";
 
 type AuthMode = "sign-in" | "sign-up";
+type AuthStage = "credentials" | "verify-email";
+type MessageTone = "error" | "status";
+
+interface AuthMessage {
+  readonly text: string;
+  readonly tone: MessageTone;
+}
 
 interface AuthFormProps {
   readonly initialMode: AuthMode;
 }
 
+function otpErrorMessage(code: string | undefined): string {
+  if (code === "OTP_EXPIRED") return "That code expired. Request a new code and try again.";
+  if (code === "TOO_MANY_ATTEMPTS") {
+    return "That code is no longer valid after three attempts. Request a new code.";
+  }
+  return "That code was not recognized. Check all six digits and try again.";
+}
+
 export function AuthForm({ initialMode }: AuthFormProps) {
   const router = useRouter();
   const [mode, setMode] = useState<AuthMode>(initialMode);
-  const [message, setMessage] = useState<string | null>(null);
+  const [stage, setStage] = useState<AuthStage>("credentials");
+  const [email, setEmail] = useState("");
+  const [pendingEmail, setPendingEmail] = useState("");
+  const [message, setMessage] = useState<AuthMessage | null>(null);
   const [isPending, setIsPending] = useState(false);
   const isSignUp = mode === "sign-up";
 
-  async function submit(event: FormEvent<HTMLFormElement>): Promise<void> {
+  async function submitCredentials(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
     setIsPending(true);
     setMessage(null);
 
     const form = new FormData(event.currentTarget);
-    const email = String(form.get("email") ?? "").trim();
+    const normalizedEmail = email.trim();
     const password = String(form.get("password") ?? "");
 
     try {
       const result = isSignUp
         ? await authClient.signUp.email({
             callbackURL: "/workspace",
-            email,
+            email: normalizedEmail,
             name: String(form.get("name") ?? "").trim(),
             password,
           })
-        : await authClient.signIn.email({ callbackURL: "/workspace", email, password });
+        : await authClient.signIn.email({
+            callbackURL: "/workspace",
+            email: normalizedEmail,
+            password,
+          });
 
       if (result.error) {
         if (!isSignUp && result.error.code === "EMAIL_NOT_VERIFIED") {
-          setMessage("Check your email and use the verification link before signing in.");
+          setPendingEmail(normalizedEmail);
+          setStage("verify-email");
+          setMessage({
+            text: "We sent a fresh six-digit code. It expires in five minutes.",
+            tone: "status",
+          });
           return;
         }
-        setMessage(
-          isSignUp
+        setMessage({
+          text: isSignUp
             ? "We could not create that account. Try signing in, or use a different address."
             : "Email or password not recognized. Check both fields and try again.",
-        );
+          tone: "error",
+        });
         return;
       }
 
       if (isSignUp) {
-        setMessage(
-          "Check your email for a one-hour verification link. Verify the address, then sign in to upload synthetic data.",
-        );
+        setPendingEmail(normalizedEmail);
+        setStage("verify-email");
+        setMessage({
+          text: "Enter the six-digit code we sent. It expires in five minutes.",
+          tone: "status",
+        });
         return;
       }
       router.replace("/workspace");
       router.refresh();
     } catch {
-      setMessage("Authentication is temporarily unavailable. Check the local stack and try again.");
+      setMessage({
+        text: "Authentication is temporarily unavailable. Wait a moment and try again.",
+        tone: "error",
+      });
+    } finally {
+      setIsPending(false);
+    }
+  }
+
+  async function verifyEmail(event: FormEvent<HTMLFormElement>): Promise<void> {
+    event.preventDefault();
+    setIsPending(true);
+    setMessage(null);
+    const form = new FormData(event.currentTarget);
+    const otp = String(form.get("otp") ?? "").trim();
+
+    try {
+      const result = await authClient.emailOtp.verifyEmail({ email: pendingEmail, otp });
+      if (result.error) {
+        setMessage({ text: otpErrorMessage(result.error.code), tone: "error" });
+        return;
+      }
+      setMode("sign-in");
+      setStage("credentials");
+      setMessage({
+        text: "Email verified. Sign in with your password to open your workspace.",
+        tone: "status",
+      });
+    } catch {
+      setMessage({
+        text: "We could not verify that code. Check your connection and try again.",
+        tone: "error",
+      });
+    } finally {
+      setIsPending(false);
+    }
+  }
+
+  async function resendCode(): Promise<void> {
+    setIsPending(true);
+    setMessage(null);
+    try {
+      const result = await authClient.emailOtp.sendVerificationOtp({
+        email: pendingEmail,
+        type: "email-verification",
+      });
+      setMessage(
+        result.error
+          ? {
+              text: "A new code could not be sent yet. Wait a moment and try again.",
+              tone: "error",
+            }
+          : { text: "A new six-digit code was sent. It expires in five minutes.", tone: "status" },
+      );
+    } catch {
+      setMessage({
+        text: "A new code could not be sent. Check your connection and try again.",
+        tone: "error",
+      });
     } finally {
       setIsPending(false);
     }
@@ -68,91 +157,172 @@ export function AuthForm({ initialMode }: AuthFormProps) {
 
   function changeMode(nextMode: AuthMode): void {
     setMode(nextMode);
+    setStage("credentials");
+    setPendingEmail("");
+    setMessage(null);
+  }
+
+  function editEmail(): void {
+    setStage("credentials");
+    setPendingEmail("");
     setMessage(null);
   }
 
   return (
     <div className="auth-form-wrap">
-      <div className="auth-mode-switch" aria-label="Authentication mode">
-        <button
-          aria-pressed={!isSignUp}
-          disabled={isPending}
-          onClick={() => changeMode("sign-in")}
-          type="button"
-        >
-          Sign in
-        </button>
-        <button
-          aria-pressed={isSignUp}
-          disabled={isPending}
-          onClick={() => changeMode("sign-up")}
-          type="button"
-        >
-          Create account
-        </button>
-      </div>
-
-      <form className="auth-form" onSubmit={submit}>
-        {isSignUp ? (
-          <label>
-            <span>Name</span>
-            <input
-              autoComplete="name"
+      {stage === "credentials" ? (
+        <>
+          <div className="auth-mode-switch" aria-label="Authentication mode">
+            <button
+              aria-pressed={!isSignUp}
               disabled={isPending}
-              maxLength={100}
-              name="name"
-              required
-              type="text"
-            />
-          </label>
-        ) : null}
+              onClick={() => changeMode("sign-in")}
+              type="button"
+            >
+              Sign in
+            </button>
+            <button
+              aria-pressed={isSignUp}
+              disabled={isPending}
+              onClick={() => changeMode("sign-up")}
+              type="button"
+            >
+              Create account
+            </button>
+          </div>
 
-        <label>
-          <span>Email</span>
-          <input
-            autoCapitalize="none"
-            autoComplete="email"
-            disabled={isPending}
-            inputMode="email"
-            maxLength={320}
-            name="email"
-            required
-            spellCheck={false}
-            type="email"
-          />
-        </label>
+          <form className="auth-form" onSubmit={submitCredentials}>
+            {isSignUp ? (
+              <label>
+                <span>Name</span>
+                <input
+                  autoComplete="name"
+                  disabled={isPending}
+                  maxLength={100}
+                  name="name"
+                  required
+                  type="text"
+                />
+              </label>
+            ) : null}
 
-        <label>
-          <span>Password</span>
-          <input
-            autoComplete={isSignUp ? "new-password" : "current-password"}
-            disabled={isPending}
-            maxLength={128}
-            minLength={12}
-            name="password"
-            required
-            type="password"
-          />
-          <small>{isSignUp ? "Use 12–128 characters." : "At least 12 characters."}</small>
-        </label>
+            <label>
+              <span>Email</span>
+              <input
+                autoCapitalize="none"
+                autoComplete="email"
+                disabled={isPending}
+                inputMode="email"
+                maxLength={320}
+                name="email"
+                onChange={(event) => setEmail(event.currentTarget.value)}
+                required
+                spellCheck={false}
+                type="email"
+                value={email}
+              />
+            </label>
 
-        <div className="auth-message" aria-live="polite">
-          {message ? <p role="alert">{message}</p> : null}
+            <label>
+              <span>Password</span>
+              <input
+                autoComplete={isSignUp ? "new-password" : "current-password"}
+                disabled={isPending}
+                maxLength={128}
+                minLength={12}
+                name="password"
+                required
+                type="password"
+              />
+              <small>{isSignUp ? "Use 12–128 characters." : "At least 12 characters."}</small>
+            </label>
+
+            <AuthMessage message={message} />
+
+            <button
+              className="button button-primary auth-submit"
+              disabled={isPending}
+              type="submit"
+            >
+              {isPending ? "Checking…" : isSignUp ? "Create private workspace" : "Open workspace"}
+            </button>
+          </form>
+        </>
+      ) : (
+        <div className="auth-otp-step">
+          <div className="auth-otp-context">
+            <span>Verification code sent to</span>
+            <strong>{pendingEmail}</strong>
+          </div>
+          <form className="auth-form" onSubmit={verifyEmail}>
+            <label>
+              <span>Six-digit code</span>
+              <input
+                aria-describedby="otp-help"
+                autoComplete="one-time-code"
+                autoFocus
+                disabled={isPending}
+                inputMode="numeric"
+                maxLength={6}
+                minLength={6}
+                name="otp"
+                pattern="[0-9]{6}"
+                required
+                type="text"
+              />
+              <small id="otp-help">
+                The code expires after five minutes and three failed attempts.
+              </small>
+            </label>
+
+            <AuthMessage message={message} />
+
+            <button
+              className="button button-primary auth-submit"
+              disabled={isPending}
+              type="submit"
+            >
+              {isPending ? "Verifying…" : "Verify email"}
+            </button>
+          </form>
+          <div className="auth-otp-actions">
+            <button
+              className="text-button"
+              disabled={isPending}
+              onClick={() => void resendCode()}
+              type="button"
+            >
+              Send a new code
+            </button>
+            <button className="text-button" disabled={isPending} onClick={editEmail} type="button">
+              Use a different email
+            </button>
+          </div>
         </div>
-
-        <button className="button button-primary auth-submit" disabled={isPending} type="submit">
-          {isPending ? "Checking…" : isSignUp ? "Create private workspace" : "Open workspace"}
-        </button>
-      </form>
+      )}
 
       <p className="auth-local-note">
-        Email verification is required before uploads. Local development needs the documented email
-        transport or a test-only verified fixture. The public sample remains available without an
-        account.
+        A verified email is required before private uploads. ReplyGauge uses essential security and
+        session cookies for account access; the public synthetic sample remains account-free.
       </p>
       <Link className="text-link" href="/sample?autostart=1" prefetch={false}>
         Continue with synthetic sample data
       </Link>
+    </div>
+  );
+}
+
+function AuthMessage({ message }: { readonly message: AuthMessage | null }) {
+  return (
+    <div className="auth-message" aria-live="polite">
+      {message ? (
+        <p
+          className={`auth-message-${message.tone}`}
+          role={message.tone === "error" ? "alert" : "status"}
+        >
+          {message.text}
+        </p>
+      ) : null}
     </div>
   );
 }

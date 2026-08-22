@@ -1,4 +1,4 @@
-# ResolveLab contracts
+# ReplyGauge contracts
 
 This package owns versioned JSON boundaries shared by the TypeScript web application and Python services.
 

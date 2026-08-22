@@ -1,4 +1,4 @@
-# ResolveLab implementation roadmap
+# ReplyGauge implementation roadmap
 
 **Companion document:** [spec.md](./spec.md)  
 **Delivery model:** Small, testable Codex work packets  
@@ -6,7 +6,7 @@
 
 ## 1. How to use this roadmap with Codex
 
-Treat each numbered work packet as one task and usually one pull request. Do not ask Codex to “build ResolveLab” in a single prompt. For every packet:
+Treat each numbered work packet as one task and usually one pull request. Do not ask Codex to “build ReplyGauge” in a single prompt. For every packet:
 
 1. Start with the relevant section of `spec.md` and the packet's acceptance criteria.
 2. Ask Codex to inspect the repository and propose a short file-level plan before editing.
@@ -18,9 +18,9 @@ Treat each numbered work packet as one task and usually one pull request. Do not
 Use this task template:
 
 ```text
-Implement work packet <ID> from ResolveLab/roadmap.md.
+Implement work packet <ID> from ReplyGauge/roadmap.md.
 
-Read ResolveLab/spec.md first, especially sections <sections>.
+Read ReplyGauge/spec.md first, especially sections <sections>.
 Inspect the existing repository before proposing changes. Preserve unrelated work.
 Give me a concise implementation plan, then implement the complete packet with tests.
 Do not expand scope beyond the packet. Do not use real customer ticket data.
@@ -568,6 +568,15 @@ Track privacy-safe product events only:
 
 Never track file names, ticket contents, prompts, replies, evidence, or PII counts tied to an identifiable user.
 
+### WP-8.5 — ReplyGauge launch identity, email OTP, and cookie consent
+
+- Rebrand every user-visible product surface, generated artifact, and public document to ReplyGauge.
+- Keep the established lowercase `resolvelab` technical namespace stable and document the boundary.
+- Replace link-based signup verification with a six-digit, five-minute email OTP and bounded retries.
+- Keep essential security cookies separate from optional anonymous usage measurement.
+- Require explicit consent before launch events and provide persistent Cookie settings.
+- Verify desktop and mobile signup, OTP errors, consent choices, and privacy copy before deployment.
+
 ### M8 exit gate
 
 A reviewer can use the product, understand the engineering decisions, inspect reliability evidence, and reproduce the synthetic evaluation without receiving private access.
@@ -637,9 +646,9 @@ Only consider these after public-beta usage validates demand:
 ## 16. Recommended first Codex task
 
 ```text
-Create the initial ResolveLab monorepo for work packet WP-0.1.
+Create the initial ReplyGauge monorepo for work packet WP-0.1.
 
-Read ResolveLab/spec.md and ResolveLab/roadmap.md completely first. Inspect the
+Read ReplyGauge/spec.md and ReplyGauge/roadmap.md completely first. Inspect the
 workspace and confirm where the new project should live. Propose the exact
 directory structure and pinned toolchain before editing. Then implement only
 WP-0.1 with a Next.js TypeScript web app, FastAPI service, shared contracts
@@ -649,4 +658,3 @@ Use synthetic placeholders only. Do not add model calls, uploads, authentication
 or business logic yet. Add tests and run every WP-0.1 verification command.
 Document setup and any architecture decision that must be made before WP-0.2.
 ```
-

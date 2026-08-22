@@ -1,4 +1,4 @@
-# ResolveLab threat model and data-flow review
+# ReplyGauge threat model and data-flow review
 
 - Review scope: WP-7.1–WP-7.2 public-beta hardening
 - Reviewed: 2026-08-19
@@ -7,7 +7,7 @@
 
 ## Security objectives
 
-ResolveLab must keep one workspace from learning that another workspace's resources exist, prevent
+ReplyGauge must keep one workspace from learning that another workspace's resources exist, prevent
 unreviewed or private content from crossing the model and telemetry boundaries, delete retained data
 on schedule, keep workflows and exports non-consequential by default, and make security-relevant
 state changes attributable without recording ticket content.
