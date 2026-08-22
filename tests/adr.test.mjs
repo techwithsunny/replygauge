@@ -22,6 +22,7 @@ const records = [
   "0034-r2-compatible-presigned-put.md",
   "0035-replygauge-product-identity.md",
   "0036-email-otp-and-cookie-consent.md",
+  "0037-privacy-inbox-auto-reply.md",
 ];
 
 const requiredSections = [

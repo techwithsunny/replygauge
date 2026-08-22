@@ -42,6 +42,7 @@ Architecture decision records (ADRs) capture choices that are expensive to rever
 | [0034](0034-r2-compatible-presigned-put.md)              | R2-compatible direct browser upload                 | Accepted |
 | [0035](0035-replygauge-product-identity.md)              | ReplyGauge public identity and technical namespace  | Accepted |
 | [0036](0036-email-otp-and-cookie-consent.md)             | Numeric email OTP and explicit cookie consent       | Accepted |
+| [0037](0037-privacy-inbox-auto-reply.md)                 | Forward-first privacy inbox acknowledgement         | Accepted |
 
 ## Record format
 
@@ -171,6 +172,10 @@ WP-8.5 records the ReplyGauge public identity and stable technical namespace in
 [ADR-0035](0035-replygauge-product-identity.md), and the numeric signup OTP, scoped transactional
 email provider, essential-cookie boundary, and explicit anonymous-measurement choice in
 [ADR-0036](0036-email-otp-and-cookie-consent.md).
+
+WP-8.7 records the email-only, forward-first privacy acknowledgement, reply-loop suppression, fixed
+content boundary, and human-review requirement in
+[ADR-0037](0037-privacy-inbox-auto-reply.md).
 
 ## Specification deviations
 
