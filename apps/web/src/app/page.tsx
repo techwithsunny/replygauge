@@ -27,15 +27,15 @@ export default function Home() {
           </p>
           <div className="action-row" aria-label="Get started">
             <Link className="button button-primary" href="/sample?autostart=1" prefetch={false}>
-              Try sample data <ArrowIcon />
+              Run built-in sample <ArrowIcon />
             </Link>
-            <Link className="text-link" href="/methodology">
-              Read the methodology
+            <Link className="button button-secondary" href="/workspace/new">
+              Upload a synthetic CSV
             </Link>
           </div>
           <p className="trust-note">
-            No account, upload, model API key, or paid service required. The sample uses synthetic
-            tickets only.
+            The built-in sample loads automatically—no file picker, account, model API key, or paid
+            service required. <Link href="/methodology">Read the methodology.</Link>
           </p>
         </div>
 
@@ -124,7 +124,7 @@ export default function Home() {
             ReplyGauge communicates opportunity, risk, and review requirements.
           </p>
           <Link className="button button-inverse" href="/sample?autostart=1" prefetch={false}>
-            Run the sample evaluation <ArrowIcon />
+            Run built-in sample <ArrowIcon />
           </Link>
         </div>
       </section>

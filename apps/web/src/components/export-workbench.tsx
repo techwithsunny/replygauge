@@ -117,170 +117,187 @@ export function ExportWorkbench({ runId }: { readonly runId: string }) {
     <section className="report-section export-workbench" aria-labelledby="exports-title">
       <div className="report-section-heading export-heading">
         <div>
-          <h2 id="exports-title">Take the evidence forward—without hiding the guardrails.</h2>
+          <h2 id="exports-title">Optional implementation files.</h2>
         </div>
         <p>
-          Prepare a short-lived preview, review its warnings and checksum, then download. The public
-          sample endpoint stores no artifact.
+          These are outputs from the completed analysis—not files you need to upload. Open this
+          section only if you want a written brief or an inactive n8n workflow template.
         </p>
       </div>
 
-      <div className="export-ledger" aria-label="Available sample exports">
-        {exportDefinitions.map((definition) => {
-          const state = loadStates[definition.kind];
-          return (
-            <article className="export-ledger-row" key={definition.kind}>
-              <div className="export-ledger-title">
-                <h3>{definition.title}</h3>
-                <span>{definition.format}</span>
-              </div>
-              <p>{definition.description}</p>
-              <div className="export-boundary">
-                <span>Safety boundary</span>
-                <strong>{definition.boundary}</strong>
-              </div>
-              <button
-                className="button button-secondary"
-                disabled={state === "loading"}
-                onClick={() => void prepareExport(definition.kind)}
-                type="button"
-              >
-                {state === "loading"
-                  ? "Preparing…"
-                  : artifacts[definition.kind]
-                    ? "Prepare fresh preview"
-                    : "Prepare preview"}
-              </button>
-            </article>
-          );
-        })}
-      </div>
+      <details className="export-disclosure">
+        <summary>
+          <span>
+            <strong>Open optional technical exports</strong>
+            <small>Markdown brief and inactive n8n JSON</small>
+          </span>
+          <span className="export-disclosure-action">Show files</span>
+        </summary>
+        <div className="export-disclosure-body">
+          <div className="export-ledger" aria-label="Available sample exports">
+            {exportDefinitions.map((definition) => {
+              const state = loadStates[definition.kind];
+              return (
+                <article className="export-ledger-row" key={definition.kind}>
+                  <div className="export-ledger-title">
+                    <h3>{definition.title}</h3>
+                    <span>{definition.format}</span>
+                  </div>
+                  <p>{definition.description}</p>
+                  <div className="export-boundary">
+                    <span>Safety boundary</span>
+                    <strong>{definition.boundary}</strong>
+                  </div>
+                  <button
+                    className="button button-secondary"
+                    disabled={state === "loading"}
+                    onClick={() => void prepareExport(definition.kind)}
+                    type="button"
+                  >
+                    {state === "loading"
+                      ? "Preparing…"
+                      : artifacts[definition.kind]
+                        ? "Prepare fresh preview"
+                        : "Prepare preview"}
+                  </button>
+                </article>
+              );
+            })}
+          </div>
 
-      {errorMessage ? (
-        <p className="export-error" role="alert">
-          {errorMessage}
-        </p>
-      ) : null}
-
-      {selectedArtifact ? (
-        <div className="export-preview-shell">
-          {preparedKinds.length > 1 ? (
-            <div className="export-tabs" aria-label="Prepared export previews">
-              {preparedKinds.map(({ kind, title }) => (
-                <button
-                  aria-pressed={selectedKind === kind}
-                  key={kind}
-                  onClick={() => {
-                    setSelectedKind(kind);
-                    setCopyState("idle");
-                  }}
-                  type="button"
-                >
-                  {title}
-                </button>
-              ))}
-            </div>
+          {errorMessage ? (
+            <p className="export-error" role="alert">
+              {errorMessage}
+            </p>
           ) : null}
 
-          <header className="export-preview-heading">
-            <div>
-              <span className={isExpired ? "export-state expired" : "export-state"}>
-                {isExpired ? "Preview expired" : "Ready for review"}
-              </span>
-              <h3>{selectedArtifact.filename}</h3>
-              <p>
-                Template {selectedArtifact.template_version} · expires{" "}
-                <time dateTime={selectedArtifact.expires_at}>
-                  {formatUtc(selectedArtifact.expires_at)}
-                </time>
-              </p>
-            </div>
-          </header>
+          {selectedArtifact ? (
+            <div className="export-preview-shell">
+              {preparedKinds.length > 1 ? (
+                <div className="export-tabs" aria-label="Prepared export previews">
+                  {preparedKinds.map(({ kind, title }) => (
+                    <button
+                      aria-pressed={selectedKind === kind}
+                      key={kind}
+                      onClick={() => {
+                        setSelectedKind(kind);
+                        setCopyState("idle");
+                      }}
+                      type="button"
+                    >
+                      {title}
+                    </button>
+                  ))}
+                </div>
+              ) : null}
 
-          <div className="export-warning" role="note" aria-label="Export warnings">
-            <strong>Review required before use</strong>
-            <ul>
-              {selectedArtifact.warnings.map((warning) => (
-                <li key={warning}>{warning}</li>
-              ))}
-            </ul>
-          </div>
+              <header className="export-preview-heading">
+                <div>
+                  <span className={isExpired ? "export-state expired" : "export-state"}>
+                    {isExpired ? "Preview expired" : "Ready for review"}
+                  </span>
+                  <h3>{selectedArtifact.filename}</h3>
+                  <p>
+                    Template {selectedArtifact.template_version} · expires{" "}
+                    <time dateTime={selectedArtifact.expires_at}>
+                      {formatUtc(selectedArtifact.expires_at)}
+                    </time>
+                  </p>
+                </div>
+              </header>
 
-          <div className="export-preview-grid">
-            <div className="export-content-preview">
-              <div>
-                <h4>Artifact preview</h4>
-                <span>{selectedArtifact.content_type.split(";")[0]}</span>
+              <div className="export-warning" role="note" aria-label="Export warnings">
+                <strong>Review required before use</strong>
+                <ul>
+                  {selectedArtifact.warnings.map((warning) => (
+                    <li key={warning}>{warning}</li>
+                  ))}
+                </ul>
               </div>
-              {isExpired ? (
-                <p className="export-expired-copy">
-                  This preview window has ended. Prepare a fresh artifact to inspect or download it.
-                </p>
-              ) : (
-                <pre aria-label={selectedArtifact.export_type + " content preview"}>
-                  {selectedArtifact.content}
-                </pre>
-              )}
-            </div>
 
-            <aside className="export-verification" aria-labelledby="verification-title">
-              <h4 id="verification-title">Verify and set up</h4>
-              <dl>
-                <div>
-                  <dt>Run</dt>
-                  <dd>{shortIdentifier(selectedArtifact.run_id)}</dd>
+              <div className="export-preview-grid">
+                <div className="export-content-preview">
+                  <div>
+                    <h4>Artifact preview</h4>
+                    <span>{selectedArtifact.content_type.split(";")[0]}</span>
+                  </div>
+                  {isExpired ? (
+                    <p className="export-expired-copy">
+                      This preview window has ended. Prepare a fresh artifact to inspect or download
+                      it.
+                    </p>
+                  ) : (
+                    <pre aria-label={selectedArtifact.export_type + " content preview"}>
+                      {selectedArtifact.content}
+                    </pre>
+                  )}
                 </div>
+
+                <aside className="export-verification" aria-labelledby="verification-title">
+                  <h4 id="verification-title">Verify and set up</h4>
+                  <dl>
+                    <div>
+                      <dt>Run</dt>
+                      <dd>{shortIdentifier(selectedArtifact.run_id)}</dd>
+                    </div>
+                    <div>
+                      <dt>Generated</dt>
+                      <dd>{formatUtc(selectedArtifact.created_at)}</dd>
+                    </div>
+                    <div>
+                      <dt>Expiry</dt>
+                      <dd>{formatUtc(selectedArtifact.expires_at)}</dd>
+                    </div>
+                  </dl>
+                  <div className="checksum-block">
+                    <span>SHA-256 checksum</span>
+                    <code>{selectedArtifact.checksum}</code>
+                    <button
+                      className="text-button"
+                      onClick={() => void copyChecksum()}
+                      type="button"
+                    >
+                      {copyState === "copied"
+                        ? "Checksum copied"
+                        : copyState === "failed"
+                          ? "Copy unavailable"
+                          : "Copy checksum"}
+                    </button>
+                  </div>
+                  <ol className="export-setup-list">
+                    {selectedArtifact.setup_instructions.map((instruction) => (
+                      <li key={instruction}>{instruction}</li>
+                    ))}
+                  </ol>
+                </aside>
+              </div>
+
+              <footer className="export-download-bar">
                 <div>
-                  <dt>Generated</dt>
-                  <dd>{formatUtc(selectedArtifact.created_at)}</dd>
+                  <strong>When your review is complete</strong>
+                  <span>Confirm the warnings, artifact content, checksum, and setup above.</span>
                 </div>
-                <div>
-                  <dt>Expiry</dt>
-                  <dd>{formatUtc(selectedArtifact.expires_at)}</dd>
-                </div>
-              </dl>
-              <div className="checksum-block">
-                <span>SHA-256 checksum</span>
-                <code>{selectedArtifact.checksum}</code>
-                <button className="text-button" onClick={() => void copyChecksum()} type="button">
-                  {copyState === "copied"
-                    ? "Checksum copied"
-                    : copyState === "failed"
-                      ? "Copy unavailable"
-                      : "Copy checksum"}
+                <button
+                  className="button button-primary"
+                  disabled={isExpired}
+                  onClick={downloadArtifact}
+                  type="button"
+                >
+                  {isExpired ? "Prepare again to download" : "Download file"}
                 </button>
-              </div>
-              <ol className="export-setup-list">
-                {selectedArtifact.setup_instructions.map((instruction) => (
-                  <li key={instruction}>{instruction}</li>
-                ))}
-              </ol>
-            </aside>
-          </div>
-
-          <footer className="export-download-bar">
-            <div>
-              <strong>When your review is complete</strong>
-              <span>Confirm the warnings, artifact content, checksum, and setup above.</span>
+              </footer>
             </div>
-            <button
-              className="button button-primary"
-              disabled={isExpired}
-              onClick={downloadArtifact}
-              type="button"
-            >
-              {isExpired ? "Prepare again to download" : "Download file"}
-            </button>
-          </footer>
+          ) : (
+            <div className="export-empty-state" role="status">
+              <strong>No export prepared.</strong>
+              <span>
+                These files are optional outputs. Nothing downloads until you choose a format and
+                confirm the download.
+              </span>
+            </div>
+          )}
         </div>
-      ) : (
-        <div className="export-empty-state" role="status">
-          <strong>No export prepared yet.</strong>
-          <span>
-            Choose a format above to open a reviewable preview. Nothing downloads automatically.
-          </span>
-        </div>
-      )}
+      </details>
     </section>
   );
 }

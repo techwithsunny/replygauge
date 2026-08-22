@@ -187,8 +187,14 @@ describe("sample results dashboard", () => {
     expect(html.match(/Mandatory human review/g)?.length).toBe(2);
     expect(html).toContain("Load Fixture");
     expect(html).toContain("7 deterministic steps · no ticket text");
-    expect(html).toContain("Take the evidence forward");
-    expect(html).toContain("No export prepared yet");
+    expect(html).toContain("The built-in sample was loaded for you");
+    expect(html).toContain("There was no upload step");
+    expect(html).toContain('href="/workspace/new"');
+    expect(html).toContain('href="/sample-data/replygauge-synthetic-tickets.csv"');
+    expect(html).toContain("Optional implementation files");
+    expect(html).toContain("outputs from the completed analysis");
+    expect(html).toContain("Open optional technical exports");
+    expect(html).toContain("No export prepared");
     expect(html).not.toContain("raw_ticket_text");
   });
 
@@ -266,7 +272,8 @@ describe("sample results dashboard", () => {
     const empty = renderToStaticMarkup(<SampleEmptyState />);
     const failed = renderToStaticMarkup(<SampleFailureState message="Stable failure message." />);
 
-    expect(empty).toContain("Start with a report you can inspect");
+    expect(empty).toContain("nothing to upload");
+    expect(empty).toContain("Upload a synthetic CSV instead");
     expect(empty).toContain('href="/sample?autostart=1"');
     expect(failed).toContain('role="alert"');
     expect(failed).toContain("Stable failure message");

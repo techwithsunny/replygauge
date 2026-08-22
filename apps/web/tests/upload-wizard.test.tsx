@@ -7,10 +7,12 @@ describe("upload wizard", () => {
   it("states the synthetic-only boundary and accepted limits before file selection", () => {
     const html = renderToStaticMarkup(<UploadWizard />);
 
-    expect(html).toContain("Use synthetic CSV data only.");
+    expect(html).toContain("Use a safe synthetic CSV.");
     expect(html).toContain("UTF‑8 CSV, 10 MB maximum");
     expect(html).toContain("100–5,000 rows");
-    expect(html).toContain("Continue to use synthetic data");
+    expect(html).toContain("download the same 300-ticket dataset");
+    expect(html).toContain('href="/sample-data/replygauge-synthetic-tickets.csv"');
+    expect(html).toContain("Download sample CSV");
     expect(html).toContain('accept=".csv,text/csv"');
     expect(html).toContain("Immediate after redaction; 24-hour hard limit");
   });

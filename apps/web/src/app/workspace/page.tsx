@@ -75,15 +75,14 @@ export default async function WorkspacePage() {
 
       <section className="workspace-next" aria-labelledby="workspace-next-title">
         <div>
-          <h2 id="workspace-next-title">Validate a synthetic support export.</h2>
+          <h2 id="workspace-next-title">Upload a synthetic support CSV.</h2>
           <p>
-            Private local upload and structural validation are ready for synthetic CSVs. Real
-            customer tickets remain prohibited until raw deletion and retention controls have
-            shipped.
+            Test the complete private workflow: upload, validate, map, redact, approve, analyse and
+            delete. This public portfolio environment accepts synthetic data only.
           </p>
         </div>
         <Link className="button button-primary" href="/workspace/new">
-          Validate synthetic CSV
+          Upload a synthetic CSV
         </Link>
       </section>
     </main>

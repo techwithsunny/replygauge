@@ -96,7 +96,7 @@ test("keyboard focus reaches the primary sample action with a visible indicator"
   await page.keyboard.press("Enter");
   await expect(page.locator("#main-content")).toBeFocused();
 
-  const primaryAction = page.getByRole("link", { name: /try sample data/i }).first();
+  const primaryAction = page.getByRole("link", { name: /run built-in sample/i }).first();
   await primaryAction.focus();
   await expect(primaryAction).toBeFocused();
   await expect
@@ -113,7 +113,7 @@ test("reduced motion removes the repeating loading animation", async ({ page }) 
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
   await page
-    .getByRole("link", { name: /try sample data/i })
+    .getByRole("link", { name: /run built-in sample/i })
     .first()
     .click();
 

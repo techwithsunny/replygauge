@@ -8,8 +8,8 @@ import { getWorkspaceView } from "../../../lib/workspace";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  description: "Privately upload and validate a synthetic support-ticket CSV.",
-  title: "Validate synthetic CSV",
+  description: "Privately upload, validate, redact, and analyse a synthetic support-ticket CSV.",
+  title: "Upload synthetic CSV",
 };
 
 export default async function NewDatasetPage() {
@@ -34,10 +34,10 @@ export default async function NewDatasetPage() {
       <header className="upload-page-heading">
         <div>
           <span className="data-label">Private workspace · ingestion</span>
-          <h1>Inspect the export before analysis.</h1>
+          <h1>Upload and inspect your CSV before analysis.</h1>
           <p>
-            Validate structure, limits and canonical column mapping without routing the file body
-            through the web application.
+            Start with synthetic ticket data. ReplyGauge validates structure, maps fields, redacts
+            the content, and requires your approval before analysis.
           </p>
         </div>
         <Link className="text-link" href="/workspace">

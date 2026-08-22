@@ -22,13 +22,13 @@ test("uploads and validates the synthetic fixture through private storage", asyn
     password: "ReplyGauge-test-only-2026!",
   });
 
-  await page.getByRole("link", { name: "Validate synthetic CSV" }).click();
+  await page.getByRole("link", { name: "Upload a synthetic CSV" }).click();
   await expect(
-    page.getByRole("heading", { name: "Inspect the export before analysis." }),
+    page.getByRole("heading", { name: "Upload and inspect your CSV before analysis." }),
   ).toBeVisible();
   await expectNoAutomatedA11yViolations(page);
   await page
-    .getByLabel("Choose synthetic CSV")
+    .getByLabel("Choose CSV file")
     .setInputFiles(path.join(repositoryRoot, "fixtures/synthetic/v1/tickets.csv"));
   await page.getByRole("button", { name: "Upload and validate" }).click();
 

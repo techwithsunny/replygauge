@@ -444,10 +444,15 @@ export function UploadWizard() {
   return (
     <div className="upload-workbench">
       <section className="upload-guardrail" aria-labelledby="upload-guardrail-title">
-        <h2 id="upload-guardrail-title">Use synthetic CSV data only.</h2>
+        <h2 id="upload-guardrail-title">Use a safe synthetic CSV.</h2>
         <p>
-          Private transport, validation, redaction, approval and bounded deletion are enforced.
-          Continue to use synthetic data while ReplyGauge remains in private development.
+          Private transport, validation, redaction, approval and bounded deletion are enforced. If
+          you do not have a test file, download the same 300-ticket dataset used by the built-in
+          sample.{" "}
+          <a className="text-link" download href="/sample-data/replygauge-synthetic-tickets.csv">
+            Download sample CSV
+          </a>
+          .
         </p>
         <dl>
           <div>
@@ -467,7 +472,7 @@ export function UploadWizard() {
 
       <section className="upload-stage" aria-labelledby="upload-stage-title">
         <header>
-          <h2 id="upload-stage-title">Validate a synthetic export</h2>
+          <h2 id="upload-stage-title">Choose a synthetic support CSV</h2>
           <p>
             The browser uploads directly to private local storage. The API never receives the file
             body.
@@ -475,7 +480,7 @@ export function UploadWizard() {
         </header>
 
         <label className="file-field" htmlFor={inputId}>
-          <span>Choose synthetic CSV</span>
+          <span>Choose CSV file</span>
           <input
             id={inputId}
             accept=".csv,text/csv"

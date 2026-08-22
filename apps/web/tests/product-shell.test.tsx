@@ -44,8 +44,10 @@ describe("product shell", () => {
     const sampleLinks = html.match(/href="\/sample\?autostart=1"/g) ?? [];
 
     expect(sampleLinks.length).toBeGreaterThanOrEqual(2);
-    expect(html).toContain("Try sample data");
-    expect(html).toContain("synthetic tickets only");
+    expect(html).toContain("Run built-in sample");
+    expect(html).toContain("built-in sample loads automatically");
+    expect(html).toContain('href="/workspace/new"');
+    expect(html).toContain("Upload a synthetic CSV");
     expect(html).toContain("Projected deflection");
     expect(html).toContain("not a benchmark or production recommendation");
   });
@@ -58,8 +60,8 @@ describe("product shell", () => {
     expect(methodology).toContain("Projected");
     expect(methodology).toContain("Heuristic");
     expect(methodology).toContain("require human review");
-    expect(sample).toContain("Start with a report you can inspect");
-    expect(sample).toContain("No account, upload, model provider, or paid service");
+    expect(sample).toContain("nothing to upload");
+    expect(sample).toContain("automatically loads and evaluates");
     expect(sample).not.toContain("WP‑1.2");
     expect(sample).not.toContain("next work packet");
     expect(sample).not.toContain("actual deflection");

@@ -22,7 +22,7 @@ test("runs the synthetic sample from CTA through progress to an inspectable repo
 
   await page
     .getByLabel("Get started")
-    .getByRole("link", { name: /try sample data/i })
+    .getByRole("link", { name: /run built-in sample/i })
     .click();
 
   await expect(
@@ -78,7 +78,8 @@ test("runs the synthetic sample from CTA through progress to an inspectable repo
     await expect(page.getByText(step, { exact: true })).toBeVisible();
   }
 
-  await expect(page.getByRole("heading", { name: /take the evidence forward/i })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /optional implementation files/i })).toBeVisible();
+  await page.getByText("Open optional technical exports", { exact: true }).click();
   const briefRow = page.getByRole("article").filter({ hasText: "Implementation brief" });
   await briefRow.getByRole("button", { name: "Prepare preview" }).click();
   await expect(page.getByText("Ready for review")).toBeVisible();

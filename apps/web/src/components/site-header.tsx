@@ -16,8 +16,12 @@ export function SiteHeader() {
           <Link href="/">Overview</Link>
           <Link href="/methodology">Methodology</Link>
           <Link href="/workspace">Workspace</Link>
-          <Link className="nav-action" href="/sample?autostart=1">
-            Try sample data
+          <Link
+            aria-label="Run the built-in synthetic sample"
+            className="nav-action"
+            href="/sample?autostart=1"
+          >
+            Built-in sample
           </Link>
         </nav>
       </div>

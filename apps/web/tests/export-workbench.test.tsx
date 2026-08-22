@@ -30,8 +30,12 @@ describe("export workbench", () => {
 
     expect(html).toContain("Implementation brief");
     expect(html).toContain("n8n pilot template");
+    expect(html).toContain("Optional implementation files");
+    expect(html).toContain("not files you need to upload");
+    expect(html).toContain("Open optional technical exports");
+    expect(html).toContain("Markdown brief and inactive n8n JSON");
     expect(html).toContain("Prepare preview");
-    expect(html).toContain("Nothing downloads automatically");
+    expect(html).toContain("Nothing downloads until you choose a format");
     expect(html).toContain("Inactive, manual-only, and credential-free");
     expect(html).not.toContain("Download file");
   });

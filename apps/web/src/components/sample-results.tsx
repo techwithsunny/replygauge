@@ -343,6 +343,25 @@ export function SampleResults({ report }: { report: SampleEvaluationReport }) {
         </dl>
       </header>
 
+      <section className="sample-source-notice" aria-labelledby="sample-source-title">
+        <div>
+          <h2 id="sample-source-title">The built-in sample was loaded for you.</h2>
+          <p>
+            ReplyGauge automatically analysed its bundled 300-ticket synthetic dataset. There was no
+            upload step. The report below is the result; any Markdown or JSON files farther down are
+            optional implementation outputs.
+          </p>
+        </div>
+        <div className="sample-source-actions" aria-label="Sample data options">
+          <Link className="button button-secondary" href="/workspace/new">
+            Upload a synthetic CSV
+          </Link>
+          <a className="text-link" download href="/sample-data/replygauge-synthetic-tickets.csv">
+            Download this sample CSV
+          </a>
+        </div>
+      </section>
+
       {isPartial ? (
         <div className="partial-notice" role="status">
           <strong>Partial report</strong>
@@ -385,8 +404,8 @@ export function SampleResults({ report }: { report: SampleEvaluationReport }) {
               </a>
             </li>
           </ol>
-          <a className="story-guide-skip" href="#exports-title">
-            Skip the guide and inspect the full evidence record <ArrowIcon />
+          <a className="story-guide-skip" href="#moment-measurement">
+            Jump to the measured outcome <ArrowIcon />
           </a>
         </div>
       </nav>
@@ -574,14 +593,19 @@ export function SampleEmptyState() {
   return (
     <main id="main-content" className="sample-state-page shell" tabIndex={-1}>
       <span className="data-label">Synthetic data</span>
-      <h1>Start with a report you can inspect.</h1>
+      <h1>Run the built-in sample—nothing to upload.</h1>
       <p>
-        Run the checked-in 300-ticket fixture locally. No account, upload, model provider, or paid
-        service is involved.
+        ReplyGauge automatically loads and evaluates its checked-in 300-ticket synthetic dataset. No
+        account, file picker, model provider, or paid service is involved.
       </p>
-      <Link className="button button-primary" href="/sample?autostart=1" prefetch={false}>
-        Run sample evaluation <ArrowIcon />
-      </Link>
+      <div className="action-row">
+        <Link className="button button-primary" href="/sample?autostart=1" prefetch={false}>
+          Run built-in sample <ArrowIcon />
+        </Link>
+        <Link className="text-link" href="/workspace/new">
+          Upload a synthetic CSV instead
+        </Link>
+      </div>
     </main>
   );
 }
