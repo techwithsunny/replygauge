@@ -4,14 +4,13 @@ set -eu
 project_name="resolvelab-resource-smoke"
 root_dir="$(CDPATH= cd -- "$(dirname "$0")/../.." && pwd)"
 env_file="$(mktemp /tmp/resolvelab-resource-smoke.XXXXXX)"
-config_file="$(mktemp /tmp/resolvelab-resource-config.XXXXXX.json)"
 transfer_body="$(mktemp /tmp/resolvelab-backup-transfer.XXXXXX)"
 
 cleanup() {
   docker compose --project-name "$project_name" --env-file "$env_file" \
     -f "$root_dir/compose.production.yaml" -f "$root_dir/compose.production-smoke.yaml" \
     --profile operations down --volumes --remove-orphans >/dev/null 2>&1 || true
-  rm -f "$env_file" "$config_file" "$transfer_body"
+  rm -f "$env_file" "$transfer_body"
 }
 trap cleanup EXIT INT TERM
 
@@ -49,8 +48,11 @@ compose() {
     -f "$root_dir/compose.production.yaml" -f "$root_dir/compose.production-smoke.yaml" "$@"
 }
 
-compose config --format json >"$config_file"
-node "$root_dir/infra/deployment/resource-budget.mjs" "$config_file"
+compose config --format json | docker run --rm --interactive \
+  --network none --read-only --security-opt no-new-privileges \
+  --cpus 0.10 --memory 128m --pids-limit 64 \
+  --volume "$root_dir:/workspace:ro" --workdir /workspace \
+  node:24.18.1-bookworm-slim node infra/deployment/resource-budget.mjs
 compose up -d postgres object-store
 compose run --rm temporal-database-init
 compose run --rm temporal-schema
