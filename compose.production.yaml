@@ -256,7 +256,7 @@ services:
       LOKY_MAX_CPU_COUNT: "2"
       RESOLVELAB_AUTH_AUDIENCE: resolvelab-api
       RESOLVELAB_AUTH_ISSUER: https://${RESOLVELAB_DOMAIN:?Set the exact production domain}
-      RESOLVELAB_AUTH_JWKS_URL: https://${RESOLVELAB_DOMAIN:?Set the exact production domain}/api/auth/jwks
+      RESOLVELAB_AUTH_JWKS_URL: http://web:3000/api/auth/jwks
       RESOLVELAB_DATABASE_URL: ${RESOLVELAB_DATABASE_URL:?Set the application PostgreSQL URL}
       RESOLVELAB_ENVIRONMENT: production
       RESOLVELAB_OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318

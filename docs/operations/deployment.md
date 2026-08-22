@@ -29,6 +29,11 @@
 5. Point the approved domain to the new VPS only. Do not modify the n8n hostname or DNS records.
 6. Import the checked-in dashboard and alert rules into Grafana Cloud's free tier.
 
+The access-token issuer remains the public HTTPS origin. FastAPI retrieves the public signing keys
+from `http://web:3000/api/auth/jwks` over the private Docker network so authentication does not depend
+on a proxy round trip through Cloudflare. Never expose an internal service port to make JWKS retrieval
+work.
+
 ## Release sequence
 
 1. Use an exact commit on `main` whose CI/security checks and disposable staging smoke passed. Record
