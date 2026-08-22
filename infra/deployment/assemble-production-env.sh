@@ -38,14 +38,12 @@ for name in $required_files; do
 done
 
 grafana_token="$(sed -n '1p' "$source_dir/grafana.token")"
-case "$grafana_token" in
-  ""|*[!A-Za-z0-9._-]*)
-    echo "Rotated Grafana token has an invalid format" >&2
-    exit 2
-    ;;
-esac
 if [ "$(awk 'END { print NR }' "$source_dir/grafana.token")" -ne 1 ]; then
   echo "Rotated Grafana token must contain exactly one line" >&2
+  exit 2
+fi
+if ! printf '%s\n' "$grafana_token" | grep -Eq '^glc_[A-Za-z0-9._-]+={0,2}$'; then
+  echo "Rotated Grafana token has an invalid format" >&2
   exit 2
 fi
 
