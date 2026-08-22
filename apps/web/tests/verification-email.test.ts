@@ -1,10 +1,29 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { createVerificationOtpEmailSender } from "../src/lib/verification-email";
+import {
+  buildVerificationOtpEmailContent,
+  createVerificationOtpEmailSender,
+} from "../src/lib/verification-email";
 
 describe("verification email transport", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
+  });
+
+  it("renders a professional, accessible, tracking-free OTP message", () => {
+    const content = buildVerificationOtpEmailContent("123456");
+
+    expect(content.subject).toBe("Your ReplyGauge verification code");
+    expect(content.text).toContain("Verify your email for ReplyGauge");
+    expect(content.text).toContain("123456");
+    expect(content.text).toContain("expires in five minutes");
+    expect(content.html).toContain('<html lang="en">');
+    expect(content.html).toContain('role="presentation"');
+    expect(content.html).toContain("Evidence before automation");
+    expect(content.html).toContain("Secure sign-in");
+    expect(content.html).toContain("123456");
+    expect(content.html).not.toMatch(/<script|<img|https?:\/\//u);
+    expect(() => buildVerificationOtpEmailContent("12345x")).toThrow("six digits");
   });
 
   it("allows account-free local development but requires production delivery", async () => {
@@ -59,6 +78,8 @@ describe("verification email transport", () => {
       to: ["synthetic-owner@example.test"],
     });
     expect(body.text).toContain("123456");
+    expect(body.html).toContain("Verify your email");
+    expect(body.html).toContain("This is an essential account-security email, not marketing.");
     expect(String(body.text)).not.toContain("verification_url");
     expect(new Headers(request.headers).get("Authorization")).toBe(
       "Bearer synthetic-transport-token",
