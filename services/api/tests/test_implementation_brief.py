@@ -102,7 +102,7 @@ async def test_sample_brief_endpoint_matches_the_results_contract() -> None:
 
     assert results.status_code == 200
     assert export.status_code == 200
-    assert export.headers["x-resolvelab-sample-cache"] == "hit"
+    assert export.headers["x-replygauge-sample-cache"] == "hit"
     payload = export.json()
     assert payload["run_id"] == results.json()["run"]["run_id"]
     assert payload["export_type"] == "markdown_brief"

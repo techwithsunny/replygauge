@@ -195,7 +195,7 @@ export function UploadWizard() {
         if (intentResponse.status === 429) {
           throw new Error("This workspace is sending too many requests. Wait a minute and retry.");
         }
-        throw new Error("ResolveLab could not create a private upload window. Try again.");
+        throw new Error("ReplyGauge could not create a private upload window. Try again.");
       }
       datasetId.current = intent.dataset_id;
 
@@ -221,7 +221,7 @@ export function UploadWizard() {
     });
     const parsed = parseValidationReport(await response.json());
     if (!response.ok || !parsed) {
-      throw new Error("ResolveLab could not validate the uploaded CSV. Try again.");
+      throw new Error("ReplyGauge could not validate the uploaded CSV. Try again.");
     }
     setReport(parsed);
     setPrivacy(null);
@@ -252,7 +252,7 @@ export function UploadWizard() {
       });
       const parsed = parsePrivacyScanReport(await response.json());
       if (!response.ok || !parsed) {
-        throw new Error("ResolveLab could not complete the privacy scan. Try again.");
+        throw new Error("ReplyGauge could not complete the privacy scan. Try again.");
       }
       setPrivacy(parsed);
       setApproval(null);
@@ -320,7 +320,7 @@ export function UploadWizard() {
       });
       const parsed = parseDatasetDeletionReport(await response.json());
       if (!response.ok || !parsed) {
-        throw new Error("ResolveLab could not complete deletion. The retention worker will retry.");
+        throw new Error("ReplyGauge could not complete deletion. The retention worker will retry.");
       }
       setDeletion(parsed);
       setFile(null);
@@ -357,7 +357,7 @@ export function UploadWizard() {
       );
       const parsed = parseCategoryAnalysisReport(await response.json());
       if (!response.ok || !parsed) {
-        throw new Error("ResolveLab could not complete category discovery. Try again.");
+        throw new Error("ReplyGauge could not complete category discovery. Try again.");
       }
       setAnalysis(parsed);
       setScoring(null);
@@ -387,7 +387,7 @@ export function UploadWizard() {
         );
         currentScoring = parseOpportunityScoringReport(await scoringResponse.json());
         if (!scoringResponse.ok || !currentScoring) {
-          throw new Error("ResolveLab could not score the discovered categories. Try again.");
+          throw new Error("ReplyGauge could not score the discovered categories. Try again.");
         }
         setScoring(currentScoring);
       }
@@ -403,7 +403,7 @@ export function UploadWizard() {
         await generationResponse.json(),
       );
       if (!generationResponse.ok || !parsedGeneration) {
-        throw new Error("ResolveLab could not build workflow recommendations. Try again.");
+        throw new Error("ReplyGauge could not build workflow recommendations. Try again.");
       }
       setGeneration(parsedGeneration);
       setState("result");
@@ -420,7 +420,7 @@ export function UploadWizard() {
         <span className="data-label">Deletion receipt</span>
         <h2 id="deletion-receipt-title">Primary data deleted</h2>
         <p>
-          ResolveLab removed the raw object and redacted ticket rows from primary storage at{" "}
+          ReplyGauge removed the raw object and redacted ticket rows from primary storage at{" "}
           {new Date(deletion.completed_at).toLocaleString()}.
         </p>
         <dl>
@@ -447,7 +447,7 @@ export function UploadWizard() {
         <h2 id="upload-guardrail-title">Use synthetic CSV data only.</h2>
         <p>
           Private transport, validation, redaction, approval and bounded deletion are enforced.
-          Continue to use synthetic data while ResolveLab remains in private development.
+          Continue to use synthetic data while ReplyGauge remains in private development.
         </p>
         <dl>
           <div>

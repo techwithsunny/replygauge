@@ -1,4 +1,4 @@
-# ResolveLab architecture and trust boundaries
+# ReplyGauge architecture and trust boundaries
 
 This diagram describes the implemented product boundary. Dashed lines carry allowlisted telemetry;
 solid lines carry typed application data. The public sample stops before private storage and the

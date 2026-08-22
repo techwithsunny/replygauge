@@ -10,7 +10,7 @@
 
 ## Context
 
-ResolveLab must accept a support export without routing its body through the Next.js application,
+ReplyGauge must accept a support export without routing its body through the Next.js application,
 exposing storage credentials, or weakening workspace isolation. Structural validation must reject
 unsupported files deterministically without copying filenames or row content into logs, telemetry,
 or report payloads. Raw-object cleanup is not optional even when later processing never starts.

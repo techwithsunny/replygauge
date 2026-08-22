@@ -317,7 +317,7 @@ export function SampleResults({ report }: { report: SampleEvaluationReport }) {
             <>
               <h1>This sample needs more evidence before it can estimate deflection.</h1>
               <p>
-                ResolveLab will not turn an unavailable value into zero. Review the qualified
+                ReplyGauge will not turn an unavailable value into zero. Review the qualified
                 metrics below; every security and refund request remains in human review.
               </p>
             </>
@@ -430,7 +430,7 @@ export function SampleResults({ report }: { report: SampleEvaluationReport }) {
               <h3 id="rejection-decision-title">{rejectedCandidate.display_name}</h3>
               <p>
                 The synthetic baseline does not contain sufficient ownership evidence for an
-                autonomous resolution. ResolveLab keeps this opportunity at draft reply only.
+                autonomous resolution. ReplyGauge keeps this opportunity at draft reply only.
               </p>
             </header>
             <dl>

@@ -18,7 +18,7 @@ Later packets add private uploads, provider calls, budgets, and deletion deadlin
 4. The in-process runner may remain the pre-beta implementation through M4, but private raw-file deletion, expiry deadlines, and overdue cleanup use durable database records plus an independently scheduled sweeper beginning in M2. A process crash must not erase a deletion obligation.
 5. WP-5.1 adds a Temporal adapter for `EvaluateDatasetWorkflow`, maps activity services to Temporal activities, and introduces retry policies, timeouts, heartbeats, worker recovery, cancellation, and terminal failure handling. Business calculations and public API contracts stay unchanged.
 6. No public beta or production deployment may process private evaluations until the Temporal adapter, worker-restart tests, idempotency tests, cleanup recovery, and dead-letter behavior pass their release gate.
-7. Temporal's local development server stays in Docker Compose so the migration target is continuously available, but it does not imply that a ResolveLab workflow is registered before WP-5.1.
+7. Temporal's local development server stays in Docker Compose so the migration target is continuously available, but it does not imply that a ReplyGauge workflow is registered before WP-5.1.
 
 ## Consequences
 

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { UsefulnessRating } from "@resolvelab/contracts";
 
+import { allowsAnonymousUsage, openCookieSettings } from "../lib/cookie-consent";
 import { trackLaunchEvent } from "../lib/launch-events";
 
 const choices: readonly { readonly label: string; readonly value: UsefulnessRating }[] = [
@@ -11,7 +12,7 @@ const choices: readonly { readonly label: string; readonly value: UsefulnessRati
   { label: "Not yet", value: "not_yet" },
 ];
 
-type RatingState = "idle" | "sending" | "recorded" | "failed";
+type RatingState = "consent-required" | "idle" | "sending" | "recorded" | "failed";
 
 export function UsefulnessRatingPanel() {
   const [state, setState] = useState<RatingState>("idle");
@@ -19,6 +20,11 @@ export function UsefulnessRatingPanel() {
 
   async function rate(value: UsefulnessRating): Promise<void> {
     if (state === "sending" || state === "recorded") return;
+    if (!allowsAnonymousUsage()) {
+      setState("consent-required");
+      openCookieSettings();
+      return;
+    }
     setSelected(value);
     setState("sending");
     const recorded = await trackLaunchEvent("usefulness_rated", value);
@@ -54,7 +60,9 @@ export function UsefulnessRatingPanel() {
               ? "Rating recorded. No ticket content or identity was included."
               : state === "failed"
                 ? "The rating was not recorded. Your report is unaffected; choose again to retry."
-                : "Only this response and the event name are counted."}
+                : state === "consent-required"
+                  ? "Allow anonymous usage in Cookie settings before sending this optional rating."
+                  : "Only this response and the event name are counted."}
         </p>
       </fieldset>
     </section>

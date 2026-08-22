@@ -6,7 +6,7 @@
 
 ## Context
 
-ResolveLab needs correlated traces, metrics, and logs for the web, API, worker, storage, provider calls, budgets, retries, and deletion. Telemetry is a separate trust boundary: raw ticket text, filenames, prompts, evidence excerpts, credentials, and PII must never leave application storage through observability tools. The repository needs a local account-free path and a production backend direction without embedding vendor APIs in application code.
+ReplyGauge needs correlated traces, metrics, and logs for the web, API, worker, storage, provider calls, budgets, retries, and deletion. Telemetry is a separate trust boundary: raw ticket text, filenames, prompts, evidence excerpts, credentials, and PII must never leave application storage through observability tools. The repository needs a local account-free path and a production backend direction without embedding vendor APIs in application code.
 
 ## Decision
 

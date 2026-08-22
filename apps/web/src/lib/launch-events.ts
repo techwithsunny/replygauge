@@ -6,6 +6,8 @@ import {
   type UsefulnessRating,
 } from "@resolvelab/contracts";
 
+import { allowsAnonymousUsage } from "./cookie-consent";
+
 export function launchEvent(
   eventName: LaunchEventName,
   rating: UsefulnessRating | null = null,
@@ -24,7 +26,9 @@ export function launchEvent(
 export async function trackLaunchEvent(
   eventName: LaunchEventName,
   rating: UsefulnessRating | null = null,
+  cookieHeader?: string,
 ): Promise<boolean> {
+  if (!allowsAnonymousUsage(cookieHeader)) return false;
   try {
     const response = await fetch("/api/events", {
       body: JSON.stringify(launchEvent(eventName, rating)),

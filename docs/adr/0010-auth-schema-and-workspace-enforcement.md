@@ -6,7 +6,7 @@
 
 ## Context
 
-WP-2.1 introduces the first private product state. ResolveLab must distinguish identity ownership
+WP-2.1 introduces the first private product state. ReplyGauge must distinguish identity ownership
 from application authorization, migrate existing local databases without deleting volumes, and make
 a cross-workspace lookup indistinguishable from a missing resource. The public synthetic sample must
 continue working without an account.
@@ -14,8 +14,8 @@ continue working without an account.
 ## Decision
 
 1. Better Auth owns identity, credential, session, verification, and signing-key tables in the
-   dedicated PostgreSQL `auth` schema. ResolveLab never reads password hashes or session tokens.
-2. ResolveLab owns `workspaces`, `datasets`, and `evaluation_runs` in the `application` schema. One
+   dedicated PostgreSQL `auth` schema. ReplyGauge never reads password hashes or session tokens.
+2. ReplyGauge owns `workspaces`, `datasets`, and `evaluation_runs` in the `application` schema. One
    authenticated owner receives one workspace, created idempotently on first private access.
 3. The initial sign-in method is local email and password with a 12-character minimum. Email
    verification, recovery email, and social login are deliberately deferred until a mail or identity
@@ -39,7 +39,7 @@ continue working without an account.
 
 ### Positive
 
-- Authentication can change without moving ResolveLab's authorization rules into an identity vendor.
+- Authentication can change without moving ReplyGauge's authorization rules into an identity vendor.
 - Existing local database volumes advance without destructive reset instructions.
 - A programming error in a repository query still meets a database row policy before returning a
   private dataset or run.

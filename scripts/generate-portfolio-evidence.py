@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate aggregate-only portfolio evidence from ResolveLab's synthetic contracts."""
+"""Generate aggregate-only portfolio evidence from ReplyGauge's synthetic contracts."""
 
 from __future__ import annotations
 
@@ -30,7 +30,7 @@ def render_public_regression_summary(report: Any, snapshot: dict[str, Any]) -> s
     sweep = snapshot["threshold_sweep"]
 
     lines = [
-        "# ResolveLab public regression summary",
+        "# ReplyGauge public regression summary",
         "",
         "> Synthetic evidence only. These deterministic results are not a production benchmark,",
         "> customer result, or promise of live deflection.",
@@ -142,7 +142,7 @@ def render_public_regression_summary(report: Any, snapshot: dict[str, Any]) -> s
             "",
             (
                 "At the strictest threshold, coverage becomes 0% and quality becomes unavailable; "
-                "ResolveLab does not turn missing quality evidence into a zero score."
+                "ReplyGauge does not turn missing quality evidence into a zero score."
             ),
             "",
             "## Verification",

@@ -171,7 +171,7 @@ class InProcessEvaluationRunner:
             contract_version=CONTRACT_VERSION,
             dataset_id=dataset_id,
             workspace_id=None,
-            name="ResolveLab synthetic support tickets",
+            name="ReplyGauge synthetic support tickets",
             source_type=DatasetSourceType.SYNTHETIC_SAMPLE,
             content_hash=content_hash,
             row_count=len(split_tickets),
@@ -631,4 +631,4 @@ def _find_repository_root(start: Path) -> Path:
     for candidate in (start, *start.parents):
         if (candidate / "fixtures" / "synthetic" / "v1" / "manifest.json").exists():
             return candidate
-    raise RuntimeError("could not locate the ResolveLab repository root")
+    raise RuntimeError("could not locate the ReplyGauge repository root")

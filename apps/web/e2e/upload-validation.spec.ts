@@ -19,7 +19,7 @@ test("uploads and validates the synthetic fixture through private storage", asyn
   await createVerifiedAccount(page, {
     email,
     name: "Synthetic Upload Owner",
-    password: "ResolveLab-test-only-2026!",
+    password: "ReplyGauge-test-only-2026!",
   });
 
   await page.getByRole("link", { name: "Validate synthetic CSV" }).click();

@@ -5,13 +5,18 @@ import { POST } from "../src/app/api/events/route";
 import { UsefulnessRatingPanel } from "../src/components/usefulness-rating";
 import { launchEvent, trackLaunchEvent } from "../src/lib/launch-events";
 
-const APP_ORIGIN = "https://app.resolvelab.example";
+const APP_ORIGIN = "https://app.replygauge.example";
 
-function eventRequest(body: unknown, origin = APP_ORIGIN): Request {
+function eventRequest(
+  body: unknown,
+  origin = APP_ORIGIN,
+  cookie = "replygauge_consent=analytics",
+): Request {
   return new Request(`${APP_ORIGIN}/api/events`, {
     body: JSON.stringify(body),
     headers: {
       "content-type": "application/json",
+      cookie,
       origin,
       "sec-fetch-site": origin === APP_ORIGIN ? "same-origin" : "cross-site",
     },
@@ -43,8 +48,9 @@ describe("launch-event contract and client", () => {
       .mockRejectedValueOnce(new Error("offline"));
     vi.stubGlobal("fetch", fetchMock);
 
-    await expect(trackLaunchEvent("brief_exported")).resolves.toBe(true);
-    await expect(trackLaunchEvent("run_failed")).resolves.toBe(false);
+    const allowedCookie = "replygauge_consent=analytics";
+    await expect(trackLaunchEvent("brief_exported", null, allowedCookie)).resolves.toBe(true);
+    await expect(trackLaunchEvent("run_failed", null, allowedCookie)).resolves.toBe(false);
 
     const init = fetchMock.mock.calls[0]?.[1] as RequestInit;
     expect(JSON.parse(String(init.body))).toEqual({
@@ -53,6 +59,16 @@ describe("launch-event contract and client", () => {
       rating: null,
     });
     expect(String(init.body)).not.toMatch(/filename|ticket|prompt|user|session/i);
+  });
+
+  it("does not send optional events before consent", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(
+      trackLaunchEvent("sample_started", null, "replygauge_consent=essential"),
+    ).resolves.toBe(false);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });
 
@@ -91,6 +107,17 @@ describe("same-origin launch-event proxy", () => {
     expect(crossOrigin.status).toBe(403);
     expect(privateField.status).toBe(400);
     expect(oversized.status).toBe(413);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("rejects optional events when the request has no analytics consent", async () => {
+    process.env.BETTER_AUTH_URL = APP_ORIGIN;
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+
+    const response = await POST(eventRequest(launchEvent("sample_started"), APP_ORIGIN, ""));
+
+    expect(response.status).toBe(403);
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });

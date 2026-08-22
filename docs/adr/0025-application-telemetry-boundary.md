@@ -7,7 +7,7 @@
 ## Context
 
 ADR-0006 selected OpenTelemetry and an OTLP Collector but deliberately deferred application
-instrumentation. ResolveLab now needs correlated operational evidence across HTTP requests, model
+instrumentation. ReplyGauge now needs correlated operational evidence across HTTP requests, model
 calls, durable activities, database budget reservations, and private object-storage operations. The
 observability path must be useful without becoming a second store for uploaded content or secrets.
 
@@ -35,7 +35,7 @@ observability path must be useful without becoming a second store for uploaded c
    primary privacy control; the processor is defense in depth.
 9. Browser code does not contain exporter credentials or export directly. Current web instrumentation
    is server-only through Next.js instrumentation and application-controlled OTLP configuration. The
-   exporter drops spans not created by ResolveLab's named instrumentation scope, preventing framework
+   exporter drops spans not created by ReplyGauge's named instrumentation scope, preventing framework
    spans with an uncontrolled attribute surface from leaving the process.
 
 ## Consequences

@@ -1,4 +1,4 @@
-# ResolveLab intentionally has no production dynamic overrides. Keeping this
+# ReplyGauge intentionally has no production dynamic overrides. Keeping this
 # checked-in mapping gives Temporal a watched file without enabling development
 # cache behavior or storing configuration in the container filesystem.
 {}

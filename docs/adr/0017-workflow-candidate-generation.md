@@ -6,7 +6,7 @@
 
 ## Context
 
-ResolveLab must turn category scores into inspectable workflow recommendations without allowing
+ReplyGauge must turn category scores into inspectable workflow recommendations without allowing
 untrusted generated JSON into the domain database. Every treatment needs operational detail and
 counterarguments. WP-4.1 owns external model dispatch, so this packet also needs an account-free
 default that preserves the future provider boundary.

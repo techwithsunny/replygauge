@@ -1,7 +1,7 @@
 [project]
 name = "resolvelab-contracts"
 version = "0.1.0"
-description = "Strict Python wire contracts for ResolveLab"
+description = "Strict Python wire contracts for ReplyGauge"
 requires-python = ">=3.13,<3.14"
 dependencies = [
     "pydantic==2.13.4",

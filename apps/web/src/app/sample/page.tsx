@@ -10,7 +10,7 @@ import { runSampleEvaluation } from "../../lib/sample-evaluation";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  description: "Inspect the deterministic ResolveLab synthetic support-ticket evaluation.",
+  description: "Inspect the deterministic ReplyGauge synthetic support-ticket evaluation.",
   title: "Sample evaluation",
 };
 

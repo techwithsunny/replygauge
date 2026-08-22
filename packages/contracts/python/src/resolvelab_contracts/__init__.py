@@ -1,4 +1,4 @@
-"""Public ResolveLab contract surface."""
+"""Public ReplyGauge contract surface."""
 
 from .catalog import CONTRACT_MODELS, ContractName, validate_contract
 from .models import (

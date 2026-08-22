@@ -86,7 +86,7 @@ export function ExportWorkbench({ runId }: { readonly runId: string }) {
     } catch {
       setLoadStates((current) => ({ ...current, [kind]: "failed" }));
       setErrorMessage(
-        "ResolveLab could not prepare this export. The sample data remains unchanged; retry when the local API is available.",
+        "ReplyGauge could not prepare this export. The sample data remains unchanged; retry when the local API is available.",
       );
     }
   }

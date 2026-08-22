@@ -3,7 +3,7 @@ import { NodeSDK } from "@opentelemetry/sdk-node";
 
 import { isExportableServerSpan } from "./lib/telemetry";
 
-class ResolveLabTraceExporter extends OTLPTraceExporter {
+class ReplyGaugeTraceExporter extends OTLPTraceExporter {
   override export(
     spans: Parameters<OTLPTraceExporter["export"]>[0],
     resultCallback: Parameters<OTLPTraceExporter["export"]>[1],
@@ -25,7 +25,7 @@ if (endpoint && !runtime.__resolvelabTelemetry) {
   const sdk = new NodeSDK({
     autoDetectResources: false,
     serviceName: "resolvelab-web",
-    traceExporter: new ResolveLabTraceExporter({
+    traceExporter: new ReplyGaugeTraceExporter({
       url: `${exporterEndpoint.replace(/\/$/, "")}/v1/traces`,
     }),
   });

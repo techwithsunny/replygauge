@@ -2,28 +2,36 @@ interface VerificationEmailEnvironment {
   readonly [name: string]: string | undefined;
   readonly RESOLVELAB_VERIFICATION_EMAIL_BEARER_TOKEN?: string;
   readonly RESOLVELAB_VERIFICATION_EMAIL_ENDPOINT?: string;
+  readonly RESOLVELAB_VERIFICATION_EMAIL_FROM?: string;
 }
 
-export interface VerificationEmail {
+export interface VerificationOtpEmail {
+  readonly otp: string;
   readonly recipient: string;
-  readonly verificationUrl: string;
 }
 
-export type VerificationEmailSender = (message: VerificationEmail) => Promise<void>;
+export type VerificationOtpEmailSender = (message: VerificationOtpEmail) => Promise<void>;
 
-export function createVerificationEmailSender(
+export function createVerificationOtpEmailSender(
   environment: string,
   variables: VerificationEmailEnvironment = process.env,
-): VerificationEmailSender {
+): VerificationOtpEmailSender {
   const endpoint = variables.RESOLVELAB_VERIFICATION_EMAIL_ENDPOINT?.trim();
   const bearerToken = variables.RESOLVELAB_VERIFICATION_EMAIL_BEARER_TOKEN?.trim();
-  if (!endpoint || ((environment === "staging" || environment === "production") && !bearerToken)) {
+  const from = variables.RESOLVELAB_VERIFICATION_EMAIL_FROM?.trim();
+  if (
+    !endpoint ||
+    ((environment === "staging" || environment === "production") && (!bearerToken || !from))
+  ) {
     if (environment === "staging" || environment === "production") {
       throw new Error(
-        "Verification email endpoint and bearer token must be configured outside local development",
+        "Verification email endpoint, bearer token, and from address must be configured outside local development",
       );
     }
     return async () => undefined;
+  }
+  if (from && (from.length > 320 || /[\r\n]/u.test(from))) {
+    throw new Error("The verification email from address is invalid");
   }
 
   let parsedEndpoint: URL;
@@ -42,11 +50,28 @@ export function createVerificationEmailSender(
     throw new Error("The verification email endpoint must use HTTPS outside local development");
   }
 
-  return async ({ recipient, verificationUrl }) => {
-    const headers = new Headers({ "Content-Type": "application/json" });
+  return async ({ otp, recipient }) => {
+    if (!/^\d{6}$/u.test(otp)) {
+      throw new Error("The verification email code must contain six digits");
+    }
+
+    const headers = new Headers({
+      "Content-Type": "application/json",
+      "User-Agent": "ReplyGauge/1.0",
+    });
     if (bearerToken) headers.set("Authorization", `Bearer ${bearerToken}`);
     const response = await fetch(parsedEndpoint, {
-      body: JSON.stringify({ recipient, verification_url: verificationUrl }),
+      body: JSON.stringify({
+        from,
+        html: [
+          "<p>Your ReplyGauge email verification code is:</p>",
+          `<p style=\"font-size:28px;font-weight:700;letter-spacing:0.18em\">${otp}</p>`,
+          "<p>It expires in five minutes. If you did not request this code, you can ignore this email.</p>",
+        ].join(""),
+        subject: "Your ReplyGauge verification code",
+        text: `Your ReplyGauge email verification code is ${otp}. It expires in five minutes. If you did not request this code, you can ignore this email.`,
+        to: [recipient],
+      }),
       cache: "no-store",
       headers,
       method: "POST",

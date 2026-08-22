@@ -78,7 +78,7 @@ test("the WP-8.3 evidence pack exposes every required review artifact", async ()
   ]);
 
   for (const artifact of [
-    "assets/resolvelab-product-tour.webm",
+    "assets/replygauge-product-tour.webm",
     "assets/activity-trace.png",
     "assets/worker-termination.png",
     "architecture.md",
@@ -120,7 +120,7 @@ test("the evidence manifest verifies every committed artifact byte", async () =>
     assert.equal(createHash("sha256").update(bytes).digest("hex"), artifact.sha256, artifact.path);
   }
 
-  const video = await readFile(path.join(evidenceRoot, "assets/resolvelab-product-tour.webm"));
+  const video = await readFile(path.join(evidenceRoot, "assets/replygauge-product-tour.webm"));
   const trace = await readFile(path.join(evidenceRoot, "assets/activity-trace.png"));
   const failure = await readFile(path.join(evidenceRoot, "assets/worker-termination.png"));
   assert.deepEqual([...video.subarray(0, 4)], [0x1a, 0x45, 0xdf, 0xa3]);

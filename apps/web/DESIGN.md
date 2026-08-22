@@ -1,5 +1,5 @@
 ---
-name: ResolveLab Web
+name: ReplyGauge Web
 description: An evidence-led, document-like interface for evaluating support automation.
 colors:
   ink: "#17211d"
@@ -319,13 +319,13 @@ components:
     height: "28px"
 ---
 
-# Design System: ResolveLab Web
+# Design System: ReplyGauge Web
 
 ## Overview
 
 **Creative North Star: "The Evidence Ledger"**
 
-ResolveLab should feel like a carefully prepared evaluation record: calm, candid, and precise enough that a reader can distinguish action, evidence, and mandatory review at a glance. Warm paper, dark green ink, and measured serif hierarchy make the product feel considered without turning it into a promotional AI spectacle.
+ReplyGauge should feel like a carefully prepared evaluation record: calm, candid, and precise enough that a reader can distinguish action, evidence, and mandatory review at a glance. Warm paper, dark green ink, and measured serif hierarchy make the product feel considered without turning it into a promotional AI spectacle.
 
 The operational layer stays compact and explicit. Square controls, hairline separators, label-plus-color states, and generous whitespace make the interface read as an instrument for scrutiny rather than a stack of floating software cards.
 

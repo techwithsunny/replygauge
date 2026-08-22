@@ -5,7 +5,7 @@ import { createVerifiedAccount } from "./verified-account";
 
 test("creates, protects, and reopens a private workspace", async ({ page }, testInfo) => {
   const email = `synthetic-owner-${testInfo.project.name}-${Date.now()}@example.test`;
-  const password = "ResolveLab-test-only-2026!";
+  const password = "ReplyGauge-test-only-2026!";
 
   await page.goto("/workspace");
   await expect(page).toHaveURL(/\/sign-in$/);
@@ -17,7 +17,7 @@ test("creates, protects, and reopens a private workspace", async ({ page }, test
   });
 
   await expect(page).toHaveURL(/\/workspace$/);
-  await expect(page.getByRole("heading", { name: "ResolveLab workspace" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "ReplyGauge workspace" })).toBeVisible();
   await expect(page.getByText("Nothing private has been added yet.")).toBeVisible();
   await expect(page.getByText("Owner", { exact: true }).first()).toBeVisible();
   await expect(page.getByText("Private datasets", { exact: true }).locator("..")).toContainText(
@@ -46,5 +46,5 @@ test("creates, protects, and reopens a private workspace", async ({ page }, test
   await page.getByLabel("Password").fill(password);
   await page.getByRole("button", { name: "Open workspace" }).click();
   await expect(page).toHaveURL(/\/workspace$/);
-  await expect(page.getByRole("heading", { name: "ResolveLab workspace" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "ReplyGauge workspace" })).toBeVisible();
 });

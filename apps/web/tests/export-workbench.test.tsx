@@ -11,7 +11,7 @@ const artifact = {
   export_type: "markdown_brief",
   status: "ready",
   template_version: "1.0.0",
-  filename: "resolvelab-implementation-brief.md",
+  filename: "replygauge-implementation-brief.md",
   content_type: "text/markdown; charset=utf-8",
   checksum: "sha256:" + "a".repeat(64),
   created_at: "2026-08-18T12:30:00.000Z",
@@ -19,7 +19,7 @@ const artifact = {
   requires_review: true,
   warnings: ["Synthetic evaluation only."],
   setup_instructions: ["Verify identifiers."],
-  content: "# ResolveLab implementation brief",
+  content: "# ReplyGauge implementation brief",
 } as const;
 
 describe("export workbench", () => {

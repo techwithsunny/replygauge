@@ -6,7 +6,7 @@
 
 ## Context
 
-ResolveLab sends raw CSV bytes directly from the browser to private object storage so neither the
+ReplyGauge sends raw CSV bytes directly from the browser to private object storage so neither the
 Next.js server nor FastAPI proxies ticket content. ADR-0011 selected an S3 signed POST policy because
 it can constrain object key, media type, byte range, and expiry at the storage boundary. ADR-0032
 retained that contract for the budget deployment.

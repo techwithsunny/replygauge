@@ -1,6 +1,6 @@
-# ResolveLab portfolio evidence pack
+# ReplyGauge portfolio evidence pack
 
-This directory is the shortest path through ResolveLab for a hiring manager or technical reviewer.
+This directory is the shortest path through ReplyGauge for a hiring manager or technical reviewer.
 Every artifact uses the checked-in synthetic dataset and can be regenerated without a private account,
 paid model, or cloud service.
 
@@ -9,7 +9,7 @@ paid model, or cloud service.
 
 ## Review in ten minutes
 
-1. Watch the [captioned 90-second product tour](assets/resolvelab-product-tour.webm).
+1. Watch the [captioned 90-second product tour](assets/replygauge-product-tour.webm).
 2. Read the [architecture and trust-boundary diagram](architecture.md).
 3. Scan the [public regression summary](public-regression-summary.md).
 4. Inspect the [activity trace](assets/activity-trace.png) and
@@ -18,7 +18,7 @@ paid model, or cloud service.
 6. Run the anonymous sample at <http://localhost:3000/sample?autostart=1> after following the
    [local setup](../../README.md#start-locally).
 
-The longer engineering narrative is the [ResolveLab case study](../case-study.md).
+The longer engineering narrative is the [ReplyGauge case study](../case-study.md).
 
 ## Artifact register
 
@@ -49,7 +49,7 @@ identical to the generator output; the evidence tests enforce that stronger cont
 
 ## Reproduce the screenshots and video
 
-Start ResolveLab with the instructions in the root README, then run:
+Start ReplyGauge with the instructions in the root README, then run:
 
 ```bash
 pnpm run evidence:capture

@@ -96,7 +96,7 @@ class PresidioPrivacyService:
         self._recognizers = tuple(
             PatternRecognizer(
                 supported_entity=entity,
-                name=f"ResolveLab {entity} recognizer",
+                name=f"ReplyGauge {entity} recognizer",
                 patterns=[Pattern(name=entity, regex=pattern, score=score)],
             )
             for entity, pattern, score in definitions

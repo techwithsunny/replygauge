@@ -92,7 +92,7 @@ class PostgresWorkspaceRepository:
             row = connection.execute(
                 """
                 INSERT INTO application.workspaces (name, owner_user_id)
-                VALUES ('ResolveLab workspace', %s)
+                VALUES ('ReplyGauge workspace', %s)
                 ON CONFLICT (owner_user_id) DO UPDATE SET owner_user_id = EXCLUDED.owner_user_id
                 RETURNING id, name
                 """,

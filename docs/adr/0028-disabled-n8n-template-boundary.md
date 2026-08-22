@@ -6,7 +6,7 @@
 
 ## Context
 
-ResolveLab must export a useful n8n workflow without presenting generated automation as deployment
+ReplyGauge must export a useful n8n workflow without presenting generated automation as deployment
 ready. The artifact needs visible routing, evidence, approval, and error branches while remaining safe
 to import into a clean n8n instance.
 

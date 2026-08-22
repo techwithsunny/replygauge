@@ -32,7 +32,7 @@ trap cleanup EXIT INT TERM
 curl --fail --silent --show-error --location --max-time 30 \
   "$base_url/api/health/live" --output "$health_body"
 if ! grep -Eq '"service"[[:space:]]*:[[:space:]]*"web"' "$health_body"; then
-  echo "Web liveness response did not match the ResolveLab contract" >&2
+  echo "Web liveness response did not match the ReplyGauge contract" >&2
   exit 1
 fi
 
@@ -47,4 +47,4 @@ if ! grep -Fq "Synthetic" "$sample_body"; then
   exit 1
 fi
 
-echo "ResolveLab deployment smoke passed: liveness and synthetic evaluation"
+echo "ReplyGauge deployment smoke passed: liveness and synthetic evaluation"

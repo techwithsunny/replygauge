@@ -1,10 +1,10 @@
-# ResolveLab engineering case study
+# ReplyGauge engineering case study
 
-> **Evidence boundary:** every result on this page comes from ResolveLab's versioned synthetic
+> **Evidence boundary:** every result on this page comes from ReplyGauge's versioned synthetic
 > fixtures and deterministic test doubles. It is product evidence, not a production benchmark or a
 > claim about real customer support traffic.
 
-ResolveLab asks a question that most support-automation demos skip: **which work can be automated
+ReplyGauge asks a question that most support-automation demos skip: **which work can be automated
 safely, and what evidence justifies that decision?** The product turns a historical ticket dataset
 into a reviewable evaluation. It finds repetitive categories, proposes bounded workflows, tests them
 on held-out tickets, and exposes quality, projected deflection, cost, latency, and human-review
@@ -20,7 +20,7 @@ Small SaaS support teams often know that agents repeat answers, but repetition a
 category safe to automate. A convincing draft can still be unsupported, trained on the example it is
 being judged against, or attached to a workflow that retries twice and charges twice.
 
-ResolveLab is positioned as an **automation feasibility evaluator**, not a help-desk replacement. A
+ReplyGauge is positioned as an **automation feasibility evaluator**, not a help-desk replacement. A
 support leader should be able to answer four questions before buying or building automation:
 
 1. Which categories are stable and repetitive?
@@ -127,7 +127,7 @@ See [ADR-0022](adr/0022-temporal-workflow-boundary.md),
 
 ## Observability and cost controls
 
-ResolveLab uses OpenTelemetry at the web, API, worker, database, object-store, workflow, and model
+ReplyGauge uses OpenTelemetry at the web, API, worker, database, object-store, workflow, and model
 gateway boundaries. The application emits from a closed attribute allowlist, then the collector
 performs a second deletion pass before export. A run can be correlated by opaque identifiers without
 putting ticket text or a raw workspace ID into telemetry.
@@ -148,7 +148,7 @@ versioned operational inputs; they do **not** prove that production has been pro
 
 ## Privacy trade-offs
 
-ResolveLab treats every upload as sensitive even when a user calls it anonymised. The intended upload
+ReplyGauge treats every upload as sensitive even when a user calls it anonymised. The intended upload
 flow combines file limits, a private signed upload, structural validation, Presidio plus custom
 recognisers, a redacted preview, explicit approval, a final outbound scan, and deletion controls.
 
@@ -193,7 +193,7 @@ these assertions deliberately rather than silently improving a dashboard number.
 
 ## What remains deliberately out of scope
 
-ResolveLab does not currently claim that it:
+ReplyGauge does not currently claim that it:
 
 - sends a support reply, updates a ticket, invokes a live webhook, or deploys an n8n workflow;
 - proves real-world deflection, ROI, provider latency, or accuracy from synthetic data;

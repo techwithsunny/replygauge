@@ -39,7 +39,7 @@ class InMemoryWorkspaceRepository:
     def ensure_for_owner(self, owner_user_id: str) -> WorkspaceResponse:
         return WorkspaceResponse(
             workspace_id=WORKSPACE_A if owner_user_id == "owner-a" else WORKSPACE_B,
-            name="ResolveLab workspace",
+            name="ReplyGauge workspace",
             dataset_count=1,
             run_count=0,
         )

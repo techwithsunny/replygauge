@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
+import { CookieConsent } from "../components/cookie-consent";
 import { SiteFooter } from "../components/site-footer";
 import { SiteHeader } from "../components/site-header";
 
@@ -10,8 +11,8 @@ export const metadata: Metadata = {
   description:
     "Evaluate support automation with held-out synthetic tickets, explicit guardrails, and visible human review.",
   title: {
-    default: "ResolveLab",
-    template: "%s · ResolveLab",
+    default: "ReplyGauge",
+    template: "%s · ReplyGauge",
   },
 };
 
@@ -25,6 +26,7 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
         <SiteHeader />
         {children}
         <SiteFooter />
+        <CookieConsent />
       </body>
     </html>
   );

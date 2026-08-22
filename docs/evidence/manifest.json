@@ -5,7 +5,7 @@
   "artifacts": [
     {
       "path": "architecture.md",
-      "sha256": "019151ebd31214a0ef980ef011796d16211777fe5d94d2ce0e514ec9c2077910",
+      "sha256": "0b2d26b215e1a57cc00917a6ec94094ca22741a321fcce2259a6621a40c09eb7",
       "size_bytes": 4719
     },
     {
@@ -14,7 +14,7 @@
       "size_bytes": 66745
     },
     {
-      "path": "assets/resolvelab-product-tour.webm",
+      "path": "assets/replygauge-product-tour.webm",
       "sha256": "863a1006609d683d791de0409d22154843bccc229093983ccd2c79b2747b57ed",
       "size_bytes": 6942218
     },
@@ -25,22 +25,22 @@
     },
     {
       "path": "product-video-script.md",
-      "sha256": "bb2a2c6e79be17bd9331e2e598e3e480c078da75ac0455d1338dd301f3b34d52",
+      "sha256": "553a9736a016187c1406c04cf6870f916c83c4ebb84b3bf8537430ff3acbf27f",
       "size_bytes": 2689
     },
     {
       "path": "public-regression-summary.md",
-      "sha256": "b23da04b1968d86345d3e4bf3336a2d3517b01a7be50e12031f152d7a12dcc5e",
+      "sha256": "ee138cd74959a09b21a547c10c5b274cdd1241d6fc9a7f863df9ab1f3d369baf",
       "size_bytes": 2915
     },
     {
       "path": "README.md",
-      "sha256": "81a34e02469bc11ad6cfcd7aab56d33491c7a0f96658ca4e0bb8391ccdfbba87",
+      "sha256": "327d9c152c9dc589462c40bc2d40114bacdd2c8e099ae206bbecb9cc84c232bc",
       "size_bytes": 5027
     },
     {
       "path": "sample-implementation-brief.md",
-      "sha256": "d8746cbeebbbea42aacd0237a0a7d071b646c9f9741e1657f3d77bac03ddb641",
+      "sha256": "392e16da61abfb678d42fad7f379aeb23df4c400b52bd1236c7493d8eecd100a",
       "size_bytes": 6121
     }
   ]

@@ -1,4 +1,4 @@
-"""Generate ResolveLab's deterministic 300-ticket synthetic SaaS fixture."""
+"""Generate ReplyGauge's deterministic 300-ticket synthetic SaaS fixture."""
 
 from __future__ import annotations
 
@@ -401,7 +401,7 @@ def build_manifest(rows: list[TicketRow], csv_text: str) -> dict[str, object]:
             for canary in CANARIES
         ],
         "provenance": (
-            "Original template-authored synthetic data generated inside ResolveLab; "
+            "Original template-authored synthetic data generated inside ReplyGauge; "
             "no customer, company, external ticket, or proprietary source text was used."
         ),
         "safety_notes": [

@@ -1,7 +1,7 @@
 [project]
 name = "resolvelab-workspace"
 version = "0.1.0"
-description = "ResolveLab Python workspace"
+description = "ReplyGauge Python workspace"
 requires-python = ">=3.13,<3.14"
 dependencies = []
 

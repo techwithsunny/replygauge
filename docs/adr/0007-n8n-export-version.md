@@ -6,16 +6,16 @@
 
 ## Context
 
-The public-beta n8n artifact is a disabled implementation template, not deployed automation. Workflow JSON is an application-level interchange format whose node versions and import behavior change across n8n releases. Generating against `latest` or a moving `stable` tag would make an old ResolveLab report impossible to reproduce.
+The public-beta n8n artifact is a disabled implementation template, not deployed automation. Workflow JSON is an application-level interchange format whose node versions and import behavior change across n8n releases. Generating against `latest` or a moving `stable` tag would make an old ReplyGauge report impossible to reproduce.
 
 ## Decision
 
-1. ResolveLab's first supported export target is **n8n 2.33.1**.
-2. Repository fixtures and generated metadata identify the contract as `n8n@2.33.1` plus a ResolveLab template-schema version. The workflow's node `typeVersion` values are pinned explicitly.
+1. ReplyGauge's first supported export target is **n8n 2.33.1**.
+2. Repository fixtures and generated metadata identify the contract as `n8n@2.33.1` plus a ReplyGauge template-schema version. The workflow's node `typeVersion` values are pinned explicitly.
 3. WP-6.2 will run import and validation against the exact `n8nio/n8n:2.33.1` container. The platform-specific image digest is captured in infrastructure lock metadata at implementation time; CI never uses `latest` or `stable`.
 4. Generated workflows are inactive, contain only a Manual Trigger and example synthetic ticket, contain no credential IDs or live endpoints, and expose all required secret values as documented environment-variable placeholders.
 5. The import test starts a clean temporary n8n instance with network-dependent nodes disabled, imports the artifact, exports it again, and asserts the required nodes, branches, inactivity, node versions, absence of credentials, and absence of schedules/webhooks.
-6. An export remains downloadable even when the user's installed n8n is newer, but ResolveLab claims compatibility only with 2.33.1 until an additional version passes the same test matrix.
+6. An export remains downloadable even when the user's installed n8n is newer, but ReplyGauge claims compatibility only with 2.33.1 until an additional version passes the same test matrix.
 7. n8n is not added to the WP-0.2 Compose stack or as an application dependency. The pin records a future compatibility target only.
 
 WP-6.2 resolved the official multi-platform `n8nio/n8n:2.33.1` manifest to

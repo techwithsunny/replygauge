@@ -8,7 +8,7 @@ import { getWorkspaceView } from "../../lib/workspace";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  description: "Private ResolveLab evaluation workspace.",
+  description: "Private ReplyGauge evaluation workspace.",
   title: "Workspace",
 };
 

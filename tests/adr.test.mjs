@@ -20,6 +20,8 @@ const records = [
   "0032-deployment-and-operations.md",
   "0033-privacy-safe-launch-instrumentation.md",
   "0034-r2-compatible-presigned-put.md",
+  "0035-replygauge-product-identity.md",
+  "0036-email-otp-and-cookie-consent.md",
 ];
 
 const requiredSections = [

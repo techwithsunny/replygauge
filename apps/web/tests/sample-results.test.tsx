@@ -315,7 +315,7 @@ describe("sample evaluation API boundary", () => {
 
     expect(result).toEqual({
       status: "failed",
-      message: "The evaluator returned a report ResolveLab could not safely validate.",
+      message: "The evaluator returned a report ReplyGauge could not safely validate.",
     });
   });
 

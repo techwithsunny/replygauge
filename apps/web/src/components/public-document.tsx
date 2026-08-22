@@ -20,7 +20,7 @@ export function PublicDocument({
       <header className="content-page-header public-document-header">
         <h1>{title}</h1>
         <p>{description}</p>
-        <p className="document-meta">Last updated 19 August 2026 · Public-beta release document</p>
+        <p className="document-meta">Last updated 22 August 2026 · Public-beta release document</p>
       </header>
 
       <div className="public-document-layout">

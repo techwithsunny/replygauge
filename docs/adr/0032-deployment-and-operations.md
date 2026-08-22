@@ -6,7 +6,7 @@
 
 ## Context
 
-ResolveLab needs a credible public portfolio deployment, but the owner set a firm recurring budget of
+ReplyGauge needs a credible public portfolio deployment, but the owner set a firm recurring budget of
 about USD 20–22 and actively uses an existing Hostinger VPS for n8n. The earlier managed-cloud plan
 would have cost about USD 179/month before variable services and was rejected. Sharing the n8n host
 would also couple two live systems and leave too little operational headroom.
@@ -19,7 +19,7 @@ durable workflows, private service boundaries, tested recovery, and an observabl
 
 1. Production uses one **dedicated** Hostinger KVM 2-class Ubuntu VPS in an approved EU location only
    after the repository's full synthetic production-topology test passes on 2 vCPU and 8 GiB. The
-   active n8n VPS is never changed, shared, restarted, or used for ResolveLab.
+   active n8n VPS is never changed, shared, restarted, or used for ReplyGauge.
 2. Docker Compose runs pinned Caddy, PostgreSQL 17/pgvector, Temporal Server, Collector, web, API, and
    worker containers. Only Caddy publishes ports. Caddy terminates automatic HTTPS; all other service
    traffic stays on private Compose networks.

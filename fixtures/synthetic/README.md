@@ -1,6 +1,6 @@
 # Synthetic product fixture
 
-`v1/tickets.csv` is ResolveLab's canonical public sample dataset. It contains 300 original, template-generated SaaS support tickets and is safe to keep in source control. No customer record, real company, external ticket, scraped text, or proprietary source material was used.
+`v1/tickets.csv` is ReplyGauge's canonical public sample dataset. It contains 300 original, template-generated SaaS support tickets and is safe to keep in source control. No customer record, real company, external ticket, scraped text, or proprietary source material was used.
 
 ## Dataset design
 

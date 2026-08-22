@@ -4,7 +4,7 @@ import { DocumentTable, PublicDocument } from "../../components/public-document"
 
 export const metadata: Metadata = {
   description:
-    "ResolveLab privacy policy, data handling, retention, deletion, backup, and provider boundaries.",
+    "ReplyGauge privacy policy, data handling, retention, deletion, backup, and provider boundaries.",
   title: "Privacy",
 };
 
@@ -39,7 +39,7 @@ const retentionRows = [
 export default function PrivacyPage() {
   return (
     <PublicDocument
-      description="This policy explains the data ResolveLab needs, the data it refuses, and the deadlines that continue to apply when processing fails. The current repository remains synthetic-only and is not a deployed public service."
+      description="This policy explains the data ReplyGauge needs, the data it refuses, and the deadlines that continue to apply when processing fails. Public-beta access remains synthetic-only until every production release gate is verified."
       sections={[
         {
           id: "scope",
@@ -47,7 +47,7 @@ export default function PrivacyPage() {
           content: (
             <>
               <p>
-                This document is the operating policy for the planned ResolveLab public beta. It
+                This document is the operating policy for the planned ReplyGauge public beta. It
                 covers the public synthetic sample, account and workspace records, uploaded CSVs,
                 evaluation results, exports, operational security records, and service telemetry.
               </p>
@@ -61,13 +61,13 @@ export default function PrivacyPage() {
         },
         {
           id: "data",
-          title: "Data ResolveLab handles",
+          title: "Data ReplyGauge handles",
           content: (
             <>
               <h3>Public sample</h3>
               <p>
                 The sample uses a versioned set of invented support tickets. It requires no account
-                and no external model provider. ResolveLab may retain the shared aggregate report,
+                and no external model provider. ReplyGauge may retain the shared aggregate report,
                 but does not need a visitor profile or raw ticket content for this path.
               </p>
               <h3>Private workspace</h3>
@@ -79,7 +79,7 @@ export default function PrivacyPage() {
               </p>
               <h3>Uploaded evaluation data</h3>
               <p>
-                ResolveLab accepts only a bounded UTF-8 CSV that the user is authorised to evaluate
+                ReplyGauge accepts only a bounded UTF-8 CSV that the user is authorised to evaluate
                 and has already minimised. Raw bytes stay in private object storage and the privacy
                 worker. PostgreSQL receives redacted canonical rows, hashes, configuration,
                 aggregate metrics, and content-free lifecycle evidence.
@@ -118,6 +118,32 @@ export default function PrivacyPage() {
           ),
         },
         {
+          id: "cookies",
+          title: "Cookies and anonymous usage measurement",
+          content: (
+            <>
+              <p>
+                Essential first-party cookies keep authentication, CSRF protection, secure sessions,
+                rate-control boundaries, and the visitor&apos;s cookie choice working. They are not
+                used for advertising and cannot be disabled while using a private workspace. The
+                public synthetic sample remains available without an account.
+              </p>
+              <p>
+                Anonymous usage measurement is optional and stays off until the visitor allows it.
+                When allowed, ReplyGauge sends only the documented event name and, for the bounded
+                usefulness question, one of three fixed answers. It does not send ticket text, file
+                names, prompts, replies, evidence, email addresses, account identifiers, or
+                workspace identifiers. Choosing Essential only does not reduce product capability.
+              </p>
+              <p>
+                The Cookie settings control in the footer reopens the choice at any time. The
+                preference is stored for up to one year in a first-party SameSite=Lax cookie; a new
+                choice replaces the old one.
+              </p>
+            </>
+          ),
+        },
+        {
           id: "deletion",
           title: "Deletion and backups",
           content: (
@@ -137,7 +163,7 @@ export default function PrivacyPage() {
                 deleted under the same policy.
               </p>
               <p className="document-callout">
-                ResolveLab does not claim instant erasure from backups. The seven-day restore window
+                ReplyGauge does not claim instant erasure from backups. The seven-day restore window
                 is the disclosed outer bound for inaccessible backup copies.
               </p>
             </>
@@ -149,10 +175,26 @@ export default function PrivacyPage() {
           content: (
             <>
               <p>
-                The intended production architecture confines private data to the approved EU
-                deployment boundary: a managed PostgreSQL database, private S3-compatible object
-                storage, the API and worker runtime, durable workflow state containing identifiers
-                only, and privacy-safe observability.
+                Ticket and upload content stays in the approved EU application boundary. ReplyGauge
+                uses a dedicated Hostinger VPS in Paris for the web app, API, workers, PostgreSQL,
+                and Temporal, and private Cloudflare R2 buckets with EU jurisdiction for uploaded
+                objects and encrypted database backups. Cloudflare also provides authoritative DNS,
+                reverse proxying, TLS termination, and request security at the public edge.
+              </p>
+              <p>
+                Grafana Cloud receives only the content-free telemetry allowlist described above.
+                The selected Grafana stack and its write-only access policy are in the United
+                States; ticket text, uploaded rows, prompts, replies, filenames, email addresses,
+                and raw identifiers are prohibited from that stream.
+              </p>
+              <p>
+                Resend sends numeric verification emails from its Ireland dispatch region. It
+                receives the recipient address, six-digit one-time code, and transactional delivery
+                metadata. Resend documents that account data, metadata, logs, and API records are
+                stored in the United States regardless of dispatch region; its data-processing
+                agreement includes Standard Contractual Clauses for that transfer. Provider open and
+                click tracking is disabled, TLS delivery is enforced, and the sending credential is
+                restricted to `auth.replygauge.app`.
               </p>
               <p>
                 No production model provider is enabled. A future provider cannot receive uploaded
@@ -162,9 +204,11 @@ export default function PrivacyPage() {
                 prompt and judge versions, usage, cost, and latency when external calls exist.
               </p>
               <p>
-                A complete production subprocessor list and privacy contact must be published with
-                deployment. The absence of those two items is a release blocker, not permission to
-                process private data silently.
+                Production subprocessors are Hostinger, Cloudflare, Grafana Labs, and Resend for the
+                limited purposes above. Material changes to this list require a policy update before
+                the new processor receives data. Cloudflare Email Routing provides the private
+                privacy-request address published below; its destination is verified and the route
+                is active.
               </p>
             </>
           ),
@@ -179,12 +223,15 @@ export default function PrivacyPage() {
                 <li>Review redacted examples and residual risk before approving analysis.</li>
                 <li>Delete a dataset before its automatic expiry.</li>
                 <li>Decline model-backed processing and keep work in human review.</li>
-                <li>Request account access or deletion through the deployment privacy contact.</li>
+                <li>
+                  Request account access or deletion through{" "}
+                  <a href="mailto:privacy@replygauge.app">privacy@replygauge.app</a>.
+                </li>
               </ul>
               <p>
-                Do not place ticket content, credentials, personal data, or verification links in a
-                public issue. The deployed service must publish a private privacy-request channel
-                before accepting users.
+                Do not place ticket content, credentials, personal data, or verification codes in a
+                public issue. Send only the information needed to identify and handle the request to
+                the private address above.
               </p>
             </>
           ),

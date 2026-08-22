@@ -1,4 +1,4 @@
-# ResolveLab product and technical specification
+# ReplyGauge product and technical specification
 
 **Version:** 0.1  
 **Status:** Draft for implementation  
@@ -8,9 +8,9 @@
 
 ## 1. Product summary
 
-ResolveLab is a public web application that helps small SaaS support teams evaluate where AI-assisted support automation is safe and economically useful before they buy or build a full automation platform.
+ReplyGauge is a public web application that helps small SaaS support teams evaluate where AI-assisted support automation is safe and economically useful before they buy or build a full automation platform.
 
-A user uploads an anonymised CSV of resolved support tickets or selects a built-in sample dataset. ResolveLab identifies repetitive ticket categories, proposes routing and enrichment workflows, drafts evidence-backed replies, evaluates those proposals against held-out tickets, and produces an implementation brief. It reports projected deflection, quality, confidence, cost, latency, and human-review rates. It may export a disabled, credential-free n8n workflow template, but it never connects to or acts on a live support system.
+A user uploads an anonymised CSV of resolved support tickets or selects a built-in sample dataset. ReplyGauge identifies repetitive ticket categories, proposes routing and enrichment workflows, drafts evidence-backed replies, evaluates those proposals against held-out tickets, and produces an implementation brief. It reports projected deflection, quality, confidence, cost, latency, and human-review rates. It may export a disabled, credential-free n8n workflow template, but it never connects to or acts on a live support system.
 
 The product must demonstrate production engineering, not merely prompt generation:
 
@@ -26,7 +26,7 @@ The product must demonstrate production engineering, not merely prompt generatio
 
 ## 2. Product principles
 
-1. **Evaluate before automating.** ResolveLab recommends and tests workflows; it does not operate a customer's help desk.
+1. **Evaluate before automating.** ReplyGauge recommends and tests workflows; it does not operate a customer's help desk.
 2. **Privacy before insight.** Raw ticket text is treated as sensitive even when the user says it is anonymised.
 3. **Evidence over model confidence.** Every proposed reply and recommendation must cite the redacted tickets, aggregate patterns, or supplied knowledge used to produce it.
 4. **Human review is a feature.** Low-confidence, high-risk, or unsupported cases are routed to a person by design.
@@ -51,7 +51,7 @@ Existing demos tend to generate convincing replies without measuring reliability
 
 ### 3.2 Positioning
 
-ResolveLab is an **automation feasibility evaluator**, not a help-desk replacement. Its promise is:
+ReplyGauge is an **automation feasibility evaluator**, not a help-desk replacement. Its promise is:
 
 > Upload past resolved tickets, safely test automation opportunities, and leave with an evidence-backed implementation plan.
 
@@ -114,11 +114,11 @@ ResolveLab is an **automation feasibility evaluator**, not a help-desk replaceme
 ## 6. Primary user journey
 
 1. The visitor opens the product and chooses **Try sample data** or **Analyse my CSV**.
-2. For an upload, ResolveLab shows the privacy warning, supported schema, retention policy, and prohibited-data notice before accepting a file.
-3. The user maps columns to ResolveLab's canonical ticket fields.
-4. ResolveLab validates the file, scans for PII, creates a redacted preview, and reports detected entity types and counts without exposing those values in logs.
+2. For an upload, ReplyGauge shows the privacy warning, supported schema, retention policy, and prohibited-data notice before accepting a file.
+3. The user maps columns to ReplyGauge's canonical ticket fields.
+4. ReplyGauge validates the file, scans for PII, creates a redacted preview, and reports detected entity types and counts without exposing those values in logs.
 5. The user confirms that the preview is safe to process. Analysis does not begin before this approval.
-6. ResolveLab creates a deterministic train/validation/test split and starts a durable evaluation run.
+6. ReplyGauge creates a deterministic train/validation/test split and starts a durable evaluation run.
 7. The user sees live progress, per-step status, elapsed time, cost used, budget remaining, and any retries or degraded steps.
 8. The results page shows:
    - ticket taxonomy and repetitive categories;
@@ -164,7 +164,7 @@ Limits must be configurable without code changes.
 | `csat` | No | Numeric or mapped satisfaction value. |
 | `knowledge_refs` | No | User-provided knowledge article identifiers or URLs. |
 
-At least one of `agent_reply` or `resolution_text` is required for reply-quality evaluation. If neither exists, ResolveLab may still perform taxonomy and routing analysis but must label reply/deflection metrics unavailable.
+At least one of `agent_reply` or `resolution_text` is required for reply-quality evaluation. If neither exists, ReplyGauge may still perform taxonomy and routing analysis but must label reply/deflection metrics unavailable.
 
 ### 7.3 Dataset modes
 
@@ -295,7 +295,7 @@ The second value is unavailable when projected auto-resolved tickets is zero.
 
 ### 9.7 Confidence calibration
 
-When enough labelled examples exist, ResolveLab shall compare confidence bands with observed pass rates and show a reliability table or curve. With insufficient labels, confidence is displayed as a rubric score, not a calibrated probability.
+When enough labelled examples exist, ReplyGauge shall compare confidence bands with observed pass rates and show a reliability table or curve. With insufficient labels, confidence is displayed as a rubric score, not a calibrated probability.
 
 ## 10. Recommended architecture
 
@@ -697,7 +697,7 @@ OpenTelemetry shall correlate traces, metrics, and logs using `run_id`, `workflo
 
 ## 21. Public-beta acceptance criteria
 
-ResolveLab is ready for public beta only when:
+ReplyGauge is ready for public beta only when:
 
 1. A sample run completes end to end on a clean local setup and the deployed environment.
 2. A supported CSV can be uploaded, mapped, redacted, approved, analysed, reported, and deleted.
@@ -762,7 +762,7 @@ These choices should be recorded as architecture decision records during milesto
 
 ## 25. Reference foundations
 
-- [Presidio text anonymisation](https://microsoft.github.io/presidio/text_anonymization/) describes analyzer and anonymizer components and redaction/replacement options. Its documentation also warns that automated detection cannot guarantee discovery of all sensitive information, which is why ResolveLab adds user preview, prohibited-data rules, and outbound scanning.
+- [Presidio text anonymisation](https://microsoft.github.io/presidio/text_anonymization/) describes analyzer and anonymizer components and redaction/replacement options. Its documentation also warns that automated detection cannot guarantee discovery of all sensitive information, which is why ReplyGauge adds user preview, prohibited-data rules, and outbound scanning.
 - [OpenTelemetry concepts](https://opentelemetry.io/docs/concepts/) and its [observability primer](https://opentelemetry.io/docs/concepts/observability-primer/) provide the trace, metric, log, and span model used for correlated run telemetry.
 - [Temporal documentation](https://docs.temporal.io/) provides the durable-execution model used for crash recovery and long-running evaluation workflows.
 - [n8n documentation](https://docs.n8n.io/) defines the workflow platform targeted by the optional disabled export. Export compatibility must still be tested against a pinned version in CI.

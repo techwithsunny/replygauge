@@ -1,8 +1,8 @@
-# ResolveLab product truth
+# ReplyGauge product truth
 
 ## Purpose
 
-ResolveLab is a public, portfolio-quality evaluator for support-automation ideas. It helps a support or operations leader understand which repetitive ticket categories may be safe to automate, what must stay in human review, and how an automation proposal performs on held-out synthetic tickets before anyone relies on it.
+ReplyGauge is a public, portfolio-quality evaluator for support-automation ideas. It helps a support or operations leader understand which repetitive ticket categories may be safe to automate, what must stay in human review, and how an automation proposal performs on held-out synthetic tickets before anyone relies on it.
 
 The initial milestone is a fully local sample-data experience with a deterministic, inspectable report. It does not use paid model calls, real customer tickets, authentication, or uploads.
 
@@ -35,7 +35,7 @@ The primary action is **Run the sample evaluation**. It must be available in one
 
 ## Voice and content
 
-ResolveLab should sound precise, calm, and candid. Prefer direct descriptions such as “projected deflection” and “mandatory human review” over promotional claims. Explain unfamiliar evaluation terms in the interface. Avoid hype, anthropomorphism, and unsupported commercial claims.
+ReplyGauge should sound precise, calm, and candid. Prefer direct descriptions such as “projected deflection” and “mandatory human review” over promotional claims. Explain unfamiliar evaluation terms in the interface. Avoid hype, anthropomorphism, and unsupported commercial claims.
 
 ## Established visual direction
 

@@ -482,7 +482,7 @@ export function DraftDecisionPanel({
           <span className="data-label">Held-out safety check</span>
           <h4 id="draft-title">Test the recommendation before trusting it</h4>
           <p>
-            ResolveLab will select one unseen ticket, retrieve train-only evidence, and apply the
+            ReplyGauge will select one unseen ticket, retrieve train-only evidence, and apply the
             published abstention and human-review policy.
           </p>
           {error ? <p className="draft-decision-error">{error}</p> : null}
@@ -598,7 +598,7 @@ function decisionPresentation(decision: DraftDecisionReport["decision"]): {
   if (decision === "needs_human_review") {
     return {
       badge: "Human review",
-      explanation: "ResolveLab intentionally abstained and routed this ticket to a person.",
+      explanation: "ReplyGauge intentionally abstained and routed this ticket to a person.",
       title: "Human review required",
     };
   }
