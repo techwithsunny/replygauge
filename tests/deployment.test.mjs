@@ -172,6 +172,8 @@ test("production environment assembly selects rotated credentials safely", async
   assert.match(assembly, /!\/\^GRAFANA_CLOUD_API_KEY=/);
   assert.match(assembly, /!\/\^RESOLVELAB_VERIFICATION_EMAIL_/);
   assert.match(assembly, /grafana\.token/);
+  assert.match(assembly, /\^glc_\[A-Za-z0-9\._-\]\+\=\{0,2\}\$/);
+  assert.doesNotMatch(assembly, /\*\[!A-Za-z0-9\._-\]\*/);
   assert.match(assembly, /Duplicate production environment variables detected/);
   assert.match(assembly, /Missing non-empty production environment variable/);
   assert.match(assembly, /chown root:root/);
