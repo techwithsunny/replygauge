@@ -48,50 +48,60 @@ export function FailureLab() {
   }
 
   return (
-    <section className="failure-lab" aria-labelledby="failure-lab-title">
-      <header>
-        <div>
-          <span className="data-label">Synthetic reliability lab</span>
-          <h2 id="failure-lab-title">See the fallback before trusting the happy path.</h2>
-          <p>
-            These simulations use no uploaded data, provider call, or live dependency. They show the
-            exact bounded retry and terminal policy ReplyGauge expects under failure.
-          </p>
+    <section className="failure-lab-section" aria-labelledby="failure-lab-title">
+      <details className="failure-lab-disclosure">
+        <summary>
+          <span>
+            <span className="data-label">Advanced reliability test</span>
+            <strong id="failure-lab-title">Simulate retries and human-review fallbacks</strong>
+          </span>
+          <span className="failure-disclosure-action">Open test lab</span>
+        </summary>
+        <div className="failure-lab">
+          <header>
+            <div>
+              <h2>See the fallback before trusting the happy path.</h2>
+              <p>
+                These optional simulations use no uploaded data, provider call, or live dependency.
+                They show the bounded retry and terminal policy expected under failure.
+              </p>
+            </div>
+            <span className="injected-badge">Injected failure</span>
+          </header>
+          <div className="failure-lab-controls">
+            <label htmlFor="failure-scenario">Failure scenario</label>
+            <select
+              id="failure-scenario"
+              onChange={(event) => {
+                setSelected(event.target.value as FailureScenario);
+                setReport(null);
+                setState("idle");
+              }}
+              value={selected}
+            >
+              {failureScenarios.map((scenario) => (
+                <option key={scenario} value={scenario}>
+                  {scenarioLabels[scenario]}
+                </option>
+              ))}
+            </select>
+            <button
+              className="button button-secondary"
+              disabled={state === "running"}
+              onClick={() => void runScenario()}
+              type="button"
+            >
+              {state === "running" ? "Injecting…" : "Run safe simulation"}
+            </button>
+          </div>
+          {state === "failed" ? (
+            <p className="failure-lab-error" role="alert">
+              The local simulation service did not respond. No external system was contacted.
+            </p>
+          ) : null}
+          {report ? <FailureLabResult report={report} /> : null}
         </div>
-        <span className="injected-badge">Injected failure</span>
-      </header>
-      <div className="failure-lab-controls">
-        <label htmlFor="failure-scenario">Failure scenario</label>
-        <select
-          id="failure-scenario"
-          onChange={(event) => {
-            setSelected(event.target.value as FailureScenario);
-            setReport(null);
-            setState("idle");
-          }}
-          value={selected}
-        >
-          {failureScenarios.map((scenario) => (
-            <option key={scenario} value={scenario}>
-              {scenarioLabels[scenario]}
-            </option>
-          ))}
-        </select>
-        <button
-          className="button button-secondary"
-          disabled={state === "running"}
-          onClick={() => void runScenario()}
-          type="button"
-        >
-          {state === "running" ? "Injecting…" : "Run safe simulation"}
-        </button>
-      </div>
-      {state === "failed" ? (
-        <p className="failure-lab-error" role="alert">
-          The local simulation service did not respond. No external system was contacted.
-        </p>
-      ) : null}
-      {report ? <FailureLabResult report={report} /> : null}
+      </details>
     </section>
   );
 }

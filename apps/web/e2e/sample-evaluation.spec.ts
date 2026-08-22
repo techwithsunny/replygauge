@@ -81,13 +81,15 @@ test("runs the synthetic sample from CTA through progress to an inspectable repo
   await expect(page.getByRole("heading", { name: /optional implementation files/i })).toBeVisible();
   await page.getByText("Open optional technical exports", { exact: true }).click();
   const briefRow = page.getByRole("article").filter({ hasText: "Implementation brief" });
-  await briefRow.getByRole("button", { name: "Prepare preview" }).click();
-  await expect(page.getByText("Ready for review")).toBeVisible();
-  await expect(page.getByText("Review required before use")).toBeVisible();
-  await expect(page.getByText("SHA-256 checksum")).toBeVisible();
+  await briefRow.getByRole("button", { name: "Prepare file" }).click();
+  await expect(briefRow.getByText("Ready to download")).toBeVisible();
+  await expect(
+    briefRow.getByText("The technical contents stay out of the product screen.", { exact: false }),
+  ).toBeVisible();
+  await expect(page.locator("pre")).toHaveCount(0);
 
   const briefDownloadEvent = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Download file" }).click();
+  await briefRow.getByRole("button", { name: "Download Implementation brief" }).click();
   const briefDownload = await briefDownloadEvent;
   expect(briefDownload.suggestedFilename()).toMatch(
     /^replygauge-implementation-brief-[a-f0-9-]+\.md$/,
@@ -97,12 +99,10 @@ test("runs the synthetic sample from CTA through progress to an inspectable repo
   expect(await readFile(briefPath!, "utf8")).toContain("# ReplyGauge implementation brief");
 
   const n8nRow = page.getByRole("article").filter({ hasText: "n8n pilot template" });
-  await n8nRow.getByRole("button", { name: "Prepare preview" }).click();
-  await expect(
-    page.getByText("Disabled implementation template only", { exact: false }),
-  ).toBeVisible();
+  await n8nRow.getByRole("button", { name: "Prepare file" }).click();
+  await expect(n8nRow.getByText("Ready to download")).toBeVisible();
   const n8nDownloadEvent = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Download file" }).click();
+  await n8nRow.getByRole("button", { name: "Download n8n pilot template" }).click();
   const n8nDownload = await n8nDownloadEvent;
   expect(n8nDownload.suggestedFilename()).toMatch(/^replygauge-n8n-template-[a-f0-9-]+\.json$/);
   const n8nPath = await n8nDownload.path();

@@ -1830,12 +1830,50 @@ h2 {
   font-size: 0.72rem;
 }
 
+.failure-lab-section {
+  border: 1px solid #d3b57a;
+  background: #fff9ec;
+}
+
+.failure-lab-disclosure > summary {
+  display: flex;
+  min-height: 90px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 22px 28px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.failure-lab-disclosure > summary::-webkit-details-marker {
+  display: none;
+}
+
+.failure-lab-disclosure > summary > span:first-child {
+  display: grid;
+  gap: 8px;
+}
+
+.failure-lab-disclosure > summary strong {
+  font-size: 1rem;
+}
+
+.failure-disclosure-action {
+  color: #704407;
+  font-size: 0.78rem;
+  font-weight: 760;
+}
+
+.failure-lab-disclosure[open] .failure-disclosure-action::after {
+  content: " · open";
+}
+
 .failure-lab {
   display: grid;
   gap: 26px;
   padding: clamp(28px, 5vw, 52px);
-  border: 1px solid #d3b57a;
-  background: #fff9ec;
+  border-top: 1px solid #d3b57a;
 }
 
 .failure-lab > header {
@@ -2045,6 +2083,52 @@ h2 {
   gap: clamp(22px, 3vw, 42px);
   padding-block: 25px;
   border-bottom: 1px solid var(--line-strong);
+}
+
+.export-row-actions {
+  display: grid;
+  gap: 10px;
+  min-width: 190px;
+}
+
+.export-ready-panel {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: minmax(220px, 0.75fr) minmax(300px, 1.25fr) minmax(180px, 0.6fr);
+  align-items: start;
+  gap: 28px;
+  padding: 20px 22px;
+  border: 1px solid var(--accent);
+  background: var(--accent-soft);
+}
+
+.export-ready-panel > div {
+  display: grid;
+  gap: 10px;
+}
+
+.export-ready-panel strong {
+  overflow-wrap: anywhere;
+  font-size: 0.8rem;
+}
+
+.export-ready-panel > p,
+.export-ready-panel details {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.78rem;
+  line-height: 1.55;
+}
+
+.export-ready-panel summary {
+  color: var(--ink);
+  font-weight: 720;
+  cursor: pointer;
+}
+
+.export-ready-panel ul {
+  margin-bottom: 0;
+  padding-left: 18px;
 }
 
 .export-ledger-title h3,
@@ -2549,6 +2633,86 @@ h2 {
 .workspace-state > p {
   color: var(--muted);
   line-height: 1.65;
+}
+
+.status-page {
+  padding-block: 88px 110px;
+}
+
+.status-heading {
+  max-width: 850px;
+  padding-bottom: 54px;
+}
+
+.status-heading h1 {
+  margin-block: 22px;
+}
+
+.status-heading p {
+  max-width: 720px;
+  color: var(--muted);
+  font-size: 1.05rem;
+  line-height: 1.7;
+}
+
+.status-ledger {
+  border: 1px solid var(--line-strong);
+  background: var(--panel);
+}
+
+.status-ledger h2 {
+  margin: 0;
+  padding: 24px 28px;
+  border-bottom: 1px solid var(--line-strong);
+  font-size: 1.25rem;
+}
+
+.status-row {
+  display: flex;
+  min-height: 66px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 16px 28px;
+  border-bottom: 1px solid var(--line);
+}
+
+.status-row:last-child {
+  border-bottom: 0;
+}
+
+.status-row > span {
+  font-weight: 680;
+}
+
+.status-row strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 0.78rem;
+}
+
+.status-row strong > span {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.status-operational {
+  color: var(--accent);
+}
+
+.status-degraded {
+  color: var(--danger);
+}
+
+.status-note {
+  max-width: 780px;
+  margin: 24px 0 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+  line-height: 1.6;
 }
 
 .upload-page-heading > div > p,
@@ -5103,6 +5267,11 @@ h2 {
 
   .export-ledger-row {
     gap: 18px;
+  }
+
+  .export-ready-panel {
+    grid-template-columns: 1fr;
+    gap: 16px;
   }
 
   .export-ledger-row .button,

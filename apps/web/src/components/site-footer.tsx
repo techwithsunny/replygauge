@@ -18,7 +18,7 @@ export function SiteFooter() {
           <Link href="/security">Security</Link>
           <Link href="/acceptable-use">Acceptable use</Link>
           <CookieSettingsButton />
-          <a href="/api/health/live">Service health</a>
+          <Link href="/status">Service status</Link>
         </nav>
         <div className="footer-signature">
           <p className="footer-attribution">

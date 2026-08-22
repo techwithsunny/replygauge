@@ -13,15 +13,13 @@ export function SiteHeader() {
           ReplyGauge
         </Link>
         <nav className="primary-navigation" aria-label="Primary navigation">
-          <Link href="/">Overview</Link>
-          <Link href="/methodology">Methodology</Link>
-          <Link href="/workspace">Workspace</Link>
-          <Link
-            aria-label="Run the built-in synthetic sample"
-            className="nav-action"
-            href="/sample?autostart=1"
-          >
+          <Link href="/methodology">How it works</Link>
+          <Link aria-label="Run the built-in synthetic sample" href="/sample?autostart=1">
             Built-in sample
+          </Link>
+          <Link href="/workspace/new">Upload CSV</Link>
+          <Link className="nav-action" href="/workspace">
+            Account
           </Link>
         </nav>
       </div>

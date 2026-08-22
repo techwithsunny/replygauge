@@ -34,10 +34,12 @@ describe("export workbench", () => {
     expect(html).toContain("not files you need to upload");
     expect(html).toContain("Open optional technical exports");
     expect(html).toContain("Markdown brief and inactive n8n JSON");
-    expect(html).toContain("Prepare preview");
-    expect(html).toContain("Nothing downloads until you choose a format");
+    expect(html).toContain("Prepare file");
+    expect(html).toContain("No source code is exposed here");
+    expect(html).toContain("without rendering raw JSON or Markdown");
     expect(html).toContain("Inactive, manual-only, and credential-free");
-    expect(html).not.toContain("Download file");
+    expect(html).not.toContain("Artifact preview");
+    expect(html).not.toContain("<pre");
   });
 
   it("accepts only the closed, expiring artifact contract", () => {

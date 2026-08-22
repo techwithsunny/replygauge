@@ -65,6 +65,8 @@ describe("public release documentation", () => {
     expect(html).toContain('href="/privacy"');
     expect(html).toContain('href="/security"');
     expect(html).toContain('href="/acceptable-use"');
+    expect(html).toContain('href="/status"');
+    expect(html).not.toContain('href="/api/health/live"');
   });
 
   it("credits the independent portfolio author without obscuring product navigation", () => {

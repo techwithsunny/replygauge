@@ -194,7 +194,8 @@ describe("sample results dashboard", () => {
     expect(html).toContain("Optional implementation files");
     expect(html).toContain("outputs from the completed analysis");
     expect(html).toContain("Open optional technical exports");
-    expect(html).toContain("No export prepared");
+    expect(html).toContain("No source code is exposed here");
+    expect(html).not.toContain("Artifact preview");
     expect(html).not.toContain("raw_ticket_text");
   });
 
