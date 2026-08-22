@@ -8,8 +8,11 @@ import { SiteHeader } from "../components/site-header";
 import "./styles.css";
 
 export const metadata: Metadata = {
+  authors: [{ name: "Sunny Talwar", url: "https://github.com/techwithsunny" }],
+  creator: "Sunny Talwar",
   description:
     "Evaluate support automation with held-out synthetic tickets, explicit guardrails, and visible human review.",
+  publisher: "techwithsunny",
   title: {
     default: "ReplyGauge",
     template: "%s · ReplyGauge",

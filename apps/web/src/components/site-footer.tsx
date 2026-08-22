@@ -20,7 +20,22 @@ export function SiteFooter() {
           <CookieSettingsButton />
           <a href="/api/health/live">Service health</a>
         </nav>
-        <p className="footer-note">Built with synthetic data only.</p>
+        <div className="footer-signature">
+          <p className="footer-attribution">
+            <span>A project by</span>{" "}
+            <a
+              aria-label="techwithsunny on GitHub"
+              href="https://github.com/techwithsunny"
+              rel="me noreferrer"
+              target="_blank"
+            >
+              techwithsunny
+            </a>
+            <span aria-hidden="true"> · </span>
+            <span>Sunny Talwar</span>
+          </p>
+          <p className="footer-note">Built with synthetic data only.</p>
+        </div>
       </div>
     </footer>
   );

@@ -66,4 +66,14 @@ describe("public release documentation", () => {
     expect(html).toContain('href="/security"');
     expect(html).toContain('href="/acceptable-use"');
   });
+
+  it("credits the independent portfolio author without obscuring product navigation", () => {
+    const html = renderToStaticMarkup(<SiteFooter />);
+
+    expect(html).toContain("A project by");
+    expect(html).toContain("Sunny Talwar");
+    expect(html).toContain('href="https://github.com/techwithsunny"');
+    expect(html).toContain('aria-label="techwithsunny on GitHub"');
+    expect(html).toContain('rel="me noreferrer"');
+  });
 });
