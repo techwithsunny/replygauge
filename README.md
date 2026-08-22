@@ -181,7 +181,7 @@ exception may impose a stricter deployment block than the scanner exit code alon
 ```mermaid
 flowchart LR
     Browser["Browser"] --> Web["Next.js web + Better Auth"]
-    Browser -->|"five-minute signed POST"| S3
+    Browser -->|"five-minute presigned PUT"| S3
     Web -->|"short-lived JWT"| API["FastAPI service"]
     API --> Postgres[("PostgreSQL + pgvector")]
     API --> S3["MinIO S3"]
@@ -204,10 +204,9 @@ records the workflow, retry, timeout, heartbeat, cancellation, and recovery boun
 
 MinIO is pinned to its final community release and used only by account-free local and disposable
 synthetic tests. Its archived upstream distribution makes it unsuitable for production. Production
-uses a private external S3-compatible bucket whose provider must support ResolveLab's exact-key,
-content-type, and byte-range browser POST policy. The application remains behind its S3-compatible
-boundary; [ADR-0032](docs/adr/0032-deployment-and-operations.md) records the decision and revisit
-conditions.
+uses private Cloudflare R2 EU-jurisdiction buckets. The application remains behind its S3-compatible
+boundary; [ADR-0034](docs/adr/0034-r2-compatible-presigned-put.md) records the exact-key presigned PUT,
+observed size/type validation, mismatch deletion, CORS, and external staging gates.
 
 ## Security, privacy, and failure boundaries
 
@@ -225,9 +224,10 @@ conditions.
   deferred until privacy-safe abuse evidence justifies it.
 - Private datasets and runs use explicit workspace predicates plus forced PostgreSQL row-level
   security. A cross-workspace lookup returns the same response as a missing resource.
-- Synthetic CSV uploads go directly from the browser to a private MinIO bucket through a five-minute,
-  content-type and size-constrained signed POST. The API records the raw deletion deadline before it
-  signs the request, then reads at most 10 MB through the internal storage adapter for validation.
+- Synthetic CSV uploads go directly from the browser to a private S3-compatible bucket through a
+  five-minute, exact-key presigned PUT. The browser sends only `Content-Type: text/csv`; the API
+  records the raw deletion deadline before signing, independently checks stored type and size, deletes
+  mismatches immediately, and reads at most 10 MB through the internal adapter for validation.
 - Validation reports contain structure, hashes, canonical mappings, counts, and safe finding codes;
   filenames and row values do not enter application logs or report payloads. Formula-like cells are
   flagged and the export helper prefixes them before spreadsheet use. Oversized input is rejected

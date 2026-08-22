@@ -3,6 +3,7 @@
 import { useId, useMemo, useRef, useState } from "react";
 
 import { trackLaunchEvent } from "../lib/launch-events";
+import { parsePrivateUploadIntent, uploadPrivateCsv } from "../lib/private-upload";
 
 import {
   CategoryExplorer,
@@ -40,14 +41,6 @@ type WizardState =
   | "deleted"
   | "result"
   | "error";
-
-interface UploadIntent {
-  readonly dataset_id: string;
-  readonly upload_url: string;
-  readonly form_fields: Readonly<Record<string, string>>;
-  readonly expires_at: string;
-  readonly raw_delete_due_at: string;
-}
 
 interface ValidationIssue {
   readonly code: string;
@@ -188,7 +181,7 @@ export function UploadWizard() {
         method: "POST",
       });
       const intentPayload: unknown = await intentResponse.json();
-      const intent = parseUploadIntent(intentPayload);
+      const intent = parsePrivateUploadIntent(intentPayload);
       if (!intentResponse.ok || !intent) {
         if (
           intentResponse.status === 403 &&
@@ -206,14 +199,9 @@ export function UploadWizard() {
       }
       datasetId.current = intent.dataset_id;
 
-      const form = new FormData();
-      for (const [key, value] of Object.entries(intent.form_fields)) form.append(key, value);
-      form.append("file", file);
-      const uploadResponse = await fetch(intent.upload_url, { body: form, method: "POST" });
+      const uploadResponse = await uploadPrivateCsv(intent, file);
       if (!uploadResponse.ok) {
-        throw new Error(
-          "The private object store rejected the upload. Check Docker and try again.",
-        );
+        throw new Error("The private object store rejected the upload. Try again.");
       }
 
       await validateDataset(intent.dataset_id, {});
@@ -856,20 +844,6 @@ export function UploadWizard() {
 function formatBytes(value: number): string {
   if (value < 1_024) return `${value} B`;
   return `${(value / 1_024).toFixed(value < 10_240 ? 1 : 0)} KB`;
-}
-
-function parseUploadIntent(value: unknown): UploadIntent | null {
-  if (!isRecord(value)) return null;
-  if (
-    typeof value.dataset_id !== "string" ||
-    typeof value.upload_url !== "string" ||
-    typeof value.expires_at !== "string" ||
-    typeof value.raw_delete_due_at !== "string" ||
-    !isStringRecord(value.form_fields)
-  ) {
-    return null;
-  }
-  return value as unknown as UploadIntent;
 }
 
 function parseValidationReport(value: unknown): ValidationReport | null {

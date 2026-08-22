@@ -19,6 +19,7 @@ const records = [
   "0031-abuse-and-cost-admission.md",
   "0032-deployment-and-operations.md",
   "0033-privacy-safe-launch-instrumentation.md",
+  "0034-r2-compatible-presigned-put.md",
 ];
 
 const requiredSections = [

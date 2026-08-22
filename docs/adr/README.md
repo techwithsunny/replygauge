@@ -39,6 +39,7 @@ Architecture decision records (ADRs) capture choices that are expensive to rever
 | [0031](0031-abuse-and-cost-admission.md)                 | Layered abuse and cost admission                    | Accepted |
 | [0032](0032-deployment-and-operations.md)                | Deployment topology and operational release gates   | Accepted |
 | [0033](0033-privacy-safe-launch-instrumentation.md)      | Privacy-safe aggregate launch instrumentation       | Accepted |
+| [0034](0034-r2-compatible-presigned-put.md)              | R2-compatible direct browser upload                 | Accepted |
 
 ## Record format
 
@@ -159,6 +160,10 @@ aggregate operational alert surface in
 WP-8.4 records the closed product-event contract, same-origin collection path, salted admission,
 aggregate-only counters, and bounded usefulness response in
 [ADR-0033](0033-privacy-safe-launch-instrumentation.md).
+
+Deployment readiness replaces the POST-specific upload mechanism from ADR-0011 and ADR-0032 with
+the R2-compatible presigned PUT, immediate mismatch deletion, and external staging gate in
+[ADR-0034](0034-r2-compatible-presigned-put.md).
 
 ## Specification deviations
 

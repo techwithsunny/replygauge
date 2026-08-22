@@ -19,7 +19,7 @@ MAXIMUM_COLUMNS = 50
 MAXIMUM_CELL_CHARACTERS = 20_000
 MALFORMED_ROW_TOLERANCE = 0.01
 COMPRESSED_FILE_SIGNATURES = (b"\x1f\x8b", b"BZh", b"PK\x03\x04", b"\xfd7zXZ\x00")
-UPLOAD_FORM_LIFETIME_SECONDS = 300
+UPLOAD_REQUEST_LIFETIME_SECONDS = 300
 RAW_DELETE_DEADLINE_HOURS = 24
 
 CANONICAL_FIELDS = (
@@ -93,10 +93,11 @@ class UploadLimits(StrictIngestionModel):
 
 
 class UploadIntentResponse(StrictIngestionModel):
-    contract_version: Literal["1.0.0"] = "1.0.0"
+    contract_version: Literal["1.1.0"] = "1.1.0"
     dataset_id: UUID
     upload_url: str
-    form_fields: dict[str, str]
+    upload_method: Literal["PUT"] = "PUT"
+    upload_headers: dict[str, str]
     expires_at: datetime
     raw_delete_due_at: datetime
     limits: UploadLimits = UploadLimits()

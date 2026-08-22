@@ -4,6 +4,10 @@
 - Date: 2026-08-18
 - Scope: WP-2.2
 
+> Superseded in part by [ADR-0034](0034-r2-compatible-presigned-put.md), which replaces the
+> POST-specific transport with an R2-compatible presigned PUT while retaining this record's privacy,
+> validation, and deletion boundaries.
+
 ## Context
 
 ResolveLab must accept a support export without routing its body through the Next.js application,

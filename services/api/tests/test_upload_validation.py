@@ -19,7 +19,7 @@ from resolvelab_api.ingestion import (
 from resolvelab_api.main import create_app
 from resolvelab_api.object_storage import (
     ObjectNotFound,
-    SignedUploadForm,
+    SignedUploadRequest,
     StoredObjectMetadata,
 )
 from resolvelab_api.workspaces import WorkspaceResponse
@@ -243,19 +243,19 @@ class InMemoryDatasetRepository:
 class InMemoryObjectStore:
     def __init__(self) -> None:
         self.objects: dict[str, tuple[bytes, str]] = {}
+        self.last_upload_key: str | None = None
 
-    def create_upload_form(
+    def create_upload_request(
         self,
         *,
         object_key: str,
         content_type: str,
-        maximum_size_bytes: int,
         lifetime: timedelta,
-    ) -> SignedUploadForm:
-        del maximum_size_bytes
-        return SignedUploadForm(
-            url="http://object-store.test/resolvelab-local",
-            fields={"key": object_key, "Content-Type": content_type, "policy": "opaque"},
+    ) -> SignedUploadRequest:
+        self.last_upload_key = object_key
+        return SignedUploadRequest(
+            url="http://localhost:9000/resolvelab-local/raw/opaque.csv?signature=synthetic",
+            headers={"Content-Type": content_type},
             expires_at=datetime.now(UTC) + lifetime,
         )
 
@@ -469,8 +469,13 @@ async def test_signed_upload_and_validation_are_workspace_scoped(
         )
         assert intent.status_code == 201
         payload = intent.json()
+        assert payload["contract_version"] == "1.1.0"
+        assert payload["upload_method"] == "PUT"
+        assert payload["upload_headers"] == {"Content-Type": "text/csv"}
+        assert "form_fields" not in payload
         dataset_id = UUID(payload["dataset_id"])
-        object_key = payload["form_fields"]["key"]
+        assert objects.last_upload_key is not None
+        object_key = objects.last_upload_key
         objects.objects[object_key] = (csv_payload, "text/csv")
 
         validated = await client.post(
@@ -489,6 +494,58 @@ async def test_signed_upload_and_validation_are_workspace_scoped(
     assert cross_workspace.status_code == 404
     assert cross_workspace.json() == {"detail": "Resource not found"}
     assert canary not in caplog.text
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    ("declared_size", "stored_payload", "stored_type", "expected_detail"),
+    [
+        (64, b"x" * 65, "text/csv", "Uploaded object exceeds its declared size"),
+        (
+            64,
+            b"ticket_id,body\nsynthetic-1,Example\n",
+            "application/json",
+            "Uploaded object content type does not match the signed request",
+        ),
+    ],
+)
+async def test_rejected_put_is_deleted_before_validation(
+    declared_size: int,
+    stored_payload: bytes,
+    stored_type: str,
+    expected_detail: str,
+) -> None:
+    datasets = InMemoryDatasetRepository()
+    objects = InMemoryObjectStore()
+    app = create_app(
+        token_verifier=FakeTokenVerifier(),
+        workspace_repository=InMemoryWorkspaceRepository(),
+        dataset_repository=datasets,
+        object_store=objects,
+    )
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        intent = await client.post(
+            "/api/v1/datasets/upload-url",
+            headers={
+                "Authorization": "Bearer owner-a-token",
+                "Idempotency-Key": "synthetic-rejected-put",
+            },
+            json={"declared_size_bytes": declared_size, "content_type": "text/csv"},
+        )
+        dataset_id = UUID(intent.json()["dataset_id"])
+        assert objects.last_upload_key is not None
+        objects.objects[objects.last_upload_key] = (stored_payload, stored_type)
+
+        response = await client.post(
+            f"/api/v1/datasets/{dataset_id}/validate",
+            headers={"Authorization": "Bearer owner-a-token"},
+            json={"column_mapping": {}},
+        )
+
+    assert response.status_code == 422
+    assert response.json() == {"detail": expected_detail}
+    assert objects.objects == {}
+    assert datasets.uploads[dataset_id].raw_deleted_at is not None
 
 
 @pytest.mark.anyio
@@ -612,7 +669,8 @@ async def test_privacy_scan_returns_only_redacted_examples_and_counts() -> None:
             },
         )
         dataset_id = UUID(intent.json()["dataset_id"])
-        objects.objects[intent.json()["form_fields"]["key"]] = (csv_payload, "text/csv")
+        assert objects.last_upload_key is not None
+        objects.objects[objects.last_upload_key] = (csv_payload, "text/csv")
         validated = await client.post(
             f"/api/v1/datasets/{dataset_id}/validate",
             headers={"Authorization": "Bearer owner-a-token"},
@@ -725,7 +783,8 @@ async def test_redaction_failure_deletes_raw_object_without_leaking_failure() ->
             json={"declared_size_bytes": len(csv_payload), "content_type": "text/csv"},
         )
         dataset_id = UUID(intent.json()["dataset_id"])
-        objects.objects[intent.json()["form_fields"]["key"]] = (csv_payload, "text/csv")
+        assert objects.last_upload_key is not None
+        objects.objects[objects.last_upload_key] = (csv_payload, "text/csv")
         await client.post(
             f"/api/v1/datasets/{dataset_id}/validate",
             headers={"Authorization": "Bearer owner-a-token"},

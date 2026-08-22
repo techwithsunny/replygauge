@@ -26,10 +26,10 @@ durable workflows, private service boundaries, tested recovery, and an observabl
 3. PostgreSQL owns separate `resolvelab`, `temporal`, and `temporal_visibility` databases on one
    encrypted persistent volume. Temporal schemas are prepared explicitly with matching pinned
    `temporalio/admin-tools`; the deprecated production `auto-setup` image is not used.
-4. Production objects remain in a private external S3-compatible EU-region bucket. The current
-   browser POST contract is retained, so the selected provider must support SigV4 POST conditions. A
-   separate backup-only credential and EU-region bucket receive encrypted database archives. The
-   script removes objects older than seven days in addition to provider lifecycle configuration.
+4. Production objects remain in a private external S3-compatible EU-region bucket. Browser uploads
+   use the presigned PUT contract and external staging gate in ADR-0034. A separate backup-only
+   credential and EU-region bucket receive encrypted database archives. The script removes objects
+   older than seven days in addition to provider lifecycle configuration.
 5. Grafana Cloud starts on its free tier through the private Collector. Applications never hold its
    credential. No production model or email provider is enabled in this packet.
 6. Staging is an isolated, disposable, synthetic-only Compose project started for release drills. It
@@ -92,4 +92,5 @@ host if budget permits.
 - [Caddy 2.11.4 release](https://github.com/caddyserver/caddy/releases/tag/v2.11.4)
 - [Temporal production deployment](https://docs.temporal.io/self-hosted-guide/deployment)
 - [Temporal PostgreSQL sample configuration](https://github.com/temporalio/docker-compose)
-- [AWS S3 POST policy conditions](https://docs.aws.amazon.com/AmazonS3/latest/API/sigv4-HTTPPOSTConstructPolicy.html)
+- [Cloudflare R2 presigned URLs](https://developers.cloudflare.com/r2/api/s3/presigned-urls/)
+- [ADR-0034: R2-compatible presigned PUT](0034-r2-compatible-presigned-put.md)

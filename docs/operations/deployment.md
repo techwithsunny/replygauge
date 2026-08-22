@@ -21,7 +21,8 @@
    `CHANGE_ME`, make it root-owned mode `0600`, and validate URLs without printing values.
 4. Create `/var/backups/resolvelab` root-owned mode `0700`. Configure a private external EU-region
    primary bucket and a separate EU-region backup bucket with server-side encryption and seven-day
-   lifecycle.
+   lifecycle. On the application bucket only, configure browser CORS for the exact production origin,
+   `PUT`, and `Content-Type`; never use a wildcard origin or enable browser CORS on the backup bucket.
 5. Point the approved domain to the new VPS only. Do not modify the n8n hostname or DNS records.
 6. Import the checked-in dashboard and alert rules into Grafana Cloud's free tier.
 
@@ -39,7 +40,8 @@
 3. Confirm HTTPS, web/API/worker readiness, synthetic report, current telemetry, zero critical alerts,
    and a completed backup. Keep public sample disabled until this observation passes.
 4. Enable the public sample with a deliberate environment change and repeat the deployment smoke.
-   Private uploads remain disabled until email/provider/privacy release gates pass.
+   Private uploads remain disabled until email/provider/privacy release gates and the actual R2
+   presign → browser PUT → stored-metadata → mismatch-deletion smoke pass.
 
 ## Stop conditions
 

@@ -5,18 +5,17 @@ from datetime import UTC, datetime, timedelta
 from typing import Protocol
 
 from minio import Minio
-from minio.datatypes import PostPolicy
 from resolvelab_worker.telemetry import Telemetry, inert_telemetry
 
 from .config import Settings
 
 
 @dataclass(frozen=True, slots=True)
-class SignedUploadForm:
-    """Short-lived browser form without exposing storage credentials."""
+class SignedUploadRequest:
+    """Short-lived browser request without exposing storage credentials."""
 
     url: str
-    fields: dict[str, str]
+    headers: dict[str, str]
     expires_at: datetime
 
 
@@ -33,14 +32,13 @@ class ObjectNotFound(Exception):
 
 
 class ObjectStore(Protocol):
-    def create_upload_form(
+    def create_upload_request(
         self,
         *,
         object_key: str,
         content_type: str,
-        maximum_size_bytes: int,
         lifetime: timedelta,
-    ) -> SignedUploadForm: ...
+    ) -> SignedUploadRequest: ...
 
     def stat(self, object_key: str) -> StoredObjectMetadata: ...
 
@@ -69,32 +67,31 @@ class MinioObjectStore:
             secure=settings.s3_secure,
             region=settings.s3_region,
         )
-        scheme = "https" if settings.s3_secure else "http"
-        self._upload_url = f"{scheme}://{settings.s3_public_endpoint}/{self._bucket}"
         self._telemetry = telemetry or inert_telemetry("resolvelab-api")
 
-    def create_upload_form(
+    def create_upload_request(
         self,
         *,
         object_key: str,
         content_type: str,
-        maximum_size_bytes: int,
         lifetime: timedelta,
-    ) -> SignedUploadForm:
+    ) -> SignedUploadRequest:
         with self._telemetry.measured_span(
-            "storage.create_upload_form",
-            {"storage.operation.name": "create_upload_form"},
+            "storage.create_upload_request",
+            {"storage.operation.name": "create_upload_request"},
             kind="storage",
         ):
             expires_at = datetime.now(UTC) + lifetime
-            policy = PostPolicy(self._bucket, expires_at)
-            policy.add_equals_condition("key", object_key)
-            policy.add_equals_condition("Content-Type", content_type)
-            policy.add_content_length_range_condition(1, maximum_size_bytes)
-            fields = self._public.presigned_post_policy(policy)
-            fields["key"] = object_key
-            fields["Content-Type"] = content_type
-            return SignedUploadForm(url=self._upload_url, fields=fields, expires_at=expires_at)
+            url = self._public.presigned_put_object(
+                self._bucket,
+                object_key,
+                expires=lifetime,
+            )
+            return SignedUploadRequest(
+                url=url,
+                headers={"Content-Type": content_type},
+                expires_at=expires_at,
+            )
 
     def stat(self, object_key: str) -> StoredObjectMetadata:
         with self._telemetry.measured_span(

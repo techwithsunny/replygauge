@@ -58,9 +58,10 @@ export default function SecurityPage() {
             <>
               <p>
                 The browser uploads one plain UTF-8 CSV directly to a private S3-compatible bucket
-                through a five-minute signed POST constrained by object key, content type, and size.
-                The web application never proxies the file body. Archives, compressed payloads,
-                oversized objects, cells, rows, and columns are rejected under explicit limits.
+                through a five-minute presigned PUT bound to one opaque object key. The web
+                application never proxies the file body. Stored content type and size are checked
+                before reading; mismatches, archives, compressed payloads, oversized objects, cells,
+                rows, and columns are rejected under explicit limits.
               </p>
               <p>
                 Presidio plus custom recognisers scans every cell before redacted rows enter the

@@ -23,7 +23,8 @@ Production data, credentials, backups, traces, and volumes never enter staging, 
 - **Database/auth:** URL-safe PostgreSQL password, internal database URLs, Better Auth secret, distinct
   telemetry and rate-limit salts.
 - **Objects:** exact HTTPS endpoint, approved EU region, private bucket, bucket-scoped key, browser
-  origin, and lifecycle policy. The provider must support the tested signed POST contract.
+  origin, and lifecycle policy. The provider must pass the tested presigned PUT and exact-origin CORS
+  contract before private uploads are enabled.
 - **Backups:** a different private EU-region bucket and backup-only credential, server-side
   encryption, and seven-day lifecycle. Application containers do not receive this credential.
 - **Telemetry:** Grafana OTLP endpoint, instance ID, and write-only key held only by the Collector.

@@ -77,7 +77,7 @@ from .implementation_brief import generate_implementation_brief
 from .ingestion import (
     MAXIMUM_UPLOAD_BYTES,
     RAW_DELETE_DEADLINE_HOURS,
-    UPLOAD_FORM_LIFETIME_SECONDS,
+    UPLOAD_REQUEST_LIFETIME_SECONDS,
     CsvValidationRequest,
     CsvValidationResponse,
     UploadIntentRequest,
@@ -559,17 +559,16 @@ def create_app(
                 status_code=status.HTTP_409_CONFLICT,
                 detail="Idempotency key already used",
             ) from error
-        form = resolved_object_store.create_upload_form(
+        signed_request = resolved_object_store.create_upload_request(
             object_key=upload.raw_object_key,
             content_type=upload.content_type,
-            maximum_size_bytes=upload.declared_size_bytes,
-            lifetime=timedelta(seconds=UPLOAD_FORM_LIFETIME_SECONDS),
+            lifetime=timedelta(seconds=UPLOAD_REQUEST_LIFETIME_SECONDS),
         )
         return UploadIntentResponse(
             dataset_id=upload.dataset_id,
-            upload_url=form.url,
-            form_fields=form.fields,
-            expires_at=form.expires_at,
+            upload_url=signed_request.url,
+            upload_headers=signed_request.headers,
+            expires_at=signed_request.expires_at,
             raw_delete_due_at=upload.raw_delete_due_at,
             limits=UploadLimits(),
         )
@@ -594,15 +593,31 @@ def create_app(
                 metadata.size_bytes > upload.declared_size_bytes
                 or metadata.size_bytes > MAXIMUM_UPLOAD_BYTES
             ):
+                _discard_rejected_upload(
+                    object_store=resolved_object_store,
+                    dataset_repository=resolved_dataset_repository,
+                    workspace_id=workspace.workspace_id,
+                    dataset_id=dataset_id,
+                    object_key=upload.raw_object_key,
+                    reason="upload_size_mismatch",
+                )
                 raise HTTPException(
                     status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
                     detail="Uploaded object exceeds its declared size",
                 )
             observed_type = (metadata.content_type or "").split(";", maxsplit=1)[0].strip().lower()
             if observed_type != upload.content_type:
+                _discard_rejected_upload(
+                    object_store=resolved_object_store,
+                    dataset_repository=resolved_dataset_repository,
+                    workspace_id=workspace.workspace_id,
+                    dataset_id=dataset_id,
+                    object_key=upload.raw_object_key,
+                    reason="upload_content_type_mismatch",
+                )
                 raise HTTPException(
                     status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-                    detail="Uploaded object content type does not match the signed policy",
+                    detail="Uploaded object content type does not match the signed request",
                 )
             payload = resolved_object_store.read(
                 upload.raw_object_key, maximum_size_bytes=MAXIMUM_UPLOAD_BYTES
@@ -613,6 +628,14 @@ def create_app(
                 detail="The signed upload has not completed",
             ) from error
         except ValueError as error:
+            _discard_rejected_upload(
+                object_store=resolved_object_store,
+                dataset_repository=resolved_dataset_repository,
+                workspace_id=workspace.workspace_id,
+                dataset_id=dataset_id,
+                object_key=upload.raw_object_key,
+                reason="upload_size_mismatch",
+            )
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
                 detail="Uploaded object exceeds the configured limit",
@@ -1295,6 +1318,32 @@ def _validate_idempotency_key(value: str) -> str:
             detail="Invalid Idempotency-Key",
         )
     return key
+
+
+def _discard_rejected_upload(
+    *,
+    object_store: ObjectStore,
+    dataset_repository: DatasetRepository,
+    workspace_id: UUID,
+    dataset_id: UUID,
+    object_key: str,
+    reason: str,
+) -> None:
+    try:
+        object_store.delete(object_key)
+    except Exception:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Uploaded object was rejected; raw deletion remains queued for retry",
+        ) from None
+    deleted_at = dataset_repository.mark_raw_deleted(
+        workspace_id=workspace_id,
+        dataset_id=dataset_id,
+        reason=reason,
+        actor_user_id="system:upload-validation",
+    )
+    if deleted_at is None:
+        raise _resource_not_found()
 
 
 app = create_app()
