@@ -17,6 +17,10 @@ if [ "$(stat -c '%a' "$env_file")" != "600" ]; then
   echo "Production environment file must have mode 0600" >&2
   exit 2
 fi
+if [ "$(stat -c '%U' "$env_file")" != "root" ]; then
+  echo "Production environment file must be owned by root" >&2
+  exit 2
+fi
 if [ -n "$(git -C "$root_dir" status --porcelain)" ]; then
   echo "Refusing deployment from a dirty working tree" >&2
   exit 2

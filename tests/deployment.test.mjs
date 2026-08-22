@@ -135,6 +135,7 @@ test("remote smoke remains a protected manual operation", async () => {
 
 test("shell operations scripts pass a syntax check", () => {
   for (const path of [
+    "infra/deployment/assemble-production-env.sh",
     "infra/deployment/deploy-hostinger.sh",
     "infra/deployment/resource-smoke.sh",
     "infra/deployment/smoke.sh",
@@ -151,6 +152,25 @@ test("shell operations scripts pass a syntax check", () => {
     });
     assert.equal(result.status, 0, `${path}: ${result.stderr}`);
   }
+});
+
+test("production environment assembly selects rotated credentials safely", async () => {
+  const [assembly, deploy] = await Promise.all([
+    read("infra/deployment/assemble-production-env.sh"),
+    read("infra/deployment/deploy-hostinger.sh"),
+  ]);
+
+  assert.match(assembly, /\[ "\$\(id -u\)" -ne 0 \]/);
+  assert.match(assembly, /!\/\^GRAFANA_CLOUD_API_KEY=/);
+  assert.match(assembly, /!\/\^RESOLVELAB_VERIFICATION_EMAIL_/);
+  assert.match(assembly, /grafana\.token/);
+  assert.match(assembly, /Duplicate production environment variables detected/);
+  assert.match(assembly, /Missing non-empty production environment variable/);
+  assert.match(assembly, /chown root:root/);
+  assert.match(assembly, /chmod 600/);
+  assert.doesNotMatch(assembly, /set -x|echo \"\$grafana_token\"/);
+  assert.match(deploy, /stat -c '%U'/);
+  assert.match(deploy, /must be owned by root/);
 });
 
 test("production environment example contains placeholders only", async () => {

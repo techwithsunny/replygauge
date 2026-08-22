@@ -577,6 +577,16 @@ Never track file names, ticket contents, prompts, replies, evidence, or PII coun
 - Require explicit consent before launch events and provide persistent Cookie settings.
 - Verify desktop and mobile signup, OTP errors, consent choices, and privacy copy before deployment.
 
+### WP-8.6 — Production launch and live verification
+
+- Render a professional, accessible, tracking-free transactional OTP email with a plain-text fallback.
+- Release an exact reviewed `main` revision to the dedicated Hostinger VPS.
+- Keep the public sample behind its launch gate until HTTPS, health, backup, telemetry, and synthetic
+  smoke checks pass.
+- Verify the live OTP, consent, R2 upload/deletion, restore, and rollback paths without real ticket data.
+- Record launch evidence without credentials, raw uploads, email addresses, OTPs, or private provider
+  responses.
+
 ### M8 exit gate
 
 A reviewer can use the product, understand the engineering decisions, inspect reliability evidence, and reproduce the synthetic evaluation without receiving private access.
