@@ -17,8 +17,11 @@
    and allow inbound 22 from the operator IP plus public 80/443 only.
 2. Clone the private GitHub repository into `/opt/resolvelab`. Keep deployment manual; do not put a
    GitHub credential in a container. Select an owner-approved EU Hostinger location.
-3. Copy `infra/deployment/hostinger.env.example` to `/etc/resolvelab/production.env`, replace every
-   `CHANGE_ME`, make it root-owned mode `0600`, and validate URLs without printing values.
+3. Store each provider credential in its dedicated operator-owned mode-`0600` source file. Run
+   `sudo ./infra/deployment/assemble-production-env.sh` to select the authoritative rotated Grafana
+   token and email credential, reject missing/duplicate/placeholder values, and atomically create the
+   root-owned mode-`0600` `/etc/resolvelab/production.env` without printing values. Use
+   `infra/deployment/hostinger.env.example` as the variable contract.
 4. Create `/var/backups/resolvelab` root-owned mode `0700`. Configure a private external EU-region
    primary bucket and a separate EU-region backup bucket with server-side encryption and seven-day
    lifecycle. On the application bucket only, configure browser CORS for the exact production origin,
