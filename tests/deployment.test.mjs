@@ -66,6 +66,14 @@ test("runtime budget guard accepts the declared KVM 2 allocation", () => {
   assert.match(result.stdout, /1\.95 vCPU, 5\.44 GiB/);
 });
 
+test("resource smoke needs no host Node.js runtime", async () => {
+  const smoke = await read("infra/deployment/resource-smoke.sh");
+
+  assert.match(smoke, /node:24\.18\.1-bookworm-slim node infra\/deployment\/resource-budget\.mjs/);
+  assert.match(smoke, /--network none --read-only --security-opt no-new-privileges/);
+  assert.doesNotMatch(smoke, /^node .*resource-budget\.mjs/m);
+});
+
 test("operational assets cover recovery, visibility, smoke, and response", async () => {
   const [alerts, dashboardText, smoke, collector, operationsIndex, backup, transfer] =
     await Promise.all([
