@@ -18,10 +18,33 @@ test("keeps public release documentation readable and connected", async ({ page 
   );
   await expect(page.locator('link[rel="icon"]')).toHaveCount(1);
 
-  const footerGap = await page
+  const footerLayout = await page
     .getByRole("navigation", { name: "Footer navigation" })
-    .evaluate((element) => Number.parseFloat(getComputedStyle(element).columnGap));
-  expect(footerGap).toBeGreaterThanOrEqual(testInfo.project.name.startsWith("mobile") ? 12 : 20);
+    .evaluate((element) => {
+      const style = getComputedStyle(element);
+      const links = Array.from(element.children).map((child) => child.getBoundingClientRect());
+      const [firstLink, secondLink] = links;
+
+      return {
+        columnGap: Number.parseFloat(style.columnGap),
+        display: style.display,
+        firstRowGap: firstLink && secondLink ? secondLink.left - firstLink.right : null,
+        gridTemplateColumns: style.gridTemplateColumns,
+        itemLefts: links.map((link) => Math.round(link.left)),
+        rowGap: Number.parseFloat(style.rowGap),
+      };
+    });
+
+  expect(footerLayout.display).toBe("grid");
+  if (testInfo.project.name.startsWith("mobile")) {
+    expect(footerLayout.gridTemplateColumns.split(" ")).toHaveLength(1);
+    expect(new Set(footerLayout.itemLefts).size).toBe(1);
+    expect(footerLayout.rowGap).toBeGreaterThanOrEqual(12);
+  } else {
+    expect(footerLayout.gridTemplateColumns.split(" ")).toHaveLength(2);
+    expect(footerLayout.columnGap).toBeGreaterThanOrEqual(32);
+    expect(footerLayout.firstRowGap).toBeGreaterThanOrEqual(32);
+  }
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,
   );

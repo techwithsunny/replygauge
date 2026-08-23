@@ -625,9 +625,15 @@ h2 {
 }
 
 .site-footer nav {
-  flex-wrap: wrap;
-  column-gap: 24px;
-  row-gap: 12px;
+  display: grid;
+  grid-template-columns: repeat(2, max-content);
+  align-items: start;
+  column-gap: 36px;
+  row-gap: 14px;
+}
+
+.site-footer nav > * {
+  justify-self: start;
 }
 
 .site-footer p {
@@ -5317,8 +5323,7 @@ h2 {
   }
 
   .site-footer nav {
-    align-items: flex-start;
-    flex-direction: column;
+    grid-template-columns: 1fr;
     gap: 14px;
   }
 
