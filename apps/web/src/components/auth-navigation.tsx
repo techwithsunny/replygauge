@@ -1,42 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
 
+import { authClient } from "../lib/auth-client";
 import { SignOutButton } from "./sign-out-button";
 
-type SessionState = "guest" | "signed-in";
-
-interface SessionPayload {
-  readonly user?: unknown;
-}
-
 export function AuthNavigation() {
-  const [sessionState, setSessionState] = useState<SessionState>("guest");
+  const { data: session } = authClient.useSession();
 
-  useEffect(() => {
-    const controller = new AbortController();
-
-    void fetch("/api/auth/get-session", {
-      cache: "no-store",
-      credentials: "same-origin",
-      signal: controller.signal,
-    })
-      .then(async (response) => {
-        if (!response.ok) return null;
-        return (await response.json()) as SessionPayload | null;
-      })
-      .then((session) => {
-        if (!controller.signal.aborted && session?.user) setSessionState("signed-in");
-      })
-      .catch(() => {
-        // Public navigation remains useful when the session check is unavailable.
-      });
-
-    return () => controller.abort();
-  }, []);
-
-  if (sessionState === "signed-in") {
+  if (session?.user) {
     return (
       <div className="auth-navigation" aria-label="Signed-in account actions">
         <Link href="/workspace">Workspace</Link>

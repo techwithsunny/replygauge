@@ -43,6 +43,9 @@ test("creates, protects, and reopens a private workspace", async ({ page }, test
 
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole("link", { name: "Sign in", exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Sign up", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Sign out" })).toHaveCount(0);
 
   await page.goto("/sign-in");
   await page.getByLabel("Email").fill(email);
