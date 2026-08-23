@@ -1,6 +1,15 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 
 import { ArrowIcon } from "../components/arrow-icon";
+import { publicPageMetadata, siteDescription } from "../lib/seo";
+
+export const metadata: Metadata = publicPageMetadata({
+  absoluteTitle: true,
+  description: siteDescription,
+  path: "/",
+  title: "ReplyGauge — support automation evaluation",
+});
 
 const sampleCategories = [
   { category: "Account access", count: 84, decision: "Evaluate", tone: "candidate" },

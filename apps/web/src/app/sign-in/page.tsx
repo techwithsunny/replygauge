@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 
 import { AuthForm } from "../../components/auth-form";
+import { privatePageMetadata } from "../../lib/seo";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = privatePageMetadata({
   description: "Sign in to an isolated ReplyGauge workspace.",
+  path: "/sign-in",
   title: "Sign in",
-};
+});
 
 export const dynamic = "force-dynamic";
 

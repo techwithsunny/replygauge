@@ -626,6 +626,7 @@ h2 {
 
 .site-footer nav {
   flex-wrap: wrap;
+  column-gap: 24px;
   row-gap: 12px;
 }
 

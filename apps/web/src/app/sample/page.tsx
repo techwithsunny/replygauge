@@ -6,13 +6,15 @@ import {
   SampleResults,
 } from "../../components/sample-results";
 import { runSampleEvaluation } from "../../lib/sample-evaluation";
+import { publicPageMetadata } from "../../lib/seo";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = publicPageMetadata({
   description: "Inspect the deterministic ReplyGauge synthetic support-ticket evaluation.",
+  path: "/sample",
   title: "Sample evaluation",
-};
+});
 
 interface SamplePageProps {
   readonly searchParams?: Promise<Record<string, string | string[] | undefined>>;

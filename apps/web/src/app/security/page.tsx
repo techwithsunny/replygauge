@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
 
 import { PublicDocument } from "../../components/public-document";
+import { publicPageMetadata } from "../../lib/seo";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = publicPageMetadata({
   description:
     "ReplyGauge security overview covering identity, isolation, uploads, model boundaries, workflows, and known gaps.",
+  path: "/security",
   title: "Security",
-};
+});
 
 export default function SecurityPage() {
   return (

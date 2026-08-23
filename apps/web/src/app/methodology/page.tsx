@@ -3,12 +3,14 @@ import Link from "next/link";
 
 import { ArrowIcon } from "../../components/arrow-icon";
 import { DocumentTable, PublicDocument } from "../../components/public-document";
+import { publicPageMetadata } from "../../lib/seo";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = publicPageMetadata({
   description:
     "ReplyGauge evaluation methodology, metric definitions, model disclosure, reproducibility, and known limitations.",
+  path: "/methodology",
   title: "Methodology",
-};
+});
 
 const statusRows = [
   ["Measured", "Calculated directly from the evaluated dataset and stated split."],

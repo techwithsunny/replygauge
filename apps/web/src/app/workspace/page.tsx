@@ -4,13 +4,15 @@ import { redirect } from "next/navigation";
 
 import { SignOutButton } from "../../components/sign-out-button";
 import { getWorkspaceView } from "../../lib/workspace";
+import { privatePageMetadata } from "../../lib/seo";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = privatePageMetadata({
   description: "Private ReplyGauge evaluation workspace.",
+  path: "/workspace",
   title: "Workspace",
-};
+});
 
 export default async function WorkspacePage() {
   const view = await getWorkspaceView();

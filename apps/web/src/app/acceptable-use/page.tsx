@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 
 import { PublicDocument } from "../../components/public-document";
+import { publicPageMetadata } from "../../lib/seo";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = publicPageMetadata({
   description: "ReplyGauge acceptable-use rules and prohibited data for support-ticket evaluation.",
+  path: "/acceptable-use",
   title: "Acceptable use",
-};
+});
 
 export default function AcceptableUsePage() {
   return (

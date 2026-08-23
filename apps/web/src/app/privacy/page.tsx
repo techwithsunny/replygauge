@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
 
 import { DocumentTable, PublicDocument } from "../../components/public-document";
+import { publicPageMetadata } from "../../lib/seo";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = publicPageMetadata({
   description:
     "ReplyGauge privacy policy, data handling, retention, deletion, backup, and provider boundaries.",
+  path: "/privacy",
   title: "Privacy",
-};
+});
 
 const retentionRows = [
   [

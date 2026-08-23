@@ -8,6 +8,20 @@ test("keeps public release documentation readable and connected", async ({ page 
   ).toBeVisible();
   await expect(page.getByRole("navigation", { name: /sections$/ })).toBeVisible();
   await expect(page.getByText("Projected deflection is not actual deflection")).toBeVisible();
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+    "href",
+    "https://replygauge.app/methodology",
+  );
+  await expect(page.locator('meta[property="og:image"]')).toHaveAttribute(
+    "content",
+    "https://replygauge.app/brand/replygauge-social-card.png",
+  );
+  await expect(page.locator('link[rel="icon"]')).toHaveCount(1);
+
+  const footerGap = await page
+    .getByRole("navigation", { name: "Footer navigation" })
+    .evaluate((element) => Number.parseFloat(getComputedStyle(element).columnGap));
+  expect(footerGap).toBeGreaterThanOrEqual(testInfo.project.name.startsWith("mobile") ? 12 : 20);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,
   );

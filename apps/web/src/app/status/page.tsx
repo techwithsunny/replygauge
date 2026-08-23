@@ -2,13 +2,15 @@ import { isHealthResponse, type DependencyHealth } from "@resolvelab/contracts";
 import type { Metadata } from "next";
 
 import { apiBaseUrl } from "../../lib/service-endpoints";
+import { publicPageMetadata } from "../../lib/seo";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = publicPageMetadata({
   description: "Current availability of the ReplyGauge application and evaluation services.",
+  path: "/status",
   title: "Service status",
-};
+});
 
 interface ServiceStatus {
   readonly dependencies: readonly DependencyHealth[];

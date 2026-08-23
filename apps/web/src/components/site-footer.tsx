@@ -12,7 +12,7 @@ export function SiteFooter() {
           </Link>
           <p>Evaluate support automation with evidence before deployment.</p>
         </div>
-        <nav aria-label="Footer navigation">
+        <nav className="footer-navigation" aria-label="Footer navigation">
           <Link href="/methodology">Methodology</Link>
           <Link href="/privacy">Privacy</Link>
           <Link href="/security">Security</Link>

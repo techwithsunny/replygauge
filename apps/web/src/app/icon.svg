@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="ReplyGauge">
+  <rect width="512" height="512" fill="#f3f3ed"/>
+  <rect x="40" y="40" width="432" height="432" fill="none" stroke="#17211d" stroke-width="28"/>
+  <rect x="102" y="296" width="76" height="112" fill="#0c6347"/>
+  <rect x="218" y="218" width="76" height="190" fill="#0c6347"/>
+  <rect x="334" y="112" width="76" height="296" fill="#0c6347"/>
+</svg>

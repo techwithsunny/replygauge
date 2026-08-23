@@ -61,6 +61,7 @@ describe("public release documentation", () => {
   it("links every release document from the global footer", () => {
     const html = renderToStaticMarkup(<SiteFooter />);
 
+    expect(html).toContain('class="footer-navigation"');
     expect(html).toContain('href="/methodology"');
     expect(html).toContain('href="/privacy"');
     expect(html).toContain('href="/security"');

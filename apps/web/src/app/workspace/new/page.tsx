@@ -4,13 +4,15 @@ import { redirect } from "next/navigation";
 
 import { UploadWizard } from "../../../components/upload-wizard";
 import { getWorkspaceView } from "../../../lib/workspace";
+import { privatePageMetadata } from "../../../lib/seo";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = privatePageMetadata({
   description: "Privately upload, validate, redact, and analyse a synthetic support-ticket CSV.",
+  path: "/workspace/new",
   title: "Upload synthetic CSV",
-};
+});
 
 export default async function NewDatasetPage() {
   const view = await getWorkspaceView();
