@@ -31,6 +31,7 @@ const canonicalFields = [
 
 type WizardState =
   | "idle"
+  | "loading-sample"
   | "uploading"
   | "validating"
   | "scanning"
@@ -95,6 +96,13 @@ interface DatasetDeletionReport {
   readonly raw_object_deleted: boolean;
   readonly primary_storage: "deleted";
   readonly backup_erasure: string;
+}
+
+export function uploadFailureMessage(error: unknown): string {
+  if (error instanceof TypeError) {
+    return "Private storage could not be reached. No file was uploaded. Retry in a moment or check Service status.";
+  }
+  return error instanceof Error ? error.message : "The upload could not be completed.";
 }
 
 export function UploadWizard() {
@@ -207,7 +215,26 @@ export function UploadWizard() {
       await validateDataset(intent.dataset_id, {});
     } catch (error) {
       setState("error");
-      setMessage(error instanceof Error ? error.message : "The upload could not be completed.");
+      setMessage(uploadFailureMessage(error));
+    }
+  }
+
+  async function selectSampleCsv() {
+    setState("loading-sample");
+    setMessage("Preparing the upload-ready synthetic sample…");
+    try {
+      const response = await fetch("/sample-data/replygauge-synthetic-tickets.csv", {
+        cache: "force-cache",
+      });
+      if (!response.ok) throw new Error("The sample CSV could not be loaded.");
+      const sample = new File([await response.blob()], "replygauge-synthetic-tickets.csv", {
+        type: "text/csv",
+      });
+      chooseFile(sample);
+      setMessage("Sample selected. Choose Upload and validate to start the private workflow.");
+    } catch {
+      setState("error");
+      setMessage("The sample CSV could not be loaded. Download it instead and choose the file.");
     }
   }
 
@@ -479,12 +506,27 @@ export function UploadWizard() {
           </p>
         </header>
 
+        <div className="sample-file-action">
+          <div>
+            <strong>Need a safe file to test?</strong>
+            <span>Use the same 300-ticket synthetic fixture as the public report.</span>
+          </div>
+          <button
+            className="button button-secondary"
+            disabled={state === "loading-sample" || state === "uploading" || state === "validating"}
+            onClick={() => void selectSampleCsv()}
+            type="button"
+          >
+            {state === "loading-sample" ? "Preparing sample…" : "Use sample CSV"}
+          </button>
+        </div>
+
         <label className="file-field" htmlFor={inputId}>
           <span>Choose CSV file</span>
           <input
             id={inputId}
             accept=".csv,text/csv"
-            disabled={state === "uploading" || state === "validating"}
+            disabled={state === "loading-sample" || state === "uploading" || state === "validating"}
             onChange={(event) => chooseFile(event.target.files?.[0] ?? null)}
             type="file"
           />

@@ -85,6 +85,8 @@ export default defineConfig({
         ...process.env,
         BETTER_AUTH_SECRET: authSecret,
         BETTER_AUTH_URL: baseURL,
+        GOOGLE_CLIENT_ID: "synthetic-google-client.apps.example.test",
+        GOOGLE_CLIENT_SECRET: "synthetic-google-client-secret",
         NEXT_TELEMETRY_DISABLED: "1",
         RESOLVELAB_API_BASE_URL: `http://127.0.0.1:${apiPort}`,
         RESOLVELAB_AUTH_DATABASE_URL: databaseUrl,

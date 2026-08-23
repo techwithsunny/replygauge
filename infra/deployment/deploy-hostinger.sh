@@ -65,6 +65,12 @@ if [ -z "$domain" ]; then
   echo "RESOLVELAB_DOMAIN is missing" >&2
   exit 2
 fi
-"$root_dir/infra/deployment/smoke.sh" "https://$domain"
+upload_origin="$(sed -n 's/^RESOLVELAB_BROWSER_UPLOAD_ORIGIN=//p' "$env_file")"
+if [ -z "$upload_origin" ]; then
+  echo "RESOLVELAB_BROWSER_UPLOAD_ORIGIN is missing" >&2
+  exit 2
+fi
+RESOLVELAB_EXPECTED_UPLOAD_ORIGIN="$upload_origin" \
+  "$root_dir/infra/deployment/smoke.sh" "https://$domain"
 
 echo "ReplyGauge deployed from approved revision $revision"

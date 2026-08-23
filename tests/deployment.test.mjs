@@ -179,11 +179,13 @@ test("production environment assembly selects rotated credentials safely", async
   assert.doesNotMatch(assembly, /\*\[!A-Za-z0-9\._-\]\*/);
   assert.match(assembly, /Duplicate production environment variables detected/);
   assert.match(assembly, /Missing non-empty production environment variable/);
+  assert.match(assembly, /Browser upload origin must match the public S3 endpoint host/);
   assert.match(assembly, /chown root:root/);
   assert.match(assembly, /chmod 600/);
   assert.doesNotMatch(assembly, /set -x|echo \"\$grafana_token\"/);
   assert.match(deploy, /stat -c '%U'/);
   assert.match(deploy, /must be owned by root/);
+  assert.match(deploy, /RESOLVELAB_EXPECTED_UPLOAD_ORIGIN/);
 });
 
 test("production environment example contains placeholders only", async () => {

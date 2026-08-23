@@ -1,12 +1,8 @@
 import { expect, test } from "@playwright/test";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 
 import { expectNoAutomatedA11yViolations } from "./accessibility";
 import { measureReflow } from "./reflow";
 import { createVerifiedAccount } from "./verified-account";
-
-const repositoryRoot = fileURLToPath(new URL("../../..", import.meta.url));
 
 test("uploads and validates the synthetic fixture through private storage", async ({
   page,
@@ -27,9 +23,9 @@ test("uploads and validates the synthetic fixture through private storage", asyn
     page.getByRole("heading", { name: "Upload and inspect your CSV before analysis." }),
   ).toBeVisible();
   await expectNoAutomatedA11yViolations(page);
-  await page
-    .getByLabel("Choose CSV file")
-    .setInputFiles(path.join(repositoryRoot, "fixtures/synthetic/v1/tickets.csv"));
+  await page.getByRole("button", { name: "Use sample CSV" }).click();
+  await expect(page.getByText(/Sample selected/)).toBeVisible();
+  await expect(page.getByText(/replygauge-synthetic-tickets\.csv/)).toBeVisible();
   await page.getByRole("button", { name: "Upload and validate" }).click();
 
   await expect(page.getByRole("heading", { name: "Structure accepted" })).toBeVisible();

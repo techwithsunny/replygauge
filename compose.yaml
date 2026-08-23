@@ -225,6 +225,8 @@ services:
     environment:
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?Set BETTER_AUTH_SECRET in an ignored .env file}
       BETTER_AUTH_URL: http://localhost:${RESOLVELAB_WEB_PORT:-3000}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       RESOLVELAB_API_BASE_URL: http://api:8000
       RESOLVELAB_AUTH_DATABASE_URL: postgresql://resolvelab:resolvelab-local-only@postgres:5432/resolvelab
       RESOLVELAB_AUTH_JWT_AUDIENCE: resolvelab-api

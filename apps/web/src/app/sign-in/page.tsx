@@ -7,6 +7,8 @@ export const metadata: Metadata = {
   title: "Sign in",
 };
 
+export const dynamic = "force-dynamic";
+
 interface SignInPageProps {
   readonly searchParams?: Promise<Record<string, string | string[] | undefined>>;
 }
@@ -14,6 +16,9 @@ interface SignInPageProps {
 export default async function SignInPage({ searchParams }: SignInPageProps = {}) {
   const parameters = (await searchParams) ?? {};
   const initialMode = parameters.mode === "sign-up" ? "sign-up" : "sign-in";
+  const googleEnabled = Boolean(
+    process.env.GOOGLE_CLIENT_ID?.trim() && process.env.GOOGLE_CLIENT_SECRET?.trim(),
+  );
 
   return (
     <main id="main-content" className="auth-page shell" tabIndex={-1}>
@@ -46,7 +51,7 @@ export default async function SignInPage({ searchParams }: SignInPageProps = {})
           <h2>Access your private workspace</h2>
           <p>Identity stays separate from workspace authorization and private evaluation data.</p>
         </header>
-        <AuthForm initialMode={initialMode} />
+        <AuthForm googleEnabled={googleEnabled} initialMode={initialMode} />
       </section>
     </main>
   );

@@ -49,7 +49,6 @@ export default async function WorkspacePage() {
         <div className="workspace-session">
           <span>Access</span>
           <strong>Owner</strong>
-          <SignOutButton />
         </div>
       </header>
 

@@ -1,4 +1,4 @@
-import { forwardPrivateApi } from "../../../../../../../lib/private-api";
+import { forwardPrivateApi, PRIVATE_API_TIMEOUT_MS } from "../../../../../../../lib/private-api";
 
 export async function POST(
   request: Request,
@@ -11,5 +11,6 @@ export async function POST(
   return forwardPrivateApi(request, `/api/v1/datasets/${datasetId}/privacy/scan`, {
     body: await request.text(),
     method: "POST",
+    timeoutMs: PRIVATE_API_TIMEOUT_MS.privacy,
   });
 }

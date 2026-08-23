@@ -9,6 +9,7 @@ test("creates, protects, and reopens a private workspace", async ({ page }, test
 
   await page.goto("/workspace");
   await expect(page).toHaveURL(/\/sign-in$/);
+  await expect(page.getByRole("button", { name: "Continue with Google" })).toBeVisible();
 
   await createVerifiedAccount(page, {
     email,
@@ -24,6 +25,8 @@ test("creates, protects, and reopens a private workspace", async ({ page }, test
     "0",
   );
   await expect(page.getByText("Evaluation runs", { exact: true }).locator("..")).toContainText("0");
+  await expect(page.getByRole("link", { name: "Workspace", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
   await expectNoAutomatedA11yViolations(page);
   const developmentToolbar = page.locator("nextjs-portal");
   if ((await developmentToolbar.count()) > 0) {

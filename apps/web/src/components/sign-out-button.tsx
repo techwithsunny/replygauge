@@ -5,7 +5,11 @@ import { useState } from "react";
 
 import { authClient } from "../lib/auth-client";
 
-export function SignOutButton() {
+interface SignOutButtonProps {
+  readonly variant?: "default" | "navigation";
+}
+
+export function SignOutButton({ variant = "default" }: SignOutButtonProps) {
   const router = useRouter();
   const [isPending, setIsPending] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -29,8 +33,13 @@ export function SignOutButton() {
   }
 
   return (
-    <div className="sign-out-control">
-      <button className="text-button" disabled={isPending} onClick={signOut} type="button">
+    <div className={`sign-out-control sign-out-control-${variant}`}>
+      <button
+        className={variant === "navigation" ? "nav-sign-out" : "text-button"}
+        disabled={isPending}
+        onClick={signOut}
+        type="button"
+      >
         {isPending ? "Signing out…" : "Sign out"}
       </button>
       <div className="sign-out-message" aria-live="polite">

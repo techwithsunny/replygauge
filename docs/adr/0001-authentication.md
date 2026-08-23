@@ -20,6 +20,15 @@ Authentication answers who the caller is. Workspace membership and object-level 
 6. JWTs contain only a stable subject and minimal authentication claims. Workspace roles are loaded from ReplyGauge-owned tables on every authorization-sensitive request rather than trusted from a long-lived token.
 7. Authentication tables, workspace tables, and application data have separate migration ownership. Deleting an account triggers the application deletion workflow before the authentication identity is removed.
 8. Sign-in methods, mail delivery, recovery policy, and optional social providers are selected during WP-2.1 after threat modelling and cost review; custom password or token handling will not be invented in WP-0.2.
+9. Email/password with numeric email verification remains the dependable default. Google OAuth is
+   an optional Better Auth social provider and is enabled only when both server-side client
+   credentials are present. The production redirect URI is fixed to
+   `https://replygauge.app/api/auth/callback/google`; no Google secret enters the browser bundle.
+10. ReplyGauge does not present a “Sign in with ChatGPT” action. OpenAI's public developer
+    documentation does not define ChatGPT accounts as an OAuth or OpenID Connect identity provider
+    for arbitrary third-party applications. The OpenAI API credential and workload-identity flows
+    authenticate applications and infrastructure, not ReplyGauge end users. Revisit only if OpenAI
+    publishes a supported end-user identity-provider contract.
 
 ## Consequences
 
@@ -34,6 +43,8 @@ Authentication answers who the caller is. Workspace membership and object-level 
 
 - The project owns authentication upgrades, migrations, cookie configuration, recovery flows, and security testing.
 - Email delivery or social login may introduce a separately approved provider later.
+- Google sign-in requires an owner-managed OAuth client and exact redirect-URI configuration, but
+  it uses the already-pinned Better Auth dependency and does not add a new runtime package.
 - JWKS caching and signing-key rotation require explicit overlap and failure tests.
 - Anonymous abuse controls must not create fingerprinting telemetry or retain raw IP addresses longer than necessary.
 
@@ -51,12 +62,14 @@ This decision implements the anonymous demo slice in [section 5.1](../spec.md#51
 
 ## Revisit trigger
 
-Revisit before WP-2.1 if Better Auth lacks a required security property, stable JWT/JWKS support, or a supported migration path; after an independent authentication threat review; or when enterprise SSO, organization-managed identities, or compliance requirements enter scope.
+Revisit before WP-2.1 if Better Auth lacks a required security property, stable JWT/JWKS support, or a supported migration path; after an independent authentication threat review; if OpenAI publishes a supported third-party end-user identity provider; or when enterprise SSO, organization-managed identities, or compliance requirements enter scope.
 
 ## References
 
 - [Better Auth introduction](https://better-auth.com/docs/introduction)
 - [Better Auth JWT and JWKS plugin](https://better-auth.com/docs/plugins/jwt)
 - [Better Auth PostgreSQL adapter](https://better-auth.com/docs/adapters/postgresql)
+- [Better Auth Google provider](https://better-auth.com/docs/authentication/google)
+- [OpenAI API authentication](https://developers.openai.com/api/reference/overview#authentication)
 - [WorkOS AuthKit environments](https://workos.com/docs/authkit/environments)
 - [WorkOS pricing](https://workos.com/pricing)

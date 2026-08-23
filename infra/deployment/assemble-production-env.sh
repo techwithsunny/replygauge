@@ -118,6 +118,37 @@ if grep -Eq '=CHANGE_ME([[:space:]]|$)' "$temporary_file"; then
   exit 2
 fi
 
+environment_value() {
+  sed -n "s/^$1=//p" "$temporary_file"
+}
+
+s3_public_endpoint="$(environment_value RESOLVELAB_S3_PUBLIC_ENDPOINT)"
+browser_upload_origin="$(environment_value RESOLVELAB_BROWSER_UPLOAD_ORIGIN)"
+case "$s3_public_endpoint" in
+  *://*|*/*|*:*|*[!A-Za-z0-9.-]*)
+    echo "RESOLVELAB_S3_PUBLIC_ENDPOINT must be an exact HTTPS host without a scheme, path, or port" >&2
+    exit 2
+    ;;
+esac
+case "$browser_upload_origin" in
+  https://*) ;;
+  *)
+    echo "RESOLVELAB_BROWSER_UPLOAD_ORIGIN must be an exact HTTPS origin" >&2
+    exit 2
+    ;;
+esac
+upload_host="${browser_upload_origin#https://}"
+case "$upload_host" in
+  */*|*:*|*[!A-Za-z0-9.-]*)
+    echo "RESOLVELAB_BROWSER_UPLOAD_ORIGIN must not contain a path, query, fragment, or port" >&2
+    exit 2
+    ;;
+esac
+if [ "$upload_host" != "$s3_public_endpoint" ]; then
+  echo "Browser upload origin must match the public S3 endpoint host" >&2
+  exit 2
+fi
+
 chown root:root "$temporary_file"
 chmod 600 "$temporary_file"
 mv -f "$temporary_file" "$output_file"

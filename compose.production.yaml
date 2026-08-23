@@ -373,6 +373,8 @@ services:
     environment:
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?Set a high-entropy authentication secret}
       BETTER_AUTH_URL: https://${RESOLVELAB_DOMAIN:?Set the exact production domain}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       RESOLVELAB_API_BASE_URL: http://api:8000
       RESOLVELAB_AUTH_DATABASE_URL: ${RESOLVELAB_AUTH_DATABASE_URL:?Set the authentication PostgreSQL URL}
       RESOLVELAB_AUTH_JWT_AUDIENCE: resolvelab-api

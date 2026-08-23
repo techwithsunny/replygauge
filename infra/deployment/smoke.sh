@@ -24,8 +24,9 @@ esac
 base_url="${base_url%/}"
 health_body="$(mktemp /tmp/resolvelab-health.XXXXXX)"
 sample_body="$(mktemp /tmp/resolvelab-sample.XXXXXX)"
+response_headers="$(mktemp /tmp/resolvelab-headers.XXXXXX)"
 cleanup() {
-  rm -f "$health_body" "$sample_body"
+  rm -f "$health_body" "$sample_body" "$response_headers"
 }
 trap cleanup EXIT INT TERM
 
@@ -37,7 +38,7 @@ if ! grep -Eq '"service"[[:space:]]*:[[:space:]]*"web"' "$health_body"; then
 fi
 
 curl --fail --silent --show-error --location --max-time 60 \
-  "$base_url/sample?autostart=1" --output "$sample_body"
+  "$base_url/sample?autostart=1" --dump-header "$response_headers" --output "$sample_body"
 if ! grep -Fq "Projected deflection" "$sample_body"; then
   echo "Synthetic sample smoke did not render the evaluation report" >&2
   exit 1
@@ -46,5 +47,11 @@ if ! grep -Fq "Synthetic" "$sample_body"; then
   echo "Synthetic sample smoke did not retain its data label" >&2
   exit 1
 fi
+expected_upload_origin="${RESOLVELAB_EXPECTED_UPLOAD_ORIGIN:-}"
+if [ -n "$expected_upload_origin" ] && \
+  ! grep -Fi "content-security-policy:" "$response_headers" | grep -Fq "$expected_upload_origin"; then
+  echo "Content Security Policy does not allow the configured private upload origin" >&2
+  exit 1
+fi
 
-echo "ReplyGauge deployment smoke passed: liveness and synthetic evaluation"
+echo "ReplyGauge deployment smoke passed: liveness, synthetic evaluation, and upload policy"

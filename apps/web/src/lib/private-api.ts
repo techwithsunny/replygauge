@@ -5,6 +5,13 @@ import { isTrustedMutationRequest } from "./request-security";
 import { apiBaseUrl } from "./service-endpoints";
 import { withServerSpan } from "./telemetry";
 
+export const PRIVATE_API_TIMEOUT_MS = {
+  analysis: 60_000,
+  default: 12_000,
+  privacy: 120_000,
+  validation: 30_000,
+} as const;
+
 export async function forwardPrivateApi(
   request: Request,
   path: string,
@@ -13,6 +20,7 @@ export async function forwardPrivateApi(
     readonly idempotencyKey?: string;
     readonly method: "DELETE" | "POST";
     readonly requireVerifiedEmail?: boolean;
+    readonly timeoutMs?: number;
   },
 ): Promise<Response> {
   if (!isTrustedMutationRequest(request, process.env.BETTER_AUTH_URL)) {
@@ -32,6 +40,7 @@ async function forwardAuthenticatedRequest(
     readonly idempotencyKey?: string;
     readonly method: "DELETE" | "POST";
     readonly requireVerifiedEmail?: boolean;
+    readonly timeoutMs?: number;
   },
 ): Promise<Response> {
   const requestHeaders = await headers();
@@ -67,7 +76,7 @@ async function forwardAuthenticatedRequest(
       cache: "no-store",
       headers: outboundHeaders,
       method: init.method,
-      signal: AbortSignal.timeout(12_000),
+      signal: AbortSignal.timeout(init.timeoutMs ?? PRIVATE_API_TIMEOUT_MS.default),
     };
     if (init.body !== undefined) requestInit.body = init.body;
     const response = await fetch(`${apiEndpoint}${path}`, requestInit);

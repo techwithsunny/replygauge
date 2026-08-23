@@ -1,5 +1,7 @@
 import Link from "next/link";
 
+import { AuthNavigation } from "./auth-navigation";
+
 export function SiteHeader() {
   return (
     <header className="site-header">
@@ -13,14 +15,14 @@ export function SiteHeader() {
           ReplyGauge
         </Link>
         <nav className="primary-navigation" aria-label="Primary navigation">
-          <Link href="/methodology">How it works</Link>
-          <Link aria-label="Run the built-in synthetic sample" href="/sample?autostart=1">
-            Built-in sample
-          </Link>
-          <Link href="/workspace/new">Upload CSV</Link>
-          <Link className="nav-action" href="/workspace">
-            Account
-          </Link>
+          <div className="primary-navigation-links">
+            <Link href="/methodology">How it works</Link>
+            <Link aria-label="Run the built-in synthetic sample" href="/sample?autostart=1">
+              Built-in sample
+            </Link>
+            <Link href="/workspace/new">Upload CSV</Link>
+          </div>
+          <AuthNavigation />
         </nav>
       </div>
     </header>

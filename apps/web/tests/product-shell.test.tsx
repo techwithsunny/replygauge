@@ -35,6 +35,11 @@ describe("product shell", () => {
     expect(html).toContain('<html lang="en" data-scroll-behavior="smooth">');
     expect(html).toContain('href="#main-content"');
     expect(html).toContain('aria-label="Primary navigation"');
+    expect(html).toContain('href="/sign-in"');
+    expect(html).toContain('href="/sign-in?mode=sign-up"');
+    expect(html).toContain("Sign in");
+    expect(html).toContain("Sign up");
+    expect(html).not.toContain(">Account<");
     expect(html).toContain('<main id="main-content"');
     expect(html).toContain('aria-labelledby="page-title"');
   });

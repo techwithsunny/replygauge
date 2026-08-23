@@ -37,6 +37,11 @@ export function createReplyGaugeAuth() {
   const environment = process.env.RESOLVELAB_ENVIRONMENT ?? "development";
   const isProduction = environment === "production";
   const sendVerificationOtpEmail = createVerificationOtpEmailSender(environment);
+  const googleClientId = process.env.GOOGLE_CLIENT_ID?.trim();
+  const googleClientSecret = process.env.GOOGLE_CLIENT_SECRET?.trim();
+  if (Boolean(googleClientId) !== Boolean(googleClientSecret)) {
+    throw new Error("GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET must be configured together");
+  }
 
   return betterAuth({
     appName: "ReplyGauge",
@@ -54,6 +59,10 @@ export function createReplyGaugeAuth() {
       sendOnSignUp: true,
     },
     secret: requiredEnvironment("BETTER_AUTH_SECRET"),
+    socialProviders:
+      googleClientId && googleClientSecret
+        ? { google: { clientId: googleClientId, clientSecret: googleClientSecret } }
+        : undefined,
     trustedOrigins: [baseURL],
     advanced: {
       cookiePrefix: "replygauge",
