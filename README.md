@@ -69,6 +69,10 @@ stack:
 docker compose up --build
 ```
 
+> **Known problem:** the pinned MinIO images have been taken down from Docker Hub and Quay, so on a
+> machine that hasn't already downloaded them this command stops at local object storage. `pnpm run test`
+> and `pnpm run test:integration` (PostgreSQL and Temporal) don't need it.
+
 The initial image download and builds can take several minutes. Compose applies tracked PostgreSQL
 migrations, waits for Temporal and S3 readiness, starts the API, and then starts the web app. No cloud
 identity service or paid account is used. Uploads require a verified email; production-like delivery
@@ -347,4 +351,4 @@ public, evidence-linked engineering case study without converting synthetic resu
 claims. WP-8.3 packages the reproducible, synthetic-only portfolio evidence and contributor path.
 The public sample still makes zero external model calls or paid-service requests.
 
-No open-source licence has been selected. All rights are reserved until the owner explicitly chooses one. The repository must remain private until its privacy, security, documentation, and release gates pass.
+ReplyGauge is released under the [MIT licence](LICENSE). Report security problems as described in [SECURITY.md](SECURITY.md).

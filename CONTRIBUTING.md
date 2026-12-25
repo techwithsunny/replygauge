@@ -1,8 +1,7 @@
 # Contributing to ReplyGauge
 
-ReplyGauge is built as a public engineering product, but no open-source licence has been selected yet.
-Until the owner makes that decision, contributions are accepted only through the repository's normal
-review workflow and all rights remain reserved.
+ReplyGauge is open source under the [MIT licence](LICENSE). By contributing, you agree that your
+contribution is released under the same licence.
 
 ## Before you start
 
@@ -58,8 +57,8 @@ accessibility, performance, browser journeys, or n8n export compatibility.
 - Preserve workspace predicates, row-level security, idempotency, cancellation, retry, and cleanup
   behavior when changing private flows.
 - Do not add a production dependency without owner approval.
-- Do not create cloud resources, enable paid plans, purchase a domain, select a licence, or make the
-  repository public without explicit owner approval.
+- Do not create cloud resources, enable paid plans, purchase a domain, or change the licence without
+  explicit owner approval.
 - Keep `main` runnable.
 
 ## Tests and fixtures

@@ -15,7 +15,7 @@
 1. Install supported Docker Engine, Compose v2, Git, `curl`, and `tar` on a fresh Ubuntu VPS. Create a
    non-root operator with SSH-key access; disable password/root SSH, enable automatic security updates,
    and allow inbound 22 from the operator IP plus public 80/443 only.
-2. Clone the private GitHub repository into `/opt/resolvelab`. Keep deployment manual; do not put a
+2. Clone the GitHub repository into `/opt/resolvelab`. Keep deployment manual; do not put a
    GitHub credential in a container. Select an owner-approved EU Hostinger location.
 3. Store each provider credential in its dedicated operator-owned mode-`0600` source file. Run
    `sudo ./infra/deployment/assemble-production-env.sh` to select the authoritative rotated Grafana

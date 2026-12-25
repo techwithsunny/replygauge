@@ -98,7 +98,7 @@ test("the WP-8.3 evidence pack exposes every required review artifact", async ()
   assert.match(videoScript, /00:00–00:05/);
   assert.match(videoScript, /01:16–01:30/);
   assert.match(contributing, /one roadmap packet at a time/i);
-  assert.match(contributing, /no open-source licence has been selected/i);
+  assert.match(contributing, /open source under the \[MIT licence\]\(LICENSE\)/);
   assert.match(readme, /\[Portfolio evidence pack\]\(docs\/evidence\/README\.md\)/);
   assert.match(readme, /\[Contribution guide\]\(CONTRIBUTING\.md\)/);
 });
