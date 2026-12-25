@@ -1,1 +1,6 @@
+# Local-only test database addresses and CHANGE_ME placeholders. None of these is a real credential.
 postgresql://resolvelab:resolvelab-local-only@localhost:5432
+postgresql://resolvelab:resolvelab-local-only@postgres:5432
+postgresql://resolvelab:resolvelab-local-only@127.0.0.1:${databasePort}
+postgresql://resolvelab:resolvelab-smoke-only@postgres:5432
+postgresql://resolvelab:CHANGE_ME@postgres:5432
