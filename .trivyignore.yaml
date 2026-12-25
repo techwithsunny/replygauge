@@ -1,0 +1,13 @@
+# Record any exception in docs/security/vulnerability-exceptions.md first, name exact files, and give it
+# an expiry here. An expired entry fails the scan.
+secrets:
+  - id: gcp-service-account
+    paths:
+      - /workspace/.venv/lib/python3.13/site-packages/anthropic/resources/beta/agents/agents.py
+      - /workspace/.venv/lib/python3.13/site-packages/anthropic/types/beta/agent_create_params.py
+      - /workspace/.venv/lib/python3.13/site-packages/anthropic/types/beta/agent_update_params.py
+      - /workspace/.venv/lib/python3.13/site-packages/anthropic/types/beta/beta_managed_agents_agent.py
+      - /workspace/.venv/lib/python3.13/site-packages/anthropic/types/beta/beta_managed_agents_session_agent.py
+      - /workspace/.venv/lib/python3.13/site-packages/anthropic/types/beta/beta_managed_agents_session_thread_agent.py
+    expired_at: 2027-03-25
+    statement: Docstrings in the Anthropic SDK show the literal type service_account. There is no key.

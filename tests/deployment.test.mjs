@@ -195,15 +195,21 @@ test("production environment example contains placeholders only", async () => {
   assert.doesNotMatch(example, /AKIA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9_]{20,}/);
 });
 
-test("every vulnerability exception is registered and has an expiry", async () => {
+test("every scan exception is registered, names exact files and has an expiry", async () => {
   const [exceptions, register] = await Promise.all([
-    read(".trivyignore"),
+    read(".trivyignore.yaml"),
     read("docs/security/vulnerability-exceptions.md"),
   ]);
-  const active = exceptions.split("\n").filter((line) => line.trim() && !line.startsWith("#"));
   const activeRegister = register.split("## Closed exceptions")[0];
-  for (const entry of active) {
-    assert.match(entry, /^CVE-\d{4}-\d+ exp:\d{4}-\d{2}-\d{2}$/);
-    assert.ok(activeRegister.includes(entry.split(" ")[0]), `${entry} is not in the register`);
+  for (const entry of exceptions.split(/^  - id: /m).slice(1)) {
+    const id = entry.split("\n")[0];
+    const expiry = entry.match(/^    expired_at: (\d{4}-\d{2}-\d{2})$/m);
+    assert.ok(expiry, `${id} has no expiry`);
+    assert.ok(activeRegister.includes(id), `${id} is not in the register`);
+    assert.ok(activeRegister.includes(expiry[1]), `${id} has a different expiry in the register`);
+    const paths = [...entry.matchAll(/^      - (.+)$/gm)].map((match) => match[1]);
+    if (!id.startsWith("CVE-")) assert.ok(paths.length > 0, `${id} covers every file`);
+    for (const path of paths)
+      assert.match(path, /^[\w./-]+\.\w+$/, `${path} is not one exact file`);
   }
 });

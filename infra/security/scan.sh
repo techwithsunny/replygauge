@@ -14,7 +14,7 @@ scan_filesystem() {
     --volume "$repository_root:/workspace:ro" \
     --volume "$cache_directory:/root/.cache/trivy" \
     "$scanner_image" fs \
-    --ignorefile /workspace/.trivyignore \
+    --ignorefile /workspace/.trivyignore.yaml \
     --exit-code 1 \
     --ignore-unfixed \
     --scanners vuln,secret,misconfig \
@@ -31,9 +31,9 @@ scan_image() {
   docker run --rm \
     --volume /var/run/docker.sock:/var/run/docker.sock \
     --volume "$cache_directory:/root/.cache/trivy" \
-    --volume "$repository_root/.trivyignore:/workspace/.trivyignore:ro" \
+    --volume "$repository_root/.trivyignore.yaml:/workspace/.trivyignore.yaml:ro" \
     "$scanner_image" image \
-    --ignorefile /workspace/.trivyignore \
+    --ignorefile /workspace/.trivyignore.yaml \
     --exit-code 1 \
     --ignore-unfixed \
     --scanners vuln,secret,misconfig \

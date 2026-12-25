@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+import hashlib
+from dataclasses import dataclass, replace
 from decimal import Decimal
 from enum import StrEnum
 from threading import Lock
 from typing import Any, Protocol
-from uuid import NAMESPACE_URL, UUID, uuid5
+from uuid import NAMESPACE_URL, UUID, uuid4, uuid5
 
 from psycopg import connect
 from psycopg.rows import dict_row
@@ -70,7 +71,9 @@ class BudgetLedger(Protocol):
         self, *, reservation: BudgetReservation, actual_cost_usd: Decimal
     ) -> BudgetTotals: ...
 
-    def release(self, *, reservation: BudgetReservation) -> None: ...
+    def release(self, *, reservation: BudgetReservation, spent_usd: Decimal = Decimal(0)) -> None:
+        """Free a failed request for a retry, keeping any money it spent on the books."""
+        ...
 
     def reconcile_cached(
         self,
@@ -111,8 +114,8 @@ class NoopBudgetLedger:
         cost = _money(actual_cost_usd)
         return BudgetTotals(run_cost_usd=cost, workspace_daily_cost_usd=cost)
 
-    def release(self, *, reservation: BudgetReservation) -> None:
-        del reservation
+    def release(self, *, reservation: BudgetReservation, spent_usd: Decimal = Decimal(0)) -> None:
+        del reservation, spent_usd
 
     def reconcile_cached(
         self,
@@ -205,11 +208,21 @@ class InMemoryBudgetLedger:
                 workspace_daily_cost_usd=self._workspace_total(reservation.workspace_id),
             )
 
-    def release(self, *, reservation: BudgetReservation) -> None:
+    def release(self, *, reservation: BudgetReservation, spent_usd: Decimal = Decimal(0)) -> None:
+        spent = _money(spent_usd)
         with self._lock:
-            entry = self._entries.get((reservation.workspace_id, reservation.request_fingerprint))
-            if entry is not None and entry.status == "reserved":
+            key = (reservation.workspace_id, reservation.request_fingerprint)
+            entry = self._entries.get(key)
+            if entry is None or entry.status != "reserved":
+                return
+            if spent == 0:
                 entry.status = "released"
+                return
+            failure = _failed_reservation(reservation)
+            del self._entries[key]
+            self._entries[(failure.workspace_id, failure.request_fingerprint)] = _MemoryEntry(
+                reservation=failure, status="settled", actual_cost_usd=spent
+            )
 
     def reconcile_cached(
         self,
@@ -433,16 +446,45 @@ class PostgresBudgetLedger:
             )
         return totals
 
-    def release(self, *, reservation: BudgetReservation) -> None:
+    def release(self, *, reservation: BudgetReservation, spent_usd: Decimal = Decimal(0)) -> None:
+        spent = _money(spent_usd)
         with connect(self._database_url, row_factory=dict_row) as connection:
             self._set_workspace_context(connection, reservation.workspace_id)
+            if spent == 0:
+                connection.execute(
+                    """
+                    UPDATE application.budget_reservations
+                    SET status = 'released', settled_at = now()
+                    WHERE id = %s AND workspace_id = %s AND status = 'reserved'
+                    """,
+                    (reservation.reservation_id, reservation.workspace_id),
+                )
+                return
+            self._lock_workspace(connection, reservation.workspace_id)
+            failure = _failed_reservation(reservation)
             connection.execute(
                 """
                 UPDATE application.budget_reservations
-                SET status = 'released', settled_at = now()
+                SET id = %s, request_fingerprint = %s, status = 'settled',
+                    actual_cost_usd = %s, settled_at = now()
                 WHERE id = %s AND workspace_id = %s AND status = 'reserved'
                 """,
-                (reservation.reservation_id, reservation.workspace_id),
+                (
+                    failure.reservation_id,
+                    failure.request_fingerprint,
+                    spent,
+                    reservation.reservation_id,
+                    reservation.workspace_id,
+                ),
+            )
+            totals = self._totals(connection, reservation.workspace_id, reservation.run_id)
+            connection.execute(
+                """
+                UPDATE application.evaluation_runs
+                SET cost_used_usd = %s
+                WHERE workspace_id = %s AND id = %s
+                """,
+                (totals.run_cost_usd, reservation.workspace_id, reservation.run_id),
             )
 
     def reconcile_cached(
@@ -545,6 +587,15 @@ class PostgresBudgetLedger:
 
 def _money(value: Decimal | int) -> Decimal:
     return Decimal(value).quantize(MONEY_QUANTUM)
+
+
+def _failed_reservation(reservation: BudgetReservation) -> BudgetReservation:
+    """Move a paid failure to its own identity so the same request can be tried again."""
+    failure_id = uuid4()
+    fingerprint = hashlib.sha256(
+        f"{reservation.request_fingerprint}:failed:{failure_id}".encode()
+    ).hexdigest()
+    return replace(reservation, reservation_id=failure_id, request_fingerprint=fingerprint)
 
 
 def _reservation_id(workspace_id: UUID, request_fingerprint: str) -> UUID:

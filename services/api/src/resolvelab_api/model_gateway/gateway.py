@@ -8,7 +8,7 @@ import re
 import time
 from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FutureTimeoutError
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from decimal import ROUND_HALF_UP, Decimal
 from importlib import resources
 from typing import Any, Protocol, cast
@@ -49,6 +49,10 @@ from .models import (
 )
 from .repository import GatewayRepository, PromptVersion
 
+MAX_PROVIDER_ATTEMPTS = 2
+# Message framing the provider adds, plus the validation feedback sent with a second attempt.
+PROMPT_OVERHEAD_TOKENS = 2_000
+
 
 class ModelGatewayError(RuntimeError):
     """Safe base class for gateway failures."""
@@ -64,6 +68,14 @@ class ModelCallTimedOut(ModelGatewayError):
     pass
 
 
+class ModelProviderRejected(ModelGatewayError):
+    """The provider refused the HTTP request, so it was not billed."""
+
+
+class ModelRefused(ModelGatewayError):
+    """The model declined to answer. Asking again would only pay for another refusal."""
+
+
 class MalformedModelOutput(ModelGatewayError):
     pass
 
@@ -77,8 +89,8 @@ class ModelBudgetExceeded(ModelGatewayError):
 @dataclass(frozen=True, slots=True)
 class ProviderRequest:
     operation: ModelOperation
-    prompt: str
-    input_payload: dict[str, Any]
+    prompt: str = field(repr=False)
+    input_payload: dict[str, Any] = field(repr=False)
     output_schema: dict[str, Any]
     timeout_seconds: int
     max_output_tokens: int
@@ -89,7 +101,7 @@ class ProviderRequest:
 
 @dataclass(frozen=True, slots=True)
 class ProviderResponse:
-    raw_output: str
+    raw_output: str = field(repr=False)
     input_tokens: int
     output_tokens: int
     provider_latency_ms: int
@@ -233,11 +245,12 @@ class ModelGateway:
         if entity_types:
             raise OutboundPrivacyBlocked(entity_types)
         prompt_content_hash = _prompt_content_hash(prompt, output_type)
-        estimated_max_cost = _estimated_max_cost(
+        attempt_max_cost = _attempt_max_cost(
             rendered_prompt,
             max_output_tokens,
             self._provider.configuration,
         )
+        estimated_max_cost = attempt_max_cost * MAX_PROVIDER_ATTEMPTS
         if estimated_max_cost > Decimal(str(request.budget_limit_usd)):
             raise ModelBudgetExceeded("Estimated model usage exceeds the call budget")
 
@@ -256,6 +269,7 @@ class ModelGateway:
             ) from error
 
         responses: list[ProviderResponse] = []
+        dispatched = 0
         provider_request = ProviderRequest(
             operation=request.operation,
             prompt=rendered_prompt,
@@ -267,14 +281,16 @@ class ModelGateway:
             attempt=1,
         )
         try:
+            dispatched = 1
             first = self._dispatch(provider_request)
             responses.append(first)
+            _raise_if_refused(first)
             output, repaired, validation_feedback = _validate_or_repair(
                 first.raw_output, output_type
             )
             attempts = 1
             if output is None:
-                attempts = 2
+                attempts = dispatched = 2
                 second = self._dispatch(
                     replace(
                         provider_request,
@@ -283,11 +299,16 @@ class ModelGateway:
                     )
                 )
                 responses.append(second)
+                _raise_if_refused(second)
                 output, repaired, _ = _validate_or_repair(second.raw_output, output_type)
             if output is None:
                 raise MalformedModelOutput("Model output failed schema validation after one retry")
-        except Exception:
-            self._budget_ledger.release(reservation=reservation)
+        except Exception as error:
+            spent = Decimal(str(_normalise_usage(responses, self._provider.configuration).cost_usd))
+            if dispatched > len(responses) and not isinstance(error, ModelProviderRejected):
+                # No usage came back, for example after a timeout. Assume the worst bill.
+                spent += attempt_max_cost
+            self._budget_ledger.release(reservation=reservation, spent_usd=spent)
             raise
 
         usage = _normalise_usage(responses, self._provider.configuration)
@@ -435,12 +456,18 @@ def _prompt_content_hash(prompt: PromptVersion, output_type: type[BaseModel]) ->
     return hashlib.sha256(canonical.encode()).hexdigest()
 
 
-def _estimated_max_cost(
+def _raise_if_refused(response: ProviderResponse) -> None:
+    if response.finish_reason == "refusal":
+        raise ModelRefused("The model declined this request")
+
+
+def _attempt_max_cost(
     rendered_prompt: str,
     max_output_tokens: int,
     configuration: ProviderConfiguration,
 ) -> Decimal:
-    conservative_input_tokens = max(1, len(rendered_prompt.split()) * 2)
+    # A token is at least one byte, so the bill can't be higher than this.
+    conservative_input_tokens = len(rendered_prompt.encode()) + PROMPT_OVERHEAD_TOKENS
     return (
         Decimal(conservative_input_tokens) * configuration.input_usd_per_million_tokens
         + Decimal(max_output_tokens) * configuration.output_usd_per_million_tokens
@@ -500,7 +527,15 @@ def _deterministic_json_repair(raw_output: str) -> str | None:
 
 
 def _safe_validation_feedback(error: ValidationError) -> str:
-    paths = sorted({".".join(str(item) for item in detail["loc"]) for detail in error.errors()})
+    # An unexpected field's name is the model's own text, so it is not sent back.
+    paths = sorted(
+        {
+            "unexpected field"
+            if detail["type"] == "extra_forbidden"
+            else ".".join(str(item) for item in detail["loc"])
+            for detail in error.errors()
+        }
+    )
     return "Schema validation failed at: " + ", ".join(paths[:20])
 
 

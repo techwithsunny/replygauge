@@ -128,6 +128,8 @@ services:
       RESOLVELAB_AUTH_AUDIENCE: resolvelab-api
       RESOLVELAB_AUTH_ISSUER: http://localhost:${RESOLVELAB_WEB_PORT:-3000}
       RESOLVELAB_AUTH_JWKS_URL: http://web:3000/api/auth/jwks
+      RESOLVELAB_MODEL_PROVIDER: ${RESOLVELAB_MODEL_PROVIDER:-deterministic}
+      RESOLVELAB_ANTHROPIC_API_KEY: ${RESOLVELAB_ANTHROPIC_API_KEY:-}
       RESOLVELAB_DATABASE_URL: postgresql://resolvelab:resolvelab-local-only@postgres:5432/resolvelab
       RESOLVELAB_POSTGRES_HOST: postgres
       RESOLVELAB_POSTGRES_PORT: "5432"

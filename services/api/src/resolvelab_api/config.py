@@ -2,6 +2,9 @@
 
 import os
 from dataclasses import dataclass
+from typing import Literal, cast
+
+from pydantic import SecretStr
 
 
 @dataclass(frozen=True, slots=True)
@@ -39,6 +42,20 @@ class Settings:
     trust_proxy_headers: bool = False
     otel_exporter_otlp_endpoint: str | None = None
     telemetry_hash_salt: str = "resolvelab-local-telemetry-salt"
+    model_provider: Literal["deterministic", "anthropic"] = "deterministic"
+    anthropic_api_key: SecretStr | None = None
+
+    def __post_init__(self) -> None:
+        if self.model_provider not in {"deterministic", "anthropic"}:
+            raise ValueError("RESOLVELAB_MODEL_PROVIDER must be deterministic or anthropic")
+        if self.model_provider == "deterministic":
+            return
+        if self.environment not in {"development", "test"}:
+            # The privacy page says no model provider receives uploads. ADR-0039 lists what
+            # has to change before this check can go.
+            raise ValueError("RESOLVELAB_MODEL_PROVIDER=anthropic is for local use only")
+        if not self.anthropic_api_key:
+            raise ValueError("RESOLVELAB_ANTHROPIC_API_KEY is required for anthropic")
 
     @classmethod
     def from_environment(cls) -> "Settings":
@@ -56,8 +73,12 @@ class Settings:
             ]
             if missing:
                 raise ValueError(f"{', '.join(missing)} required outside local development")
+        model_provider = os.getenv("RESOLVELAB_MODEL_PROVIDER") or "deterministic"
+        anthropic_api_key = (os.getenv("RESOLVELAB_ANTHROPIC_API_KEY") or "").strip()
         return cls(
             environment=environment,
+            model_provider=cast(Literal["deterministic", "anthropic"], model_provider),
+            anthropic_api_key=SecretStr(anthropic_api_key) if anthropic_api_key else None,
             auth_audience=os.getenv("RESOLVELAB_AUTH_AUDIENCE", "resolvelab-api"),
             auth_issuer=os.getenv("RESOLVELAB_AUTH_ISSUER", "http://localhost:3000"),
             auth_jwks_url=os.getenv("RESOLVELAB_AUTH_JWKS_URL", "http://web:3000/api/auth/jwks"),

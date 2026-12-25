@@ -106,17 +106,27 @@ def _draft(state: DraftState, runtime: Runtime[DraftRun]) -> DraftState:
 
 def _check(state: DraftState, runtime: Runtime[DraftRun]) -> DraftState:
     run = runtime.context
-    return {
-        "decision": decide_draft(
-            dataset_id=run.dataset_id,
-            category_id=run.category_id,
-            query=run.query,
-            evidence_pack=state["evidence_pack"],
-            context=run.policy,
-            generated=state["generated"],
-            active_evidence=state["active_evidence"],
+    decision = decide_draft(
+        dataset_id=run.dataset_id,
+        category_id=run.category_id,
+        query=run.query,
+        evidence_pack=state["evidence_pack"],
+        context=run.policy,
+        generated=state["generated"],
+        active_evidence=state["active_evidence"],
+    )
+    previous = state.get("decision")
+    if previous is not None:
+        # Evaluation adds up the cost and time of every attempt on the ticket.
+        decision = decision.model_copy(
+            update={
+                "earlier_model_call_ids": (
+                    *previous.earlier_model_call_ids,
+                    previous.model_call_id,
+                )
+            }
         )
-    }
+    return {"decision": decision}
 
 
 def _after_check(state: DraftState) -> Literal["widen", "finish"]:

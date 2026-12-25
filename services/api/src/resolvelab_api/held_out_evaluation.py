@@ -382,7 +382,14 @@ class PostgresHeldOutEvaluationRepository:
                   ORDER BY created_at DESC, id DESC
                   LIMIT 1
                 ) dd ON true
-                LEFT JOIN application.model_calls mc ON mc.id = dd.model_call_id
+                LEFT JOIN LATERAL (
+                  SELECT sum(cost_usd) AS cost_usd, sum(latency_ms) AS latency_ms
+                  FROM application.model_calls
+                  WHERE workspace_id = t.workspace_id AND (
+                    id = dd.model_call_id
+                    OR dd.result_json->'earlier_model_call_ids' ? id::text
+                  )
+                ) mc ON true
                 WHERE t.workspace_id = %s AND t.dataset_id = %s AND t.split = 'test'
                 ORDER BY t.id
                 """,
@@ -533,7 +540,11 @@ def evaluate_held_out(
         split_seed=context.split_seed,
         taxonomy_pipeline_version=context.taxonomy_pipeline_version,
         workflow_generator_version=context.workflow_generator_version,
-        decision_policy_version=DECISION_POLICY_VERSION,
+        # Stored decisions keep the policy they were made under, so name every one that is scored.
+        decision_policy_version=", ".join(
+            sorted({case.decision.decision_policy_version for case in cases if case.decision})
+        )
+        or DECISION_POLICY_VERSION,
         judge_configuration_id=judge.configuration_id,
         confidence_threshold=request.confidence_threshold,
         evidence_threshold=request.evidence_threshold,

@@ -31,7 +31,8 @@ Production data, credentials, backups, traces, and volumes never enter staging, 
 - **Launch events:** aggregate-only API admission defaults to 30 events per client hash per minute;
   no raw address, visitor profile, or event row is retained.
 - **Feature gates:** `RESOLVELAB_PUBLIC_SAMPLE_ENABLED=false` for initial deployment. Email and model
-  credentials stay absent until separately approved.
+  credentials stay absent until separately approved. The API won't start here with
+  `RESOLVELAB_MODEL_PROVIDER=anthropic`.
 
 ## Cost and provisioning gate
 

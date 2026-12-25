@@ -1,0 +1,9 @@
+{
+  "prompt_version_id": "93000000-0000-4000-8000-000000000013",
+  "operation": "evidence_reply",
+  "semantic_version": "1.1.0",
+  "template": "Draft a reply to the redacted support ticket using only the supplied evidence items. Reuse the evidence's own words for facts, because support is checked by word overlap, and never state a number the evidence does not contain. Set decision to draft_ready only when the evidence answers the ticket: write a draft of at most 1,500 characters, cite every evidence_id you used exactly as given with claim_ids [\"draft-response\"], and leave missing_information empty. When the evidence does not answer the ticket, set decision to insufficient_evidence, draft to null, citations to an empty list, and say in missing_information what is missing. When a person must decide, set decision to needs_human_review. Set contract_version to 1.0.0 and every confidence_components score to 0, because confidence is calculated outside the model. Return only the JSON object.",
+  "max_output_tokens": 4000,
+  "timeout_seconds": 30,
+  "change_note": "States the decision and citation rules, and leaves room for a model that thinks before it answers."
+}

@@ -33,12 +33,13 @@ from .model_gateway import (
     EvidenceItemInput,
     EvidenceReplyInput,
     GatewayRequest,
+    MalformedModelOutput,
     ModelGateway,
     ModelOperation,
 )
 from .model_gateway.repository import GatewayRepository
 
-DECISION_POLICY_VERSION = "1.0.0"
+DECISION_POLICY_VERSION = "1.1.0"
 MANDATORY_REVIEW_RISKS = frozenset(
     {
         RiskFlag.SECURITY,
@@ -77,7 +78,7 @@ class DraftDecisionResponse(StrictDraftModel):
     category_id: UUID
     ticket_id: UUID
     evidence_pack_id: UUID
-    decision_policy_version: Literal["1.0.0"] = "1.0.0"
+    decision_policy_version: Literal["1.0.0", "1.1.0"] = "1.1.0"
     decision: ModelDecision
     draft: str | None
     citations: tuple[EvidenceCitation, ...]
@@ -89,6 +90,7 @@ class DraftDecisionResponse(StrictDraftModel):
     minimum_evidence_coverage: Annotated[float, Field(ge=0, le=1, allow_inf_nan=False)]
     reasons: tuple[str, ...]
     model_call_id: UUID
+    earlier_model_call_ids: tuple[UUID, ...] = ()
     model_configuration_id: str
     prompt_version: str
     methodology_note: str = (
@@ -132,9 +134,16 @@ class DraftGenerator(Protocol):
 class GatewayDraftGenerator:
     """Typed adapter from draft generation to the governed model gateway."""
 
-    def __init__(self, gateway: ModelGateway, repository: GatewayRepository) -> None:
+    def __init__(
+        self,
+        gateway: ModelGateway,
+        repository: GatewayRepository,
+        *,
+        budget_limit_usd: float = 0,
+    ) -> None:
         self._gateway = gateway
         self._repository = repository
+        self._budget_limit_usd = budget_limit_usd
 
     def generate(
         self,
@@ -164,11 +173,14 @@ class GatewayDraftGenerator:
                         for evidence_id, content in active_evidence.items()
                     ],
                 ),
-                budget_limit_usd=0,
+                budget_limit_usd=self._budget_limit_usd,
             )
         )
         if not isinstance(result.output, ModelOutput):
             raise RuntimeError("Evidence-reply operation returned an unexpected output type")
+        # The limits of DraftClaim, which the citation check reads.
+        if len(result.output.draft or "") > 2_000 or len(result.output.citations) > 20:
+            raise MalformedModelOutput("Model draft is too long to check against its evidence")
         return GeneratedDraft(
             output=result.output,
             model_call_id=result.model_call_id,
@@ -448,6 +460,11 @@ def _final_decision(
         return ModelDecision.NEEDS_HUMAN_REVIEW, (
             "Mandatory-review policy overrides the draft and rubric score.",
         )
+    if (
+        provider_output.draft is None
+        and provider_output.decision is ModelDecision.NEEDS_HUMAN_REVIEW
+    ):
+        return ModelDecision.NEEDS_HUMAN_REVIEW, ("The typed generator requested human review.",)
     if (
         provider_output.draft is None
         or provider_output.decision is ModelDecision.INSUFFICIENT_EVIDENCE

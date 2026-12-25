@@ -120,11 +120,11 @@ def test_run_budget_blocks_the_next_call_before_provider_dispatch() -> None:
         output_usd_per_million_tokens=Decimal("100"),
     )
     model_gateway, _ = gateway(provider, budget_ledger=InMemoryBudgetLedger())
-    first_request = request().model_copy(update={"run_budget_limit_usd": 0.039})
+    first_request = request().model_copy(update={"run_budget_limit_usd": 0.6})
 
     first = model_gateway.execute(first_request)
     second_request = request(terms=["integration", "authentication"]).model_copy(
-        update={"activity_id": "name-second-category", "run_budget_limit_usd": 0.039}
+        update={"activity_id": "name-second-category", "run_budget_limit_usd": 0.6}
     )
     with pytest.raises(ModelBudgetExceeded) as blocked:
         model_gateway.execute(second_request)

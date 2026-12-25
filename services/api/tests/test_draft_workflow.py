@@ -31,7 +31,6 @@ DATASET_ID = UUID("30000000-0000-4000-8000-000000000003")
 CATEGORY_ID = UUID("40000000-0000-4000-8000-000000000004")
 TICKET_ID = UUID("50000000-0000-4000-8000-000000000005")
 RUN_ID = UUID("60000000-0000-4000-8000-000000000006")
-MODEL_CALL_ID = UUID("70000000-0000-4000-8000-000000000007")
 ANSWER = "Rotate the signing secret from the webhook settings page."
 
 
@@ -111,7 +110,7 @@ class AnswerSeekingGenerator:
             output=self.fallback
             if found is None
             else output(draft=ANSWER, evidence_id=found, decision="draft_ready"),
-            model_call_id=MODEL_CALL_ID,
+            model_call_id=UUID(int=len(active_evidence)),
             request_fingerprint=f"{len(active_evidence):064x}",
             model_configuration_id="deterministic-test-v1",
             prompt_version="1.0.0",
@@ -187,6 +186,8 @@ def test_missing_evidence_widens_the_search_once_and_cites_what_it_finds() -> No
 
     assert generator.evidence_counts == [8, 12]
     assert decision.decision is ModelDecision.DRAFT_READY
+    assert decision.model_call_id == UUID(int=12)
+    assert decision.earlier_model_call_ids == (UUID(int=8),)
     assert decision.draft == ANSWER
     wider_pack = store.packs[decision.evidence_pack_id]
     answer = next(item for item in wider_pack.items if item.redacted_excerpt == ANSWER)
@@ -240,7 +241,7 @@ UNSUPPORTED = {"draft": "We refunded you yesterday.", "evidence_id": "ev_" + "0"
     [
         (output(), RiskFlag.REFUND, ModelDecision.NEEDS_HUMAN_REVIEW),
         (output(risks=(RiskFlag.SECURITY,)), None, ModelDecision.NEEDS_HUMAN_REVIEW),
-        (output(decision="needs_human_review"), None, ModelDecision.INSUFFICIENT_EVIDENCE),
+        (output(decision="needs_human_review"), None, ModelDecision.NEEDS_HUMAN_REVIEW),
         (
             output(**UNSUPPORTED, decision="draft_ready"),
             None,

@@ -557,10 +557,17 @@ def _cosine(left: Mapping[str, float], right: Mapping[str, float]) -> float:
 
 def _claim_support(claim: str, evidence: list[str]) -> float:
     claim_terms = set(_tokens(claim))
-    if not claim_terms:
-        return 1.0
+    # A number or a word outside a-z must be in the evidence exactly. _tokens can't see either.
+    if not claim_terms or _exact_terms(claim) - _exact_terms(" ".join(evidence)):
+        return 0.0
     evidence_terms = set(_tokens(" ".join(evidence)))
     return round(len(claim_terms & evidence_terms) / len(claim_terms), 4)
+
+
+def _exact_terms(value: str) -> set[str]:
+    numbers = re.findall(r"(?<![\w.])-?\.?\d+(?:[.,:]\d+)*", value)
+    words = re.findall(r"[^\W\d_]+", value.casefold())
+    return {*numbers, *(word for word in words if not word.isascii())}
 
 
 def _tokens(value: str) -> tuple[str, ...]:

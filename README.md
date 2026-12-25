@@ -229,9 +229,25 @@ The first attempt reads up to 8 evidence items. If that isn't enough to draft fr
 once more with up to 20. Risky categories, unsupported drafts, and low scores go straight to a person
 and are never retried. LangSmith tracing is forced off so ticket text can't be uploaded.
 
-The default provider is a deterministic stand-in that always abstains, so this repository makes no
-language-model calls and the live site doesn't write replies.
+The default provider is a deterministic stand-in that always abstains, so nothing here calls a language
+model until you switch one on, and the live site doesn't write replies.
 [ADR-0038](docs/adr/0038-langgraph-draft-workflow.md) records the limits.
+
+### Try it with Claude
+
+For local use, the gateway can draft with Claude Opus 5.6 through
+[LangChain](https://docs.langchain.com/oss/python/integrations/chat/anthropic). Put these in the
+git-ignored `.env` and start the stack again:
+
+```dotenv
+RESOLVELAB_MODEL_PROVIDER=anthropic
+RESOLVELAB_ANTHROPIC_API_KEY=
+```
+
+Use invented tickets only, because their text goes to Anthropic. It also spends money on your Anthropic
+account, roughly $0.03 a draft by estimate. The gateway stops at
+$0.50 per call, $1 per run, and $5 per workspace per day. The API refuses this setting outside local
+development. [ADR-0039](docs/adr/0039-claude-through-langchain.md) has the prices and the reasons.
 
 ## Security, privacy, and failure boundaries
 
@@ -289,7 +305,7 @@ language-model calls and the live site doesn't write replies.
   usage commit once; exhausted retries create an identifier-only dead-letter record and set the run to
   `failed` or `completed_with_warnings`. Provider dispatch now reserves a conservative maximum cost
   atomically before work starts, enforcing run ceilings and workspace daily quotas across workers.
-  Settled costs reconcile with one persisted model call, while the public zero-cost sample is cached
+  Successful calls reconcile with one persisted model call and failed paid calls stay in the ledger, while the public zero-cost sample is cached
   and rate-limited using salted client-identity hashes. Workspace telemetry correlation uses a
   separate environment-scoped salt and never emits the workspace identifier itself.
 - Model inputs use typed per-item and collection bounds and an explicit untrusted-data envelope;

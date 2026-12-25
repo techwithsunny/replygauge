@@ -8,6 +8,7 @@ from typing import Annotated
 from uuid import NAMESPACE_URL, UUID, uuid5
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response, status
+from fastapi.responses import JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from resolvelab_contracts import LaunchEventContract
 from resolvelab_worker.categories import (
@@ -88,7 +89,10 @@ from .ingestion import (
 from .launch_events import LaunchEventRateLimitExceeded, LaunchEventService
 from .model_gateway import (
     DeterministicFakeProvider,
+    ModelBudgetExceeded,
     ModelGateway,
+    ModelGatewayError,
+    ModelProvider,
     PostgresBudgetLedger,
     PostgresGatewayRepository,
 )
@@ -128,6 +132,19 @@ from .workspaces import (
     WorkspaceRepository,
     WorkspaceResponse,
 )
+
+# The most one draft call may reserve, both attempts included. It fits about 40 KB of prompt.
+CLAUDE_CALL_BUDGET_USD = 0.50
+
+
+def _model_provider(settings: Settings) -> ModelProvider:
+    if settings.model_provider == "anthropic" and settings.anthropic_api_key is not None:
+        # Loaded only when chosen, so the default setup never imports a model SDK.
+        from .model_gateway.claude_provider import ClaudeProvider
+
+        return ClaudeProvider(settings.anthropic_api_key)
+    # Recording is for tests. In a running API it would hold every prompt in memory.
+    return DeterministicFakeProvider(record_requests=False)
 
 
 def create_app(
@@ -228,8 +245,7 @@ def create_app(
             ModelGateway(
                 repository=gateway_repository,
                 privacy_service=resolved_privacy_service,
-                # Recording is for tests. In a running API it would hold every prompt in memory.
-                provider=DeterministicFakeProvider(record_requests=False),
+                provider=_model_provider(resolved_settings),
                 budget_ledger=PostgresBudgetLedger(
                     resolved_settings.database_url,
                     telemetry=resolved_telemetry,
@@ -239,6 +255,9 @@ def create_app(
                 telemetry_hash_salt=resolved_settings.telemetry_hash_salt,
             ),
             gateway_repository,
+            budget_limit_usd=(
+                CLAUDE_CALL_BUDGET_USD if resolved_settings.model_provider == "anthropic" else 0
+            ),
         )
     else:
         resolved_draft_generator = draft_generator
@@ -276,6 +295,18 @@ def create_app(
         version="0.1.0",
         lifespan=lifespan,
     )
+
+    @app.exception_handler(ModelGatewayError)
+    async def model_call_failed(_request: Request, error: Exception) -> JSONResponse:
+        if isinstance(error, ModelBudgetExceeded):
+            return JSONResponse(
+                {"detail": "The AI model budget for this work is used up"},
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            )
+        return JSONResponse(
+            {"detail": "The AI model could not draft a reply."},
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+        )
 
     @app.middleware("http")
     async def record_http_request(

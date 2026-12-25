@@ -159,17 +159,18 @@ export default function MethodologyPage() {
             <>
               <p>
                 The public sample uses <code>deterministic-no-model</code>, makes zero external
-                model calls, and reports model cost as measured zero. Local private evaluation uses
-                deterministic, network-free adapters behind a provider-neutral gateway. Those
-                adapters prove contracts and failure behavior; they do not prove production model
-                quality.
+                model calls, and reports model cost as measured zero. By default, local private
+                evaluation uses deterministic, network-free adapters behind a provider-neutral
+                gateway. Those adapters prove contracts and failure behavior; they do not prove
+                production model quality.
               </p>
               <p>
-                OpenAI is the planned first production adapter, but no production provider, model,
-                region, retention terms, API key, or billable plan has been approved or enabled. A
-                future external run must record and disclose provider, model and configuration,
-                prompt version, judge configuration, token usage, cost, latency, and safe refusal or
-                error class. Provider <code>store: false</code> is not described as zero retention.
+                The code includes an adapter for Anthropic&apos;s Claude that runs only in local
+                development, but no production provider, model, region, retention terms, API key, or
+                billable plan has been approved or enabled. A future external run must record and
+                disclose provider, model and configuration, prompt version, judge configuration,
+                token usage, cost, latency, and safe refusal or error class. Provider{" "}
+                <code>store: false</code> is not described as zero retention.
               </p>
               <p>
                 A generation model cannot be the only judge of its own result. When the configured

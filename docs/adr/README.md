@@ -44,6 +44,7 @@ Architecture decision records (ADRs) capture choices that are expensive to rever
 | [0036](0036-email-otp-and-cookie-consent.md)             | Numeric email OTP and explicit cookie consent       | Accepted |
 | [0037](0037-privacy-inbox-auto-reply.md)                 | Forward-first privacy inbox acknowledgement         | Accepted |
 | [0038](0038-langgraph-draft-workflow.md)                 | LangGraph draft workflow with one wider search      | Accepted |
+| [0039](0039-claude-through-langchain.md)                 | Claude through LangChain, for local use only        | Accepted |
 
 ## Record format
 
@@ -191,5 +192,5 @@ There is one historical, time-bounded implementation-sequencing deviation:
 ADR-0032 deliberately supersedes ADR-0002's managed Vercel/Render/Neon/R2/Temporal Cloud targets to
 meet the owner-approved portfolio budget. The dedicated Hostinger topology preserves the private
 service, pgvector, durable-workflow, S3-compatible, and provider-neutral boundaries, but accepts a
-single-host availability tradeoff with mandatory external backups. Local MinIO is a development and
-disposable synthetic-test adapter, not production storage.
+single-host availability tradeoff with mandatory external backups. Local Silo, a
+maintained MinIO fork, is a development and disposable synthetic-test adapter, not production storage.

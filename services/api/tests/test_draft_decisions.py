@@ -20,6 +20,7 @@ from resolvelab_api.evidence import (
     retrieve_evidence,
 )
 from resolvelab_api.main import create_app
+from resolvelab_api.model_gateway import ModelBudgetExceeded, ModelGatewayError
 from resolvelab_api.workspaces import WorkspaceResponse
 from resolvelab_contracts import (
     ConfidenceComponents,
@@ -205,6 +206,55 @@ def test_unsupported_and_missing_evidence_abstain_without_a_draft() -> None:
     assert insufficient_decision.draft is None
 
 
+def test_generator_can_ask_for_a_person_without_writing_a_draft() -> None:
+    pack, _ = evidence_pack()
+    output = supported_output(pack.items[0].evidence_id).model_copy(
+        update={"draft": None, "citations": [], "decision": ModelDecision.NEEDS_HUMAN_REVIEW}
+    )
+
+    decision = decide_draft(
+        dataset_id=DATASET_ID,
+        category_id=CATEGORY_ID,
+        query=query(),
+        evidence_pack=pack,
+        context=context(),
+        generated=generated(output),
+        active_evidence={},
+    )
+
+    assert decision.decision is ModelDecision.NEEDS_HUMAN_REVIEW
+
+
+@pytest.mark.parametrize(
+    "draft",
+    [
+        "Use the documented password reset link within 90 days then confirm the user can sign in.",
+        "Use the documented password reset link within .7 days then confirm the user can sign in.",
+        "Use the documented password reset link then confirm the user can sign in. \u5220\u9664",
+        "\u092a\u093e\u0938\u0935\u0930\u094d\u0921 \u0930\u0940\u0938\u0947\u091f",
+    ],
+)
+def test_changed_numbers_and_unreadable_text_go_to_a_person(draft: str) -> None:
+    pack, selected = evidence_pack()
+    evidence_id = pack.items[0].evidence_id
+    output = supported_output(evidence_id).model_copy(update={"draft": draft})
+
+    decision = decide_draft(
+        dataset_id=DATASET_ID,
+        category_id=CATEGORY_ID,
+        query=query(),
+        evidence_pack=pack,
+        context=context(),
+        generated=generated(output),
+        active_evidence={
+            evidence_id: selected[evidence_id].redacted_content + " It expires in 7 days."
+        },
+    )
+
+    assert decision.decision is ModelDecision.NEEDS_HUMAN_REVIEW
+    assert decision.draft is None
+
+
 class FakeTokenVerifier:
     def verify(self, token: str) -> AuthenticatedSubject:
         if token not in {"owner-a-token", "owner-b-token"}:
@@ -387,3 +437,38 @@ async def test_draft_route_is_scoped_idempotent_and_returns_safe_abstention() ->
     assert first.json()["draft"] is None
     assert len(decisions.decisions) == 1
     assert denied.status_code == 404
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    ("error", "status"),
+    [
+        (ModelBudgetExceeded("synthetic private marker"), 429),
+        (ModelGatewayError("synthetic private marker"), 503),
+    ],
+)
+async def test_model_failure_reaches_the_user_as_a_plain_message(
+    error: ModelGatewayError, status: int
+) -> None:
+    class FailingGenerator(InsufficientDraftGenerator):
+        def generate(self, **_: object) -> GeneratedDraft:  # type: ignore[override]
+            raise error
+
+    app = create_app(
+        token_verifier=FakeTokenVerifier(),
+        workspace_repository=InMemoryWorkspaceRepository(),
+        dataset_repository=ApprovedDatasetRepository(),  # type: ignore[arg-type]
+        evidence_repository=InMemoryEvidenceRepository(),
+        draft_decision_repository=InMemoryDraftDecisionRepository(),
+        draft_generator=FailingGenerator(),
+    )
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        response = await client.post(
+            f"/api/v1/datasets/{DATASET_ID}/draft-decisions/generate",
+            headers={"Authorization": "Bearer owner-a-token"},
+            json={"category_id": str(CATEGORY_ID)},
+        )
+
+    assert response.status_code == status
+    assert response.json()["detail"].startswith("The AI model")
+    assert "synthetic private marker" not in response.text

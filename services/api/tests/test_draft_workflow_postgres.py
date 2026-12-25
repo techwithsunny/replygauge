@@ -170,6 +170,47 @@ def test_new_decisions_can_be_evaluated_and_blank_resolutions_are_not_evidence()
         assert loaded is not None
         assert [item.decision for item in loaded[1]] == [decisions[0]]
 
+        # A second attempt on the same ticket adds its cost and time to the first.
+        earlier_call_id = uuid4()
+        with psycopg.connect(DATABASE_URL) as connection:
+            connection.execute(
+                "SELECT set_config('resolvelab.workspace_id', %s, false)", (str(workspace_id),)
+            )
+            connection.execute(
+                """
+                INSERT INTO application.model_calls
+                SELECT (jsonb_populate_record(mc, %s)).* FROM application.model_calls mc
+                WHERE mc.id = %s
+                """,
+                (
+                    Jsonb(
+                        {
+                            "id": str(earlier_call_id),
+                            "request_fingerprint": "e" * 64,
+                            "cost_usd": 0.25,
+                            "latency_ms": 1_000,
+                        }
+                    ),
+                    decisions[0].model_call_id,
+                ),
+            )
+            connection.execute(
+                """
+                UPDATE application.draft_decisions
+                SET result_json = result_json || %s WHERE id = %s
+                """,
+                (
+                    Jsonb({"earlier_model_call_ids": [str(earlier_call_id)]}),
+                    decisions[0].draft_decision_id,
+                ),
+            )
+        retried = evaluation_repository.load_inputs(
+            workspace_id=workspace_id, dataset_id=dataset_id, generation_id=generation_id
+        )
+        assert retried is not None
+        assert retried[1][0].model_cost_usd == loaded[1][0].model_cost_usd + 0.25
+        assert retried[1][0].model_latency_ms == loaded[1][0].model_latency_ms + 1_000
+
         case = HeldOutCase(
             ticket_id=query_id,
             category_id=category_id,
