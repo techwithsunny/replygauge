@@ -1,4 +1,4 @@
-FROM otel/opentelemetry-collector-contrib:0.159.0
+FROM otel/opentelemetry-collector-contrib:0.167.0
 
 COPY infra/otel-collector/config.production.yaml /etc/otelcol-contrib/config.yaml
 

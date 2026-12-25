@@ -10,9 +10,8 @@ This is a normal standalone software project. It runs from this repository with 
 > cookie choices, and consent-gated aggregate events without user/session identifiers or report
 > content. The
 > [engineering case study](docs/case-study.md) and [portfolio evidence pack](docs/evidence/README.md)
-> link claims to reproducible evidence. The dedicated VPS, private R2 buckets, and Grafana Cloud
-> destination are provisioned, but the application is not yet live; production release gates still
-> apply.
+> link claims to reproducible evidence. The application is live at <https://replygauge.app> on a
+> dedicated VPS with private R2 buckets.
 
 ## Why it exists
 
@@ -50,7 +49,7 @@ The authoritative documents are [`docs/spec.md`](docs/spec.md) and [`docs/roadma
 
 - Docker Desktop or a compatible Docker Engine with Compose v2
 - Git
-- Optional for host-native quality checks: Node.js 24.18.1, pnpm 11.22.0, Python 3.13.14, and uv 0.12.0
+- Optional for host-native quality checks: Node.js 24.24.0, pnpm 11.22.0, Python 3.13.14, and uv 0.12.0
 
 No paid service, cloud account, model API, or private dataset is required.
 

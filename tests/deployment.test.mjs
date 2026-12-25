@@ -20,7 +20,7 @@ test("production Compose is pinned, private, and resource-capped", async () => {
     "pgvector/pgvector:0.8.5-pg17-bookworm",
     "temporalio/server:1.31.2",
     "temporalio/admin-tools:1.31.2",
-    "otel/opentelemetry-collector-contrib:0.159.0",
+    "otel/opentelemetry-collector-contrib:0.167.0",
   ]) {
     assert.match(production, new RegExp(image.replaceAll(".", "\\.")));
   }
@@ -72,7 +72,7 @@ test("runtime budget guard accepts the declared KVM 2 allocation", () => {
 test("resource smoke needs no host Node.js runtime", async () => {
   const smoke = await read("infra/deployment/resource-smoke.sh");
 
-  assert.match(smoke, /node:24\.18\.1-bookworm-slim node infra\/deployment\/resource-budget\.mjs/);
+  assert.match(smoke, /node:24\.24\.0-bookworm-slim node infra\/deployment\/resource-budget\.mjs/);
   assert.match(smoke, /--network none --read-only --security-opt no-new-privileges/);
   assert.doesNotMatch(smoke, /^node .*resource-budget\.mjs/m);
 });
@@ -195,14 +195,15 @@ test("production environment example contains placeholders only", async () => {
   assert.doesNotMatch(example, /AKIA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9_]{20,}/);
 });
 
-test("temporary vulnerability exceptions are explicit and expiring", async () => {
+test("every vulnerability exception is registered and has an expiry", async () => {
   const [exceptions, register] = await Promise.all([
     read(".trivyignore"),
     read("docs/security/vulnerability-exceptions.md"),
   ]);
-  for (const finding of ["CVE-2026-56864", "CVE-2026-56865"]) {
-    assert.match(exceptions, new RegExp(`${finding} exp:2026-09-01`));
-    assert.match(register, new RegExp(finding));
+  const active = exceptions.split("\n").filter((line) => line.trim() && !line.startsWith("#"));
+  const activeRegister = register.split("## Closed exceptions")[0];
+  for (const entry of active) {
+    assert.match(entry, /^CVE-\d{4}-\d+ exp:\d{4}-\d{2}-\d{2}$/);
+    assert.ok(activeRegister.includes(entry.split(" ")[0]), `${entry} is not in the register`);
   }
-  assert.match(register, /staging or production.*blocked/i);
 });

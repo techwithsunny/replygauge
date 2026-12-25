@@ -1,4 +1,6 @@
-FROM python:3.13.14-slim-bookworm AS base
+FROM python:3.13.18-slim-bookworm AS base
+# Security fixes Debian has published since this base image was built.
+RUN apt-get update && apt-get upgrade --yes --no-install-recommends && rm -rf /var/lib/apt/lists/*
 
 COPY --from=ghcr.io/astral-sh/uv:0.12.0 /uv /uvx /bin/
 ENV PYTHONDONTWRITEBYTECODE=1
@@ -16,7 +18,8 @@ COPY fixtures/synthetic/v1/manifest.json fixtures/synthetic/v1/manifest.json
 COPY fixtures/synthetic/v1/tickets.csv fixtures/synthetic/v1/tickets.csv
 COPY fixtures/synthetic/v1/baseline-taxonomy.json fixtures/synthetic/v1/baseline-taxonomy.json
 RUN uv sync --frozen --no-cache --no-dev --no-editable --package resolvelab-api \
-    && rm -f /bin/uv /bin/uvx
+    && rm -f /bin/uv /bin/uvx \
+    && /usr/local/bin/python -m pip uninstall --yes --root-user-action=ignore pip
 
 RUN groupadd --system --gid 1001 resolvelab \
     && useradd --system --uid 1001 --gid resolvelab resolvelab

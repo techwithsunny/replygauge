@@ -1,4 +1,4 @@
-FROM node:24.18.1-bookworm-slim AS base
+FROM node:24.24.0-bookworm-slim AS base
 
 ENV PNPM_HOME=/pnpm
 ENV PATH=$PNPM_HOME:$PATH
@@ -21,7 +21,9 @@ ARG RESOLVELAB_BROWSER_UPLOAD_ORIGIN
 ENV RESOLVELAB_BROWSER_UPLOAD_ORIGIN=$RESOLVELAB_BROWSER_UPLOAD_ORIGIN
 RUN pnpm --filter @resolvelab/web build
 
-FROM node:24.18.1-bookworm-slim AS runner
+FROM node:24.24.0-bookworm-slim AS runner
+# Security fixes Debian has published since this base image was built.
+RUN apt-get update && apt-get upgrade --yes --no-install-recommends && rm -rf /var/lib/apt/lists/*
 ENV HOSTNAME=0.0.0.0
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV NODE_ENV=production

@@ -65,6 +65,9 @@ export function applicationSecurityHeaders(
 
 const nextConfig: NextConfig = {
   output: "standalone",
+  // The repository keeps its own AGENTS.md; stop `next dev` from writing another one.
+  agentRules: false,
+  experimental: { agentUpgrade: false },
   outputFileTracingRoot: path.join(process.cwd(), "../.."),
   poweredByHeader: false,
   reactStrictMode: true,

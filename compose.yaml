@@ -109,7 +109,7 @@ services:
         && mc anonymous set none local/resolvelab-local
 
   otel-collector:
-    image: otel/opentelemetry-collector-contrib:0.159.0
+    image: otel/opentelemetry-collector-contrib:0.167.0
     command: ["--config=/etc/otelcol-contrib/config.yaml"]
     ports:
       - "${RESOLVELAB_OTLP_GRPC_PORT:-4317}:4317"

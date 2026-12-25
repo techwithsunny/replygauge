@@ -21,18 +21,21 @@ catalog:
   "@types/react": 19.2.18
   "@types/react-dom": 19.2.4
   eslint: 9.39.2
-  eslint-config-next: 16.2.12
-  next: 16.2.12
-  better-auth: 1.6.25
+  eslint-config-next: 16.5.3
+  next: 16.5.3
+  better-auth: 1.7.32
   pg: 8.23.0
   react: 19.2.8
   react-dom: 19.2.8
   typescript: 6.0.3
   vitest: 4.1.10
-  wrangler: 4.125.0
+  wrangler: 4.177.0
 
-# Next.js 16.2.12 pins vulnerable exact transitive versions. Remove these scoped
-# overrides when a stable Next.js release depends on PostCSS >=8.5.18 and Sharp >=0.35.0.
+# Next.js pins an exact PostCSS version and a Sharp range. These scoped overrides keep both
+# on patched releases. Recheck them with each Next.js update.
 overrides:
-  next>postcss: 8.5.26
-  next>sharp: 0.35.0
+  next>postcss: 8.5.35
+  next>sharp: 0.35.6
+  # Development tools only. Remove each when its parent package asks for a patched version.
+  brace-expansion@5: 5.1.6
+  vite: 8.4.6

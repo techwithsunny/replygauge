@@ -34,6 +34,9 @@ class JwksTokenVerifier:
         self._jwks_client = PyJWKClient(
             jwks_url,
             cache_keys=True,
+            # Accept a rotated key within a second (the default waits 30), while made-up key IDs
+            # still cannot force a refresh on every request.
+            cooldown_duration=1,
             lifespan=300,
             timeout=5,
         )

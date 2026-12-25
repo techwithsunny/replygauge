@@ -52,7 +52,7 @@ compose config --format json | docker run --rm --interactive \
   --network none --read-only --security-opt no-new-privileges \
   --cpus 0.10 --memory 128m --pids-limit 64 \
   --volume "$root_dir:/workspace:ro" --workdir /workspace \
-  node:24.18.1-bookworm-slim node infra/deployment/resource-budget.mjs
+  node:24.24.0-bookworm-slim node infra/deployment/resource-budget.mjs
 compose up -d postgres object-store
 compose run --rm temporal-database-init
 compose run --rm temporal-schema

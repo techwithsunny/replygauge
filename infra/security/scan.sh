@@ -23,6 +23,7 @@ scan_filesystem() {
     --skip-dirs /workspace/.local \
     --skip-dirs /workspace/artifacts \
     --skip-dirs /workspace/node_modules \
+    --skip-dirs /workspace/.venv \
     /workspace
 }
 
