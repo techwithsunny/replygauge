@@ -69,10 +69,6 @@ stack:
 docker compose up --build
 ```
 
-> **Known problem:** the pinned MinIO images have been taken down from Docker Hub and Quay, so on a
-> machine that hasn't already downloaded them this command stops at local object storage. `pnpm run test`
-> and `pnpm run test:integration` (PostgreSQL and Temporal) don't need it.
-
 The initial image download and builds can take several minutes. Compose applies tracked PostgreSQL
 migrations, waits for Temporal and S3 readiness, starts the API, and then starts the web app. No cloud
 identity service or paid account is used. Uploads require a verified email; production-like delivery
@@ -96,8 +92,8 @@ The remaining email release gate is a successful signup and OTP verification on 
 | API liveness  | <http://localhost:8000/health/live>  | Process-only health                 |
 | API readiness | <http://localhost:8000/health/ready> | Redacted dependency state           |
 | Temporal UI   | <http://localhost:8233>              | Embedded local Temporal service     |
-| Local S3      | <http://localhost:9000>              | MinIO S3 endpoint                   |
-| MinIO console | <http://localhost:9001>              | Local object-store console          |
+| Local S3      | <http://localhost:9000>              | Silo (MinIO fork) S3 endpoint       |
+| Silo console  | <http://localhost:9001>              | Local object-store console          |
 
 Run the reproducible sample evaluation with:
 
@@ -190,7 +186,7 @@ flowchart LR
     Browser -->|"five-minute presigned PUT"| S3
     Web -->|"short-lived JWT"| API["FastAPI service"]
     API --> Postgres[("PostgreSQL + pgvector")]
-    API --> S3["MinIO S3"]
+    API --> S3["Silo S3 (local)"]
     API --> Temporal["Temporal dev server"]
     Temporal --> Worker["Worker process"]
     API -->|"temporary in-process privacy port"| Worker
@@ -208,8 +204,9 @@ deterministic and in-process so it needs no background infrastructure. PostgreSQ
 with pgvector enabled for application state. [ADR-0022](docs/adr/0022-temporal-workflow-boundary.md)
 records the workflow, retry, timeout, heartbeat, cancellation, and recovery boundary.
 
-MinIO is pinned to its final community release and used only by account-free local and disposable
-synthetic tests. Its archived upstream distribution makes it unsuitable for production. Production
+Local object storage is [Silo](https://github.com/pgsty/silo), a community-maintained MinIO fork, pinned
+by digest and used only by account-free local and disposable synthetic tests. The official MinIO images
+are no longer published. Production
 uses private Cloudflare R2 EU-jurisdiction buckets. The application remains behind its S3-compatible
 boundary; [ADR-0034](docs/adr/0034-r2-compatible-presigned-put.md) records the exact-key presigned PUT,
 observed size/type validation, mismatch deletion, CORS, and external staging gates.

@@ -5,7 +5,7 @@
 - PostgreSQL 17 with pgvector, Better Auth's isolated `auth` schema, and ReplyGauge's
   workspace-owned `application` schema;
 - Temporal's official embedded development server and UI;
-- MinIO's S3-compatible server with a private local bucket;
+- Silo (a MinIO fork), an S3-compatible server with a private local bucket;
 - an OpenTelemetry Collector with local debug export only;
 - the web, API, and Temporal worker containers.
 
@@ -23,7 +23,7 @@ defines the authorization and production-role boundaries.
 The test-profile `postgres-e2e-migrate` service prepares a separate `resolvelab_e2e` database with
 the same migrations. Playwright uses only that database and a public, non-production fixture key;
 browser tests therefore cannot overwrite development identities or signing keys. It shares only the
-local private MinIO bucket, uses opaque workspace-scoped object keys, and Compose removes test objects
+local private Silo bucket, uses opaque workspace-scoped object keys, and Compose removes test objects
 with its volumes in CI.
 
 Temporal uses its embedded SQLite persistence locally. The worker registers the identifier-only
@@ -50,7 +50,7 @@ identifiers, and train/validation/test assignments. Mapping invalidation, retent
 deletion remove these derived rows with the parent dataset. The cache never stores raw text and is not
 shared across workspaces.
 
-MinIO is pinned to its final community release and is a local/disposable-test dependency only. It requires no cloud account, external service, or paid licence. Its bucket is explicitly private, and local CORS permits only the normal web origin and the isolated browser-test origin. Presigned browser PUTs expire after five minutes and bind one opaque object key; the API independently enforces observed content type and size and immediately deletes mismatches. Its archived distribution makes it unsuitable for deployment. Production uses private Cloudflare R2 EU-jurisdiction application and backup buckets; [ADR-0034](../docs/adr/0034-r2-compatible-presigned-put.md) records the upload and staging gates, while [ADR-0032](../docs/adr/0032-deployment-and-operations.md) records the budget topology.
+Local object storage is [Silo](https://github.com/pgsty/silo), a community-maintained MinIO fork that replaced the official images after they were withdrawn. It is pinned by digest and is a local/disposable-test dependency only. It requires no cloud account, external service, or paid licence. Its bucket is explicitly private, and local CORS permits only the normal web origin and the isolated browser-test origin. Presigned browser PUTs expire after five minutes and bind one opaque object key; the API independently enforces observed content type and size and immediately deletes mismatches. It is never deployed. Production uses private Cloudflare R2 EU-jurisdiction application and backup buckets; [ADR-0034](../docs/adr/0034-r2-compatible-presigned-put.md) records the upload and staging gates, while [ADR-0032](../docs/adr/0032-deployment-and-operations.md) records the budget topology.
 
 The web server, API, and worker send OTLP/HTTP to the Collector. Its local debug exporter is
 account-free and content-free; an attributes processor deletes common credential, URL, connection,
