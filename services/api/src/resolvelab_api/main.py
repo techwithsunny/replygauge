@@ -36,8 +36,8 @@ from .draft_decisions import (
     DraftGenerator,
     GatewayDraftGenerator,
     PostgresDraftDecisionRepository,
-    decide_draft,
 )
+from .draft_workflow import DraftRun, run_draft_workflow
 from .evaluation import (
     EvaluationRunner,
     InMemorySampleAdmissionStore,
@@ -228,7 +228,8 @@ def create_app(
             ModelGateway(
                 repository=gateway_repository,
                 privacy_service=resolved_privacy_service,
-                provider=DeterministicFakeProvider(),
+                # Recording is for tests. In a running API it would hold every prompt in memory.
+                provider=DeterministicFakeProvider(record_requests=False),
                 budget_ledger=PostgresBudgetLedger(
                     resolved_settings.database_url,
                     telemetry=resolved_telemetry,
@@ -1134,56 +1135,23 @@ def create_app(
         )
         if query is None:
             raise _resource_not_found()
-        try:
-            evidence_pack, selected_sources = retrieve_evidence(
-                dataset_id=dataset_id,
-                category_id=request.category_id,
-                query=query,
-                sources=sources,
-                limit=8,
-            )
-        except ValueError as error:
+        if not sources:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
                 detail="No allowed train evidence is available for this category",
-            ) from error
-        if (
-            resolved_evidence_repository.get_pack(
-                workspace_id=workspace.workspace_id,
-                evidence_pack_id=evidence_pack.evidence_pack_id,
             )
-            is None
-        ):
-            resolved_evidence_repository.save_pack(
+        response = run_draft_workflow(
+            DraftRun(
                 workspace_id=workspace.workspace_id,
-                sources=selected_sources,
-                response=evidence_pack,
+                dataset_id=dataset_id,
+                category_id=request.category_id,
+                policy=context,
+                query=query,
+                sources=sources,
+                evidence_repository=resolved_evidence_repository,
+                generator=resolved_draft_generator,
             )
-        active_evidence = {
-            evidence_id: source.redacted_content for evidence_id, source in selected_sources.items()
-        }
-        generated = resolved_draft_generator.generate(
-            workspace_id=workspace.workspace_id,
-            context=context,
-            query=query,
-            evidence_pack=evidence_pack,
-            active_evidence=active_evidence,
         )
-        response = decide_draft(
-            dataset_id=dataset_id,
-            category_id=request.category_id,
-            query=query,
-            evidence_pack=evidence_pack,
-            context=context,
-            generated=generated,
-            active_evidence=active_evidence,
-        )
-        existing = resolved_draft_decision_repository.get_decision(
-            workspace_id=workspace.workspace_id,
-            draft_decision_id=response.draft_decision_id,
-        )
-        if existing is not None:
-            return existing
         resolved_draft_decision_repository.save_decision(
             workspace_id=workspace.workspace_id,
             response=response,

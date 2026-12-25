@@ -11,7 +11,7 @@ from resolvelab_contracts import ModelOutput, RiskFlag, WorkflowCandidate
 
 
 class StrictGatewayModel(BaseModel):
-    model_config = ConfigDict(extra="forbid", frozen=True)
+    model_config = ConfigDict(extra="forbid", frozen=True, hide_input_in_errors=True)
 
 
 class ModelOperation(StrEnum):

@@ -123,13 +123,18 @@ class DeterministicFakeProvider:
     )
 
     def __init__(
-        self, scripted_outputs: dict[ModelOperation, tuple[str, ...]] | None = None
+        self,
+        scripted_outputs: dict[ModelOperation, tuple[str, ...]] | None = None,
+        *,
+        record_requests: bool = True,
     ) -> None:
+        self._record_requests = record_requests
         self._scripted = {key: list(value) for key, value in (scripted_outputs or {}).items()}
         self.requests: list[ProviderRequest] = []
 
     def generate(self, request: ProviderRequest) -> ProviderResponse:
-        self.requests.append(request)
+        if self._record_requests:
+            self.requests.append(request)
         scripted = self._scripted.get(request.operation, [])
         raw_output = scripted.pop(0) if scripted else _default_fake_output(request)
         return ProviderResponse(

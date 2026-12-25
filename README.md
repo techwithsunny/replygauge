@@ -210,6 +210,28 @@ uses private Cloudflare R2 EU-jurisdiction buckets. The application remains behi
 boundary; [ADR-0034](docs/adr/0034-r2-compatible-presigned-put.md) records the exact-key presigned PUT,
 observed size/type validation, mismatch deletion, CORS, and external staging gates.
 
+## Draft workflow
+
+Private draft decisions run as a [LangGraph](https://docs.langchain.com/oss/python/langgraph/graph-api)
+graph in [`draft_workflow.py`](services/api/src/resolvelab_api/draft_workflow.py):
+
+```mermaid
+flowchart LR
+    Start([Held-out ticket]) --> Retrieve["Retrieve train evidence"]
+    Retrieve --> Draft["Draft through the model gateway"]
+    Draft --> Check["Check citations, risk, and score"]
+    Check -->|"too little evidence, first attempt"| Retrieve
+    Check -->|"anything else"| Done([Draft, human review, or abstain])
+```
+
+The first attempt reads up to 8 evidence items. If that isn't enough to draft from, the graph searches
+once more with up to 20. Risky categories, unsupported drafts, and low scores go straight to a person
+and are never retried. LangSmith tracing is forced off so ticket text can't be uploaded.
+
+The default provider is a deterministic stand-in that always abstains, so this repository makes no
+language-model calls and the live site doesn't write replies.
+[ADR-0038](docs/adr/0038-langgraph-draft-workflow.md) records the limits.
+
 ## Security, privacy, and failure boundaries
 
 - Only synthetic data belongs in the repository, tests, fixtures, screenshots, or logs.

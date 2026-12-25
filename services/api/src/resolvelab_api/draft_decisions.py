@@ -55,7 +55,7 @@ MANDATORY_REVIEW_RISKS = frozenset(
 
 
 class StrictDraftModel(BaseModel):
-    model_config = ConfigDict(extra="forbid", frozen=True)
+    model_config = ConfigDict(extra="forbid", frozen=True, hide_input_in_errors=True)
 
 
 class DraftDecisionRequest(StrictDraftModel):
@@ -187,10 +187,6 @@ class DraftDecisionRepository(Protocol):
         self, *, workspace_id: UUID, dataset_id: UUID, category_id: UUID
     ) -> DraftPolicyContext | None: ...
 
-    def get_decision(
-        self, *, workspace_id: UUID, draft_decision_id: UUID
-    ) -> DraftDecisionResponse | None: ...
-
     def save_decision(self, *, workspace_id: UUID, response: DraftDecisionResponse) -> None: ...
 
     def close(self) -> None: ...
@@ -253,24 +249,8 @@ class PostgresDraftDecisionRepository:
             risk_flags=tuple(RiskFlag(item) for item in row["risk_flags"]),
         )
 
-    def get_decision(
-        self, *, workspace_id: UUID, draft_decision_id: UUID
-    ) -> DraftDecisionResponse | None:
-        self._ensure_open()
-        with self._pool.connection() as connection, connection.transaction():
-            self._set_workspace_context(connection, workspace_id)
-            row = connection.execute(
-                """
-                SELECT dd.result_json
-                FROM application.draft_decisions dd
-                JOIN application.datasets d ON d.id = dd.dataset_id
-                WHERE dd.workspace_id = %s AND dd.id = %s AND d.deleted_at IS NULL
-                """,
-                (workspace_id, draft_decision_id),
-            ).fetchone()
-        return None if row is None else DraftDecisionResponse.model_validate(row["result_json"])
-
     def save_decision(self, *, workspace_id: UUID, response: DraftDecisionResponse) -> None:
+        """Save the decision, or mark a repeated one as latest. Evaluation scores the latest."""
         self._ensure_open()
         with self._pool.connection() as connection, connection.transaction():
             self._set_workspace_context(connection, workspace_id)
@@ -281,7 +261,7 @@ class PostgresDraftDecisionRepository:
                   model_call_id, decision_policy_version, decision, result_json
                 )
                 VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-                ON CONFLICT (id) DO NOTHING
+                ON CONFLICT (id) DO UPDATE SET created_at = EXCLUDED.created_at
                 """,
                 (
                     response.draft_decision_id,

@@ -58,7 +58,7 @@ class StrictContract(BaseModel):
 
     # Enums intentionally accept their JSON string values. Primitive numeric
     # and boolean fields opt into strict validation individually.
-    model_config = ConfigDict(extra="forbid", frozen=True)
+    model_config = ConfigDict(extra="forbid", frozen=True, hide_input_in_errors=True)
 
 
 class DatasetSourceType(StrEnum):

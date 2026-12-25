@@ -53,7 +53,7 @@ _STOP_WORDS = frozenset(
 
 
 class StrictEvidenceModel(BaseModel):
-    model_config = ConfigDict(extra="forbid", frozen=True)
+    model_config = ConfigDict(extra="forbid", frozen=True, hide_input_in_errors=True)
 
 
 @dataclass(frozen=True, slots=True)
@@ -234,9 +234,10 @@ class PostgresEvidenceRepository:
         sources: dict[tuple[str, str, str], EvidenceSource] = {}
         for row in source_rows:
             ticket_source_hash = hashlib.sha256(str(row["id"]).encode()).hexdigest()
-            resolution = row["resolution_text"] or row["agent_reply"]
-            if resolution:
-                content = _bounded_text(str(resolution))
+            content = _bounded_text(str(row["resolution_text"] or "")) or _bounded_text(
+                str(row["agent_reply"] or "")
+            )
+            if content:
                 sources[("redacted_ticket", ticket_source_hash, content)] = EvidenceSource(
                     source_type="redacted_ticket",
                     source_id_hash=ticket_source_hash,

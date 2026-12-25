@@ -305,7 +305,6 @@ class InMemoryEvidenceRepository:
 class InMemoryDraftDecisionRepository:
     def __init__(self) -> None:
         self.decisions: dict[UUID, DraftDecisionResponse] = {}
-        self.save_count = 0
 
     def load_policy_context(
         self, *, workspace_id: UUID, dataset_id: UUID, category_id: UUID
@@ -314,15 +313,9 @@ class InMemoryDraftDecisionRepository:
             return None
         return context()
 
-    def get_decision(
-        self, *, workspace_id: UUID, draft_decision_id: UUID
-    ) -> DraftDecisionResponse | None:
-        return self.decisions.get(draft_decision_id) if workspace_id == WORKSPACE_A else None
-
     def save_decision(self, *, workspace_id: UUID, response: DraftDecisionResponse) -> None:
         assert workspace_id == WORKSPACE_A
         self.decisions.setdefault(response.draft_decision_id, response)
-        self.save_count += 1
 
     def close(self) -> None:
         pass
@@ -392,5 +385,5 @@ async def test_draft_route_is_scoped_idempotent_and_returns_safe_abstention() ->
     assert repeated.json() == first.json()
     assert first.json()["decision"] == "insufficient_evidence"
     assert first.json()["draft"] is None
-    assert decisions.save_count == 1
+    assert len(decisions.decisions) == 1
     assert denied.status_code == 404

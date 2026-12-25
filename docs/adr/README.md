@@ -43,6 +43,7 @@ Architecture decision records (ADRs) capture choices that are expensive to rever
 | [0035](0035-replygauge-product-identity.md)              | ReplyGauge public identity and technical namespace  | Accepted |
 | [0036](0036-email-otp-and-cookie-consent.md)             | Numeric email OTP and explicit cookie consent       | Accepted |
 | [0037](0037-privacy-inbox-auto-reply.md)                 | Forward-first privacy inbox acknowledgement         | Accepted |
+| [0038](0038-langgraph-draft-workflow.md)                 | LangGraph draft workflow with one wider search      | Accepted |
 
 ## Record format
 
