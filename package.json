@@ -35,6 +35,6 @@
     "typecheck": "pnpm --recursive --if-present run typecheck && uv run --locked mypy fixtures/synthetic packages/contracts/python/src services/api/src services/worker/src"
   },
   "devDependencies": {
-    "prettier": "3.9.6"
+    "prettier": "3.10.3"
   }
 }
