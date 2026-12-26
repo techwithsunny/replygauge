@@ -371,15 +371,19 @@ class PostgresHeldOutEvaluationRepository:
                 SELECT t.id, t.discovered_category_id, t.historical_category,
                        coalesce(c.historical_labels_json->0->>'label', c.name) AS predicted_label,
                        coalesce(t.resolution_text, t.agent_reply) AS reference_resolution,
-                       dd.result_json AS decision_json, mc.cost_usd, mc.latency_ms
+                       dd.result_json AS decision_json, mc.latency_ms,
+                       coalesce(mc.cost_usd, 0) + coalesce(failed.cost_usd, 0) AS cost_usd
                 FROM application.tickets t
                 JOIN application.categories c ON c.id = t.discovered_category_id
                 LEFT JOIN LATERAL (
-                  SELECT result_json, model_call_id
-                  FROM application.draft_decisions
-                  WHERE workspace_id = t.workspace_id AND dataset_id = t.dataset_id
-                    AND category_id = t.discovered_category_id AND ticket_id = t.id
-                  ORDER BY created_at DESC, id DESC
+                  -- Only decisions made with the workflow being evaluated.
+                  SELECT made.result_json, made.model_call_id
+                  FROM application.draft_decisions made
+                  JOIN application.model_calls call ON call.id = made.model_call_id
+                  WHERE made.workspace_id = t.workspace_id AND made.dataset_id = t.dataset_id
+                    AND made.category_id = t.discovered_category_id AND made.ticket_id = t.id
+                    AND call.run_id = %s
+                  ORDER BY made.created_at DESC, made.id DESC
                   LIMIT 1
                 ) dd ON true
                 LEFT JOIN LATERAL (
@@ -390,10 +394,26 @@ class PostgresHeldOutEvaluationRepository:
                     OR dd.result_json->'earlier_model_call_ids' ? id::text
                   )
                 ) mc ON true
+                LEFT JOIN LATERAL (
+                  -- Every other paid call for this ticket: failed, rejected, or replaced.
+                  SELECT sum(paid.actual_cost_usd) AS cost_usd
+                  FROM application.budget_reservations paid
+                  WHERE paid.workspace_id = t.workspace_id AND paid.ticket_id = t.id
+                    AND paid.run_id = %s AND paid.status = 'settled'
+                    AND NOT EXISTS (
+                      SELECT 1 FROM application.model_calls stored
+                      WHERE stored.workspace_id = paid.workspace_id
+                        AND stored.request_fingerprint = paid.request_fingerprint
+                        AND (
+                          stored.id = dd.model_call_id
+                          OR dd.result_json->'earlier_model_call_ids' ? stored.id::text
+                        )
+                    )
+                ) failed ON true
                 WHERE t.workspace_id = %s AND t.dataset_id = %s AND t.split = 'test'
                 ORDER BY t.id
                 """,
-                (workspace_id, dataset_id),
+                (generation_id, generation_id, workspace_id, dataset_id),
             ).fetchall()
         context = EvaluationContext(
             dataset_id=dataset_id,
@@ -423,7 +443,7 @@ class PostgresHeldOutEvaluationRepository:
                     if row["decision_json"] is None
                     else DraftDecisionResponse.model_validate(row["decision_json"])
                 ),
-                model_cost_usd=0.0 if row["cost_usd"] is None else float(row["cost_usd"]),
+                model_cost_usd=float(row["cost_usd"]),
                 model_latency_ms=0 if row["latency_ms"] is None else int(row["latency_ms"]),
             )
             for row in rows
@@ -554,6 +574,7 @@ def evaluate_held_out(
         {
             "cases": [
                 {
+                    "cost_usd": item.case.model_cost_usd,
                     "decision_id": (
                         None if item.decision is None else str(item.decision.draft_decision_id)
                     ),

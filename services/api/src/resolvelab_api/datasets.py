@@ -103,6 +103,8 @@ class DatasetRepository(Protocol):
         self, *, workspace_id: UUID, dataset_id: UUID, failure_code: str
     ) -> bool: ...
 
+    def request_deletion(self, *, workspace_id: UUID, dataset_id: UUID) -> None: ...
+
     def delete_dataset(
         self, *, workspace_id: UUID, dataset_id: UUID, actor_user_id: str
     ) -> DatasetDeletionRecord | None: ...
@@ -438,6 +440,12 @@ class PostgresDatasetRepository:
             )
             if updated.rowcount != 1:
                 return False
+            # The new scan moves the deadline, so answers to the old text can't stay.
+            connection.execute(
+                "UPDATE application.model_calls SET result_json = NULL "
+                "WHERE workspace_id = %s AND dataset_id = %s",
+                (workspace_id, dataset_id),
+            )
             connection.execute(
                 "DELETE FROM application.category_analyses "
                 "WHERE workspace_id = %s AND dataset_id = %s",
@@ -636,6 +644,11 @@ class PostgresDatasetRepository:
         self._ensure_open()
         with self._pool.connection() as connection, connection.transaction():
             self._set_workspace_context(connection, workspace_id)
+            # Locked first, so a scan or analysis still being saved ends, then is deleted too.
+            connection.execute(
+                "SELECT 1 FROM application.datasets WHERE workspace_id = %s AND id = %s FOR UPDATE",
+                (workspace_id, dataset_id),
+            )
             connection.execute(
                 "DELETE FROM application.category_analyses "
                 "WHERE workspace_id = %s AND dataset_id = %s",
@@ -662,12 +675,33 @@ class PostgresDatasetRepository:
             )
         return result.rowcount == 1
 
+    def request_deletion(self, *, workspace_id: UUID, dataset_id: UUID) -> None:
+        """Object storage is down. Make everything due now, so the retention sweeper finishes it."""
+        self._ensure_open()
+        with self._pool.connection() as connection, connection.transaction():
+            self._set_workspace_context(connection, workspace_id)
+            connection.execute(
+                """
+                UPDATE application.datasets
+                SET deletion_requested_at = COALESCE(deletion_requested_at, now()),
+                    raw_delete_due_at = LEAST(raw_delete_due_at, now()),
+                    retention_delete_due_at = LEAST(retention_delete_due_at, now())
+                WHERE workspace_id = %s AND id = %s AND deleted_at IS NULL
+                """,
+                (workspace_id, dataset_id),
+            )
+
     def delete_dataset(
         self, *, workspace_id: UUID, dataset_id: UUID, actor_user_id: str
     ) -> DatasetDeletionRecord | None:
         self._ensure_open()
         with self._pool.connection() as connection, connection.transaction():
             self._set_workspace_context(connection, workspace_id)
+            # Locked first, so a scan or analysis still being saved ends, then is deleted too.
+            connection.execute(
+                "SELECT 1 FROM application.datasets WHERE workspace_id = %s AND id = %s FOR UPDATE",
+                (workspace_id, dataset_id),
+            )
             connection.execute(
                 "DELETE FROM application.category_analyses "
                 "WHERE workspace_id = %s AND dataset_id = %s",
@@ -702,6 +736,9 @@ class PostgresDatasetRepository:
                     privacy_approved_by = NULL,
                     privacy_approved_dataset_hash = NULL,
                     privacy_approved_mapping_hash = NULL,
+                    ai_consent_version = NULL,
+                    ai_consent_at = NULL,
+                    ai_consent_by = NULL,
                     deletion_last_error_code = NULL
                 WHERE workspace_id = %s AND id = %s AND deleted_at IS NULL
                 RETURNING deletion_completed_at

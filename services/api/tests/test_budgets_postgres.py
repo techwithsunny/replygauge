@@ -72,7 +72,8 @@ def _seed_run() -> tuple[str, UUID, UUID, UUID]:
 def test_gateway_cost_reconciles_and_duplicate_request_is_not_charged_twice() -> None:
     user_id, workspace_id, _, run_id = _seed_run()
     repository = PostgresGatewayRepository(DATABASE_URL)
-    ledger = PostgresBudgetLedger(DATABASE_URL)
+    # High, because every run of this suite adds to the same day.
+    ledger = PostgresBudgetLedger(DATABASE_URL, site_daily_limit_usd=Decimal(100))
     provider = DeterministicFakeProvider()
     provider.configuration = ProviderConfiguration(
         provider="metered_integration_fake",
@@ -80,6 +81,7 @@ def test_gateway_cost_reconciles_and_duplicate_request_is_not_charged_twice() ->
         configuration_id="wp53-pricing-v1",
         input_usd_per_million_tokens=Decimal("2.00"),
         output_usd_per_million_tokens=Decimal("8.00"),
+        local=True,
     )
     gateway = ModelGateway(
         repository=repository,
@@ -139,7 +141,8 @@ def test_gateway_cost_reconciles_and_duplicate_request_is_not_charged_twice() ->
 @pytest.mark.integration
 def test_postgres_ledger_blocks_run_budget_before_a_second_dispatch() -> None:
     user_id, workspace_id, _, run_id = _seed_run()
-    ledger = PostgresBudgetLedger(DATABASE_URL)
+    # High, because every run of this suite adds to the same day.
+    ledger = PostgresBudgetLedger(DATABASE_URL, site_daily_limit_usd=Decimal(1_000))
     first_fingerprint = hashlib.sha256(b"wp53-first-reservation").hexdigest()
     second_fingerprint = hashlib.sha256(b"wp53-second-reservation").hexdigest()
     try:

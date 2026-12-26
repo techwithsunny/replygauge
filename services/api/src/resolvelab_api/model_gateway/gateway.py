@@ -6,13 +6,15 @@ import hashlib
 import json
 import re
 import time
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FutureTimeoutError
 from dataclasses import dataclass, field, replace
+from datetime import datetime
 from decimal import ROUND_HALF_UP, Decimal
 from importlib import resources
 from typing import Any, Protocol, cast
-from uuid import NAMESPACE_URL, uuid5
+from uuid import NAMESPACE_URL, UUID, uuid5
 
 from pydantic import BaseModel, ValidationError
 from resolvelab_contracts import (
@@ -72,6 +74,10 @@ class ModelProviderRejected(ModelGatewayError):
     """The provider refused the HTTP request, so it was not billed."""
 
 
+class ModelConsentMissing(ModelGatewayError):
+    """Nobody agreed to send this dataset outside the app, or the agreement was withdrawn."""
+
+
 class ModelRefused(ModelGatewayError):
     """The model declined to answer. Asking again would only pay for another refusal."""
 
@@ -115,6 +121,8 @@ class ProviderConfiguration:
     configuration_id: str
     input_usd_per_million_tokens: Decimal
     output_usd_per_million_tokens: Decimal
+    # True only for a provider that sends nothing outside the app. Anything else needs consent.
+    local: bool = False
 
 
 class ModelProvider(Protocol):
@@ -132,6 +140,7 @@ class DeterministicFakeProvider:
         configuration_id="deterministic-fake-v1",
         input_usd_per_million_tokens=Decimal("0"),
         output_usd_per_million_tokens=Decimal("0"),
+        local=True,
     )
 
     def __init__(
@@ -166,6 +175,7 @@ class ModelGateway:
         provider: ModelProvider,
         registry: PromptRegistry | None = None,
         budget_ledger: BudgetLedger | None = None,
+        has_consent: Callable[[UUID, UUID, datetime], bool] | None = None,
         telemetry: Telemetry | None = None,
         telemetry_hash_salt: str = "resolvelab-local-telemetry-salt",
     ) -> None:
@@ -174,6 +184,7 @@ class ModelGateway:
         self._provider = provider
         self._registry = registry or PromptRegistry.load()
         self._budget_ledger = budget_ledger or NoopBudgetLedger()
+        self._has_consent = has_consent
         self._telemetry = telemetry or inert_telemetry("resolvelab-api")
         self._telemetry_hash_salt = telemetry_hash_salt
 
@@ -205,7 +216,19 @@ class ModelGateway:
             )
             return result
 
+    def _require_consent(self, request: GatewayRequest) -> None:
+        if self._provider.configuration.local:
+            return
+        if (
+            request.dataset_id is None
+            or request.approved_at is None
+            or self._has_consent is None
+            or not self._has_consent(request.workspace_id, request.dataset_id, request.approved_at)
+        ):
+            raise ModelConsentMissing("No current consent to send this dataset to the provider")
+
     def _execute(self, request: GatewayRequest) -> GatewayResult:
+        self._require_consent(request)
         prompt = self._registry.for_operation(request.operation)
         output_type = _output_type(request.operation)
         input_payload = request.input.model_dump(mode="json")
@@ -262,6 +285,11 @@ class ModelGateway:
                 estimated_cost_usd=estimated_max_cost,
                 run_limit_usd=Decimal(str(request.run_budget_limit_usd)),
                 workspace_daily_limit_usd=Decimal(str(request.workspace_daily_quota_usd)),
+                ticket_id=(
+                    request.input.ticket_id
+                    if isinstance(request.input, EvidenceReplyInput)
+                    else None
+                ),
             )
         except BudgetReservationRejected as error:
             raise ModelBudgetExceeded(
@@ -281,6 +309,8 @@ class ModelGateway:
             attempt=1,
         )
         try:
+            # Asked again before each send, because consent can be withdrawn at any time.
+            self._require_consent(request)
             dispatched = 1
             first = self._dispatch(provider_request)
             responses.append(first)
@@ -290,6 +320,7 @@ class ModelGateway:
             )
             attempts = 1
             if output is None:
+                self._require_consent(request)
                 attempts = dispatched = 2
                 second = self._dispatch(
                     replace(
@@ -352,6 +383,7 @@ class ModelGateway:
             workspace_id=request.workspace_id,
             prompt=prompt,
             result=result,
+            dataset_id=request.dataset_id,
         )
         return result
 
@@ -479,6 +511,8 @@ def _budget_rejection_message(error: BudgetReservationRejected) -> str:
         return "Run budget exhausted; partial results remain available"
     if error.code.value == "workspace_daily_quota_exhausted":
         return "Workspace daily quota exhausted; no provider request was sent"
+    if error.code.value == "site_daily_limit_reached":
+        return "Daily model limit for the whole site reached; no provider request was sent"
     if error.code.value == "reservation_in_progress":
         return "An identical model request is already in progress"
     return "Budget accounting state requires operator review"

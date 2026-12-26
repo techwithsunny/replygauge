@@ -45,6 +45,7 @@ Architecture decision records (ADRs) capture choices that are expensive to rever
 | [0037](0037-privacy-inbox-auto-reply.md)                 | Forward-first privacy inbox acknowledgement         | Accepted |
 | [0038](0038-langgraph-draft-workflow.md)                 | LangGraph draft workflow with one wider search      | Accepted |
 | [0039](0039-claude-through-langchain.md)                 | Claude through LangChain, for local use only        | Accepted |
+| [0040](0040-consent-before-claude.md)                    | Consent, deletion, and a site limit before Claude   | Accepted |
 
 ## Record format
 

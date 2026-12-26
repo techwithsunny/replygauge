@@ -3981,6 +3981,97 @@ h2 {
   margin: 6px 0 4px;
 }
 
+.ai-consent {
+  display: grid;
+  gap: 14px;
+  padding: 28px 30px;
+  border-top: 1px solid var(--line-strong);
+  background: var(--review-soft);
+}
+
+.ai-consent h4,
+.ai-consent p,
+.ai-consent ul {
+  max-width: 650px;
+  margin: 0;
+}
+
+.ai-consent p,
+.ai-consent li {
+  font-size: 0.8rem;
+  line-height: 1.55;
+}
+
+.ai-consent ul {
+  display: grid;
+  gap: 8px;
+  padding-left: 18px;
+}
+
+.ai-consent label {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  align-items: start;
+  max-width: 650px;
+  padding: 10px 0;
+  gap: 12px;
+  font-size: 0.86rem;
+  font-weight: 650;
+  line-height: 1.5;
+}
+
+.ai-consent input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.ai-consent .button {
+  justify-self: start;
+}
+
+.ai-consent-list {
+  display: grid;
+  margin-top: 48px;
+  gap: 24px;
+}
+
+.ai-consent-list h2,
+.ai-consent-list h3 {
+  margin: 0;
+}
+
+.ai-consent-list p {
+  max-width: 720px;
+  margin: 0;
+  line-height: 1.6;
+}
+
+.ai-consent-list ul {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.ai-consent-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18px 0;
+  border-top: 1px solid var(--line-strong);
+  gap: 16px;
+}
+
+.ai-consent-list h3 {
+  overflow-wrap: anywhere;
+}
+
+.ai-consent-error {
+  color: var(--danger);
+}
+
 .draft-decision {
   border-top: 1px solid var(--line-strong);
   background: var(--panel);
@@ -6265,6 +6356,7 @@ h2 {
   .category-evidence-section,
   .score-explanation summary,
   .workflow-recommendation > header,
+  .ai-consent,
   .draft-decision-pending,
   .draft-decision > header,
   .draft-copy,

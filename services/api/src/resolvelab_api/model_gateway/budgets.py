@@ -15,11 +15,13 @@ from psycopg.rows import dict_row
 from resolvelab_worker.telemetry import Telemetry, inert_telemetry, workspace_hash
 
 MONEY_QUANTUM = Decimal("0.000001")
+DEFAULT_SITE_DAILY_LIMIT_USD = Decimal(1)
 
 
 class BudgetRejectionCode(StrEnum):
     RUN_BUDGET_EXHAUSTED = "run_budget_exhausted"
     WORKSPACE_DAILY_QUOTA_EXHAUSTED = "workspace_daily_quota_exhausted"
+    SITE_DAILY_LIMIT_REACHED = "site_daily_limit_reached"
     RESERVATION_IN_PROGRESS = "reservation_in_progress"
     ACCOUNTING_MISMATCH = "accounting_mismatch"
 
@@ -65,6 +67,7 @@ class BudgetLedger(Protocol):
         estimated_cost_usd: Decimal,
         run_limit_usd: Decimal,
         workspace_daily_limit_usd: Decimal,
+        ticket_id: UUID | None = None,
     ) -> BudgetReservation: ...
 
     def settle(
@@ -99,8 +102,9 @@ class NoopBudgetLedger:
         estimated_cost_usd: Decimal,
         run_limit_usd: Decimal,
         workspace_daily_limit_usd: Decimal,
+        ticket_id: UUID | None = None,
     ) -> BudgetReservation:
-        del run_limit_usd, workspace_daily_limit_usd
+        del run_limit_usd, workspace_daily_limit_usd, ticket_id
         return BudgetReservation(
             reservation_id=_reservation_id(workspace_id, request_fingerprint),
             workspace_id=workspace_id,
@@ -154,7 +158,9 @@ class InMemoryBudgetLedger:
         estimated_cost_usd: Decimal,
         run_limit_usd: Decimal,
         workspace_daily_limit_usd: Decimal,
+        ticket_id: UUID | None = None,
     ) -> BudgetReservation:
+        del ticket_id
         estimate = _money(estimated_cost_usd)
         with self._lock:
             key = (workspace_id, request_fingerprint)
@@ -204,7 +210,7 @@ class InMemoryBudgetLedger:
             entry.status = "settled"
             entry.actual_cost_usd = actual
             return BudgetTotals(
-                run_cost_usd=self._run_total(reservation.run_id),
+                run_cost_usd=self._run_spent(reservation.run_id),
                 workspace_daily_cost_usd=self._workspace_total(reservation.workspace_id),
             )
 
@@ -252,6 +258,15 @@ class InMemoryBudgetLedger:
             )
         )
 
+    def _run_spent(self, run_id: UUID) -> Decimal:
+        return _money(
+            sum(
+                entry.actual_cost_usd
+                for entry in self._entries.values()
+                if entry.reservation.run_id == run_id and entry.actual_cost_usd is not None
+            )
+        )
+
     def _workspace_total(self, workspace_id: UUID) -> Decimal:
         return _money(
             sum(
@@ -270,16 +285,19 @@ class InMemoryBudgetLedger:
 
 
 class PostgresBudgetLedger:
-    """Serialise reservations by workspace so parallel workers cannot overspend."""
+    """Serialise reservations by workspace, and by day for the whole site, so parallel workers
+    cannot overspend."""
 
     def __init__(
         self,
         database_url: str,
         *,
+        site_daily_limit_usd: Decimal = DEFAULT_SITE_DAILY_LIMIT_USD,
         telemetry: Telemetry | None = None,
         telemetry_hash_salt: str = "resolvelab-local-telemetry-salt",
     ) -> None:
         self._database_url = database_url
+        self._site_daily_limit_usd = Decimal(site_daily_limit_usd)
         self._telemetry = telemetry or inert_telemetry("resolvelab-api")
         self._telemetry_hash_salt = telemetry_hash_salt
 
@@ -292,6 +310,7 @@ class PostgresBudgetLedger:
         estimated_cost_usd: Decimal,
         run_limit_usd: Decimal,
         workspace_daily_limit_usd: Decimal,
+        ticket_id: UUID | None = None,
     ) -> BudgetReservation:
         with self._telemetry.measured_span(
             "db.budget.reserve",
@@ -311,6 +330,7 @@ class PostgresBudgetLedger:
                 estimated_cost_usd=estimated_cost_usd,
                 run_limit_usd=run_limit_usd,
                 workspace_daily_limit_usd=workspace_daily_limit_usd,
+                ticket_id=ticket_id,
             )
 
     def _reserve(
@@ -322,6 +342,7 @@ class PostgresBudgetLedger:
         estimated_cost_usd: Decimal,
         run_limit_usd: Decimal,
         workspace_daily_limit_usd: Decimal,
+        ticket_id: UUID | None = None,
     ) -> BudgetReservation:
         estimate = _money(estimated_cost_usd)
         with connect(self._database_url, row_factory=dict_row) as connection:
@@ -397,12 +418,13 @@ class PostgresBudgetLedger:
             connection.execute(
                 """
                 INSERT INTO application.budget_reservations (
-                  id, workspace_id, run_id, request_fingerprint,
+                  id, workspace_id, run_id, request_fingerprint, ticket_id,
                   reserved_cost_usd, actual_cost_usd, status, settled_at
                 )
-                VALUES (%s, %s, %s, %s, %s, NULL, 'reserved', NULL)
+                VALUES (%s, %s, %s, %s, %s, %s, NULL, 'reserved', NULL)
                 ON CONFLICT (workspace_id, request_fingerprint) DO UPDATE
                 SET run_id = EXCLUDED.run_id,
+                    ticket_id = EXCLUDED.ticket_id,
                     reserved_cost_usd = EXCLUDED.reserved_cost_usd,
                     actual_cost_usd = NULL,
                     status = 'reserved',
@@ -415,9 +437,11 @@ class PostgresBudgetLedger:
                     workspace_id,
                     run_id,
                     request_fingerprint,
+                    ticket_id,
                     estimate,
                 ),
             )
+            self._commit_site_day(connection, estimate)
         return reservation
 
     def settle(self, *, reservation: BudgetReservation, actual_cost_usd: Decimal) -> BudgetTotals:
@@ -427,14 +451,16 @@ class PostgresBudgetLedger:
         with connect(self._database_url, row_factory=dict_row) as connection:
             self._set_workspace_context(connection, reservation.workspace_id)
             self._lock_workspace(connection, reservation.workspace_id)
-            connection.execute(
+            closed = connection.execute(
                 """
                 UPDATE application.budget_reservations
                 SET status = 'settled', actual_cost_usd = %s, settled_at = now()
                 WHERE id = %s AND workspace_id = %s AND status = 'reserved'
+                RETURNING reserved_cost_usd, (created_at AT TIME ZONE 'UTC')::date AS day
                 """,
                 (actual, reservation.reservation_id, reservation.workspace_id),
-            )
+            ).fetchone()
+            self._correct_site_day(connection, closed, actual)
             totals = self._totals(connection, reservation.workspace_id, reservation.run_id)
             connection.execute(
                 """
@@ -451,23 +477,26 @@ class PostgresBudgetLedger:
         with connect(self._database_url, row_factory=dict_row) as connection:
             self._set_workspace_context(connection, reservation.workspace_id)
             if spent == 0:
-                connection.execute(
+                closed = connection.execute(
                     """
                     UPDATE application.budget_reservations
                     SET status = 'released', settled_at = now()
                     WHERE id = %s AND workspace_id = %s AND status = 'reserved'
+                    RETURNING reserved_cost_usd, (created_at AT TIME ZONE 'UTC')::date AS day
                     """,
                     (reservation.reservation_id, reservation.workspace_id),
-                )
+                ).fetchone()
+                self._correct_site_day(connection, closed, spent)
                 return
             self._lock_workspace(connection, reservation.workspace_id)
             failure = _failed_reservation(reservation)
-            connection.execute(
+            closed = connection.execute(
                 """
                 UPDATE application.budget_reservations
                 SET id = %s, request_fingerprint = %s, status = 'settled',
                     actual_cost_usd = %s, settled_at = now()
                 WHERE id = %s AND workspace_id = %s AND status = 'reserved'
+                RETURNING reserved_cost_usd, (created_at AT TIME ZONE 'UTC')::date AS day
                 """,
                 (
                     failure.reservation_id,
@@ -476,7 +505,8 @@ class PostgresBudgetLedger:
                     reservation.reservation_id,
                     reservation.workspace_id,
                 ),
-            )
+            ).fetchone()
+            self._correct_site_day(connection, closed, spent)
             totals = self._totals(connection, reservation.workspace_id, reservation.run_id)
             connection.execute(
                 """
@@ -498,14 +528,16 @@ class PostgresBudgetLedger:
         with connect(self._database_url, row_factory=dict_row) as connection:
             self._set_workspace_context(connection, workspace_id)
             self._lock_workspace(connection, workspace_id)
-            connection.execute(
+            closed = connection.execute(
                 """
                 UPDATE application.budget_reservations
                 SET status = 'settled', actual_cost_usd = %s, settled_at = now()
                 WHERE workspace_id = %s AND request_fingerprint = %s AND status = 'reserved'
+                RETURNING reserved_cost_usd, (created_at AT TIME ZONE 'UTC')::date AS day
                 """,
                 (_money(actual_cost_usd), workspace_id, request_fingerprint),
-            )
+            ).fetchone()
+            self._correct_site_day(connection, closed, _money(actual_cost_usd))
             totals = self._totals(connection, workspace_id, run_id)
             connection.execute(
                 """
@@ -515,6 +547,39 @@ class PostgresBudgetLedger:
                 """,
                 (totals.run_cost_usd, workspace_id, run_id),
             )
+
+    def _commit_site_day(self, connection: Any, estimate: Decimal) -> None:
+        """Add to today's total for every workspace together, or refuse and roll back."""
+        if estimate == 0:
+            return
+        # The row lock taken here lasts until commit, so parallel calls are added one at a time.
+        row = connection.execute(
+            """
+            INSERT INTO application.model_spend_days AS site (day, committed_usd)
+            VALUES ((now() AT TIME ZONE 'UTC')::date, %s)
+            ON CONFLICT (day) DO UPDATE
+            SET committed_usd = site.committed_usd + EXCLUDED.committed_usd
+            RETURNING committed_usd
+            """,
+            (estimate,),
+        ).fetchone()
+        if row["committed_usd"] > self._site_daily_limit_usd:
+            raise BudgetReservationRejected(
+                BudgetRejectionCode.SITE_DAILY_LIMIT_REACHED,
+                limit_usd=self._site_daily_limit_usd,
+                used_or_reserved_usd=row["committed_usd"] - estimate,
+            )
+
+    @staticmethod
+    def _correct_site_day(connection: Any, closed: Any, spent: Decimal) -> None:
+        """Replace a closed reservation's estimate with what it cost, on the day it was made."""
+        if closed is None or closed["reserved_cost_usd"] == spent:
+            return
+        connection.execute(
+            "UPDATE application.model_spend_days SET committed_usd = committed_usd + %s "
+            "WHERE day = %s",
+            (spent - closed["reserved_cost_usd"], closed["day"]),
+        )
 
     @staticmethod
     def _set_workspace_context(connection: Any, workspace_id: UUID) -> None:
@@ -560,6 +625,19 @@ class PostgresBudgetLedger:
         return _money(row["total"])
 
     @staticmethod
+    def _run_spent(connection: Any, workspace_id: UUID, run_id: UUID) -> Decimal:
+        """What the run has cost. Calls still open are left out: they aren't spent yet."""
+        row = connection.execute(
+            """
+            SELECT coalesce(sum(actual_cost_usd), 0) AS total
+            FROM application.budget_reservations
+            WHERE workspace_id = %s AND run_id = %s AND status = 'settled'
+            """,
+            (workspace_id, run_id),
+        ).fetchone()
+        return _money(row["total"])
+
+    @staticmethod
     def _workspace_daily_total(connection: Any, workspace_id: UUID) -> Decimal:
         row = connection.execute(
             """
@@ -577,7 +655,7 @@ class PostgresBudgetLedger:
 
     def _totals(self, connection: Any, workspace_id: UUID, run_id: UUID) -> BudgetTotals:
         return BudgetTotals(
-            run_cost_usd=self._run_total(connection, workspace_id, run_id),
+            run_cost_usd=self._run_spent(connection, workspace_id, run_id),
             workspace_daily_cost_usd=self._workspace_daily_total(connection, workspace_id),
         )
 

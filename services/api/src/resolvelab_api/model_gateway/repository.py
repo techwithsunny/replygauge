@@ -60,6 +60,7 @@ class GatewayRepository(Protocol):
         workspace_id: UUID,
         prompt: PromptVersion,
         result: GatewayResult,
+        dataset_id: UUID | None = None,
     ) -> None: ...
 
     def close(self) -> None: ...
@@ -104,6 +105,7 @@ class PostgresGatewayRepository:
                 SELECT result_json
                 FROM application.model_calls
                 WHERE workspace_id = %s AND request_fingerprint = %s AND status = 'succeeded'
+                  AND result_json IS NOT NULL
                 """,
                 (workspace_id, request_fingerprint),
             ).fetchone()
@@ -119,10 +121,25 @@ class PostgresGatewayRepository:
         workspace_id: UUID,
         prompt: PromptVersion,
         result: GatewayResult,
+        dataset_id: UUID | None = None,
     ) -> None:
         self._ensure_open()
         with self._pool.connection() as connection, connection.transaction():
             self._set_workspace_context(connection, workspace_id)
+            # The lock makes a dataset deletion wait, or makes this wait for it. Either way, no
+            # answer is kept for a dataset that is gone. The cost is.
+            keep_answer = (
+                dataset_id is None
+                or connection.execute(
+                    """
+                    SELECT 1 FROM application.datasets
+                    WHERE workspace_id = %s AND id = %s AND deleted_at IS NULL
+                    FOR SHARE
+                    """,
+                    (workspace_id, dataset_id),
+                ).fetchone()
+                is not None
+            )
             output_type = type(result.output)
             connection.execute(
                 """
@@ -147,11 +164,12 @@ class PostgresGatewayRepository:
                 INSERT INTO application.model_calls (
                   id, workspace_id, run_id, activity_id, operation, request_fingerprint,
                   provider, model, configuration_id, prompt_version_id, input_tokens,
-                  output_tokens, cost_usd, latency_ms, attempts, repaired, status, result_json
+                  output_tokens, cost_usd, latency_ms, attempts, repaired, status, result_json,
+                  dataset_id
                 )
                 VALUES (
                   %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s,
-                  'succeeded', %s
+                  'succeeded', %s, %s
                 )
                 ON CONFLICT (workspace_id, request_fingerprint) DO NOTHING
                 """,
@@ -172,7 +190,8 @@ class PostgresGatewayRepository:
                     result.usage.latency_ms,
                     result.attempts,
                     result.repaired,
-                    Jsonb(result.model_dump(mode="json")),
+                    Jsonb(result.model_dump(mode="json")) if keep_answer else None,
+                    dataset_id,
                 ),
             )
 
@@ -210,8 +229,9 @@ class InMemoryGatewayRepository:
         workspace_id: UUID,
         prompt: PromptVersion,
         result: GatewayResult,
+        dataset_id: UUID | None = None,
     ) -> None:
-        del prompt
+        del prompt, dataset_id
         self.results.setdefault((workspace_id, result.request_fingerprint), result)
         self.save_count += 1
 

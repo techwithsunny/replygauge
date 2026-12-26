@@ -87,6 +87,12 @@ export default function SecurityPage() {
                 and atomic cost reservation before a provider dispatch can count as valid.
               </p>
               <p>
+                The gateway also checks, right before every external call, that the dataset&apos;s
+                owner has agreed to send its redacted text to Anthropic. Without that, or after a
+                withdrawal, the call isn&apos;t made. The check runs on the server, so skipping the
+                tick box in the browser changes nothing.
+              </p>
+              <p>
                 Evidence retrieval is train-only. Unsupported citations, low evidence, low rubric
                 scores, and mandatory-risk categories abstain or route to a person. n8n exports are
                 disabled, manual-only, credential-free, endpoint-free, and import-tested in a
@@ -109,8 +115,10 @@ export default function SecurityPage() {
                   and cancellation.
                 </li>
                 <li>
-                  Provider calls reserve run and workspace budget before dispatch and reconcile
-                  actual cost once.
+                  Provider calls reserve run, workspace, and site-wide daily budget before dispatch
+                  and replace that estimate with the actual cost once. A call that times out counts
+                  at its highest possible cost. A call that would pass any of those limits is
+                  refused.
                 </li>
                 <li>
                   Public sample work is deterministic, cached, rate-limited, budgeted, and

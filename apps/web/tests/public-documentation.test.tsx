@@ -23,6 +23,23 @@ describe("public release documentation", () => {
     expect(html).toContain("stored in the United States regardless of dispatch region");
   });
 
+  it("says what goes to Anthropic, and only with a yes, whether or not Claude is on", () => {
+    const html = renderToStaticMarkup(<PrivacyPage />).replaceAll(/\s+/g, " ");
+
+    expect(html).toContain("It starts empty");
+    expect(html).toContain("nothing from that dataset goes to Anthropic");
+    expect(html).toContain("does not count as agreeing");
+    expect(html).toContain("up to 20 pieces of evidence");
+    expect(html).toContain("at least 30 days");
+    expect(html).toContain("up to 2 years");
+    expect(html).toContain("may not train models on what we send");
+    expect(html).toContain("out of the EU boundary");
+    expect(html).toContain("text already sent can");
+    expect(html).toContain("Anthropic is one only for datasets whose owner agreed");
+    // The old promise, which stops being true the day Claude is switched on.
+    expect(html).not.toContain("No production model provider is enabled");
+  });
+
   it("prohibits unsafe data and unreviewed automation", () => {
     const html = renderToStaticMarkup(<AcceptableUsePage />);
 
@@ -54,7 +71,9 @@ describe("public release documentation", () => {
     expect(html).toContain("Eligible correct-enough held-out tickets ÷ all held-out tickets");
     expect(html).toContain("Projected deflection is not actual deflection");
     expect(html).toContain("deterministic-no-model");
-    expect(html).toContain("no production provider, model");
+    expect(html).toContain("whose owner ticked the box");
+    expect(html).toContain("has not been measured yet");
+    expect(html).not.toContain("no production provider");
     expect(html).toContain("Known limitations");
   });
 

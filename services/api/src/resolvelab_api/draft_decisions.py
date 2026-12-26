@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from collections.abc import Mapping
 from dataclasses import dataclass
+from datetime import datetime
 from threading import Lock
 from typing import Annotated, Any, Literal, Protocol, cast
 from uuid import NAMESPACE_URL, UUID, uuid5
@@ -34,6 +35,7 @@ from .model_gateway import (
     EvidenceReplyInput,
     GatewayRequest,
     MalformedModelOutput,
+    ModelConsentMissing,
     ModelGateway,
     ModelOperation,
 )
@@ -106,6 +108,7 @@ class DraftPolicyContext:
     minimum_confidence_score: float
     mandatory_review: bool
     risk_flags: tuple[RiskFlag, ...]
+    approved_at: datetime | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -140,8 +143,10 @@ class GatewayDraftGenerator:
         repository: GatewayRepository,
         *,
         budget_limit_usd: float = 0,
+        local_gateway: ModelGateway | None = None,
     ) -> None:
         self._gateway = gateway
+        self._local_gateway = local_gateway
         self._repository = repository
         self._budget_limit_usd = budget_limit_usd
 
@@ -155,27 +160,33 @@ class GatewayDraftGenerator:
         active_evidence: Mapping[str, str],
     ) -> GeneratedDraft:
         items_by_id = {item.evidence_id: item for item in evidence_pack.items}
-        result = self._gateway.execute(
-            GatewayRequest(
-                workspace_id=workspace_id,
-                run_id=context.run_id,
-                activity_id=f"draft-held-out-{str(query.ticket_id)[:12]}",
-                operation=ModelOperation.EVIDENCE_REPLY,
-                input=EvidenceReplyInput(
-                    ticket_id=query.ticket_id,
-                    redacted_ticket=query.redacted_text,
-                    evidence=[
-                        EvidenceItemInput(
-                            evidence_id=evidence_id,
-                            source_type=items_by_id[evidence_id].source_type,
-                            redacted_content=content,
-                        )
-                        for evidence_id, content in active_evidence.items()
-                    ],
-                ),
-                budget_limit_usd=self._budget_limit_usd,
-            )
+        request = GatewayRequest(
+            workspace_id=workspace_id,
+            run_id=context.run_id,
+            activity_id=f"draft-held-out-{str(query.ticket_id)[:12]}",
+            operation=ModelOperation.EVIDENCE_REPLY,
+            input=EvidenceReplyInput(
+                ticket_id=query.ticket_id,
+                redacted_ticket=query.redacted_text,
+                evidence=[
+                    EvidenceItemInput(
+                        evidence_id=evidence_id,
+                        source_type=items_by_id[evidence_id].source_type,
+                        redacted_content=content,
+                    )
+                    for evidence_id, content in active_evidence.items()
+                ],
+            ),
+            dataset_id=evidence_pack.dataset_id,
+            approved_at=context.approved_at,
+            budget_limit_usd=self._budget_limit_usd,
         )
+        try:
+            result = self._gateway.execute(request)
+        except ModelConsentMissing:
+            if self._local_gateway is None:
+                raise
+            result = self._local_gateway.execute(request)
         if not isinstance(result.output, ModelOutput):
             raise RuntimeError("Evidence-reply operation returned an unexpected output type")
         # The limits of DraftClaim, which the citation check reads.
@@ -236,7 +247,8 @@ class PostgresDraftDecisionRepository:
             self._set_workspace_context(connection, workspace_id)
             row = connection.execute(
                 """
-                SELECT wc.run_id, wc.candidate_json, os.mandatory_review, os.risk_flags
+                SELECT wc.run_id, wc.candidate_json, os.mandatory_review, os.risk_flags,
+                       d.privacy_approved_at
                 FROM application.workflow_candidates wc
                 JOIN application.workflow_candidate_runs wr ON wr.id = wc.run_id
                 JOIN application.opportunity_scores os
@@ -259,6 +271,7 @@ class PostgresDraftDecisionRepository:
             minimum_confidence_score=float(thresholds["minimum_confidence_score"]),
             mandatory_review=bool(row["mandatory_review"]),
             risk_flags=tuple(RiskFlag(item) for item in row["risk_flags"]),
+            approved_at=row["privacy_approved_at"],
         )
 
     def save_decision(self, *, workspace_id: UUID, response: DraftDecisionResponse) -> None:

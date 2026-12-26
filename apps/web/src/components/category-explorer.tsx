@@ -2,6 +2,8 @@
 
 import { useMemo, useState } from "react";
 
+import { AiConsent } from "./ai-consent";
+
 export interface CategoryAnalysisReport {
   readonly analysis_id: string;
   readonly dataset_id: string;
@@ -422,6 +424,13 @@ export function CategoryExplorer({
           ) : null}
 
           {candidate ? <WorkflowRecommendation candidate={candidate} /> : null}
+          {candidate ? (
+            <AiConsent
+              datasetId={analysis.dataset_id}
+              // Drafts made before the choice came from the built-in check, so offer a new test.
+              onGranted={() => setDraftDecisions({})}
+            />
+          ) : null}
           {candidate ? (
             <DraftDecisionPanel
               decision={draftDecision}

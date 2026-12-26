@@ -51,6 +51,22 @@ work.
    Private uploads remain disabled until email/provider/privacy release gates and the actual R2
    presign → browser PUT → stored-metadata → mismatch-deletion smoke pass.
 
+## Turn on Claude drafts
+
+Claude is off unless you do this. [ADR-0040](../adr/0040-consent-before-claude.md) has the rules.
+
+1. In the Anthropic console, create a key used only by this site and set a monthly spending limit on it.
+2. On the VPS, create `model.env` next to the other source files, owned by the operator with mode `0600`,
+   before you put anything in it. Add three lines yourself: `RESOLVELAB_MODEL_PROVIDER=anthropic`,
+   `RESOLVELAB_ANTHROPIC_API_KEY`, and `RESOLVELAB_MODEL_SITE_DAILY_LIMIT_USD` (start with `1`).
+3. Run `assemble-production-env.sh` and deploy again. The script and the API both refuse a missing key or
+   limit.
+4. With a synthetic dataset, check that a draft before the tick shows configuration
+   `deterministic-fake-v1`, tick the box, and check that the next one names Claude. That second draft is a
+   paid call.
+
+To turn it off, delete `model.env`, assemble, and deploy again.
+
 ## Stop conditions
 
 Stop or roll back for migration checksum drift, failed restore evidence, swap pressure, PII/secret in

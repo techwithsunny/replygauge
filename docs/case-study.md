@@ -205,7 +205,9 @@ ReplyGauge does not currently claim that it:
 
 The n8n export is inactive, credential-free, manual-triggered, import-tested, and gated by human
 review. Cloud resources, a domain, a mail provider, and any billable model provider remain owner
-decisions rather than hidden prerequisites.
+decisions rather than hidden prerequisites. Claude is off by default. When an owner turns it on, a
+dataset is sent only after its own owner agrees, as
+[ADR-0040](adr/0040-consent-before-claude.md) explains.
 
 ## Reproduce the evidence
 

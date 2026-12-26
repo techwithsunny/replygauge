@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 
@@ -186,6 +188,54 @@ test("production environment assembly selects rotated credentials safely", async
   assert.match(deploy, /stat -c '%U'/);
   assert.match(deploy, /must be owned by root/);
   assert.match(deploy, /RESOLVELAB_EXPECTED_UPLOAD_ORIGIN/);
+});
+
+test("Claude stays off in production until the provider, key and daily limit are all set", async () => {
+  const [compose, example, assembly] = await Promise.all([
+    read("compose.production.yaml"),
+    read("infra/deployment/hostinger.env.example"),
+    read("infra/deployment/assemble-production-env.sh"),
+  ]);
+  assert.match(
+    compose,
+    /RESOLVELAB_MODEL_PROVIDER: \$\{RESOLVELAB_MODEL_PROVIDER:-deterministic\}/,
+  );
+  // One container gets the key, and an unset limit stays unset so the API can refuse to start.
+  assert.equal(compose.match(/^ +RESOLVELAB_ANTHROPIC_API_KEY:/gm).length, 1);
+  assert.match(compose, /\$\{RESOLVELAB_MODEL_SITE_DAILY_LIMIT_USD:-\}/);
+  assert.match(example, /^RESOLVELAB_MODEL_PROVIDER=deterministic$/m);
+  assert.match(example, /^RESOLVELAB_ANTHROPIC_API_KEY=$/m);
+
+  const start = assembly.indexOf("environment_value() {");
+  const check = assembly.slice(start, assembly.indexOf("s3_public_endpoint=", start));
+  const directory = await mkdtemp(join(tmpdir(), "replygauge-model-env-"));
+  try {
+    const file = join(directory, "production.env");
+    for (const [contents, status] of [
+      ["", 0],
+      ["RESOLVELAB_MODEL_PROVIDER=deterministic\n", 0],
+      ["RESOLVELAB_MODEL_PROVIDER=openai\n", 2],
+      ["RESOLVELAB_MODEL_PROVIDER=anthropic\n", 2],
+      ["RESOLVELAB_MODEL_PROVIDER=anthropic\nRESOLVELAB_ANTHROPIC_API_KEY=synthetic\n", 2],
+      [
+        "RESOLVELAB_MODEL_PROVIDER=anthropic\nRESOLVELAB_ANTHROPIC_API_KEY=\nRESOLVELAB_MODEL_SITE_DAILY_LIMIT_USD=1\n",
+        2,
+      ],
+      [
+        "RESOLVELAB_MODEL_PROVIDER=anthropic\nRESOLVELAB_ANTHROPIC_API_KEY=synthetic\nRESOLVELAB_MODEL_SITE_DAILY_LIMIT_USD=1\n",
+        0,
+      ],
+    ]) {
+      await writeFile(file, contents);
+      const result = spawnSync("sh", ["-euc", `temporary_file="$1"\n${check}`, "sh", file], {
+        encoding: "utf8",
+      });
+      assert.equal(result.status, status, contents + result.stderr);
+      assert.doesNotMatch(result.stderr + result.stdout, /synthetic/);
+    }
+  } finally {
+    await rm(directory, { force: true, recursive: true });
+  }
 });
 
 test("production environment example contains placeholders only", async () => {

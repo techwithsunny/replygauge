@@ -34,5 +34,12 @@ Declare an incident, stop new uploads/runs, preserve deletion obligations, and r
 isolated databases—not over live databases. Verify migrations, pgvector, Temporal state, aggregate
 counts, and deletion audit continuity. Replay tombstones/deadlines that became due after the backup,
 rotate database credentials, deploy the compatible recorded commit, run smoke, and observe before DNS
-or traffic changes. A single-VPS failure has no automatic failover; the recovery-time target is four
+or traffic changes.
+
+A restored database can hold consent to Claude that was withdrawn after the backup, and it has forgotten
+what was spent since. So bring it up with Claude off (`RESOLVELAB_MODEL_PROVIDER=deterministic`), clear
+`ai_consent_version`, `ai_consent_at`, and `ai_consent_by` on every dataset so owners are asked again, and
+switch Claude back on after the next midnight UTC, when a new daily limit starts.
+
+A single-VPS failure has no automatic failover; the recovery-time target is four
 hours and the recovery-point target is the last daily archive (up to 24 hours).

@@ -10,5 +10,9 @@
 | DNS/TLS              | Do not bypass HTTPS or expose internal ports                          | Authoritative DNS and Caddy certificate recovery                |
 | Email/model          | Reject gated operation or abstain; sample remains zero-model          | Approved provider status and synthetic adapter proof            |
 
+Claude drafts have their own off switch. Set `RESOLVELAB_MODEL_PROVIDER=deterministic` and restart the
+API. Every dataset then gets the built-in check, and consent already given stays recorded. A site that
+reached its daily spending limit refuses new drafts until 00:00 UTC, and nothing needs restarting.
+
 Check official status, record safe timestamps only, and avoid retries that duplicate cost. Do not switch
 providers during an incident without prior data-term, region, deletion, budget, and adapter approval.

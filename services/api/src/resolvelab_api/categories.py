@@ -14,6 +14,10 @@ from pydantic import BaseModel, ConfigDict, Field
 from resolvelab_worker.categories import CategoryAnalysis, RedactedTicket
 
 
+class DatasetDeleted(RuntimeError):
+    pass
+
+
 class CategoryAnalysisRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -206,6 +210,14 @@ class PostgresCategoryRepository:
         self._ensure_open()
         with self._pool.connection() as connection, connection.transaction():
             self._set_workspace_context(connection, workspace_id)
+            # The analysis quotes tickets, so it can't be kept for a dataset deleted meanwhile.
+            active = connection.execute(
+                "SELECT 1 FROM application.datasets "
+                "WHERE workspace_id = %s AND id = %s AND deleted_at IS NULL FOR SHARE",
+                (workspace_id, dataset_id),
+            ).fetchone()
+            if active is None:
+                raise DatasetDeleted("The dataset was deleted during the analysis")
             with connection.cursor() as cursor:
                 cursor.executemany(
                     """

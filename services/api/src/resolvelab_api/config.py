@@ -2,9 +2,12 @@
 
 import os
 from dataclasses import dataclass
+from decimal import Decimal, InvalidOperation
 from typing import Literal, cast
 
 from pydantic import SecretStr
+
+SITE_DAILY_LIMIT_NAME = "RESOLVELAB_MODEL_SITE_DAILY_LIMIT_USD"
 
 
 @dataclass(frozen=True, slots=True)
@@ -44,16 +47,14 @@ class Settings:
     telemetry_hash_salt: str = "resolvelab-local-telemetry-salt"
     model_provider: Literal["deterministic", "anthropic"] = "deterministic"
     anthropic_api_key: SecretStr | None = None
+    # The most Claude may cost per UTC day across every workspace together.
+    model_site_daily_limit_usd: Decimal = Decimal(1)
 
     def __post_init__(self) -> None:
         if self.model_provider not in {"deterministic", "anthropic"}:
             raise ValueError("RESOLVELAB_MODEL_PROVIDER must be deterministic or anthropic")
         if self.model_provider == "deterministic":
             return
-        if self.environment not in {"development", "test"}:
-            # The privacy page says no model provider receives uploads. ADR-0039 lists what
-            # has to change before this check can go.
-            raise ValueError("RESOLVELAB_MODEL_PROVIDER=anthropic is for local use only")
         if not self.anthropic_api_key:
             raise ValueError("RESOLVELAB_ANTHROPIC_API_KEY is required for anthropic")
 
@@ -74,11 +75,20 @@ class Settings:
             if missing:
                 raise ValueError(f"{', '.join(missing)} required outside local development")
         model_provider = os.getenv("RESOLVELAB_MODEL_PROVIDER") or "deterministic"
+        site_daily_limit = (os.getenv(SITE_DAILY_LIMIT_NAME) or "").strip()
+        if (
+            model_provider == "anthropic"
+            and environment not in {"development", "test"}
+            and not site_daily_limit
+        ):
+            # Sign-up is open there, so someone has to have chosen this number.
+            raise ValueError(f"{SITE_DAILY_LIMIT_NAME} is required for anthropic here")
         anthropic_api_key = (os.getenv("RESOLVELAB_ANTHROPIC_API_KEY") or "").strip()
         return cls(
             environment=environment,
             model_provider=cast(Literal["deterministic", "anthropic"], model_provider),
             anthropic_api_key=SecretStr(anthropic_api_key) if anthropic_api_key else None,
+            model_site_daily_limit_usd=_site_daily_limit(site_daily_limit or "1"),
             auth_audience=os.getenv("RESOLVELAB_AUTH_AUDIENCE", "resolvelab-api"),
             auth_issuer=os.getenv("RESOLVELAB_AUTH_ISSUER", "http://localhost:3000"),
             auth_jwks_url=os.getenv("RESOLVELAB_AUTH_JWKS_URL", "http://web:3000/api/auth/jwks"),
@@ -129,6 +139,17 @@ class Settings:
             ),
             telemetry_hash_salt=(telemetry_hash_salt or "resolvelab-local-telemetry-salt"),
         )
+
+
+def _site_daily_limit(raw: str) -> Decimal:
+    message = f"{SITE_DAILY_LIMIT_NAME} must be a dollar amount above 0 and at most 100"
+    try:
+        value = Decimal(raw)
+    except InvalidOperation:
+        raise ValueError(message) from None
+    if not value.is_finite() or not 0 < value <= 100:
+        raise ValueError(message)
+    return value
 
 
 def _port(name: str, default: int) -> int:

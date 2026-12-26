@@ -89,6 +89,7 @@ def test_duplicate_fingerprint_returns_persisted_result_and_cost_once() -> None:
         configuration_id="fixture-pricing-v1",
         input_usd_per_million_tokens=Decimal("2.00"),
         output_usd_per_million_tokens=Decimal("8.00"),
+        local=True,
     )
     ledger = InMemoryBudgetLedger()
     model_gateway, repository = gateway(provider, budget_ledger=ledger)
@@ -118,6 +119,7 @@ def test_run_budget_blocks_the_next_call_before_provider_dispatch() -> None:
         configuration_id="run-budget-fixture-v1",
         input_usd_per_million_tokens=Decimal("100"),
         output_usd_per_million_tokens=Decimal("100"),
+        local=True,
     )
     model_gateway, _ = gateway(provider, budget_ledger=InMemoryBudgetLedger())
     first_request = request().model_copy(update={"run_budget_limit_usd": 0.6})
@@ -142,6 +144,7 @@ def test_estimated_cost_above_budget_is_blocked_before_dispatch() -> None:
         configuration_id="expensive-fixture-v1",
         input_usd_per_million_tokens=Decimal("10000"),
         output_usd_per_million_tokens=Decimal("10000"),
+        local=True,
     )
     model_gateway, repository = gateway(provider)
 

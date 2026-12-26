@@ -1,11 +1,11 @@
 """PostgreSQL coverage for repeated evaluation and blank evidence."""
 
-import os
 from dataclasses import replace
 from uuid import uuid4
 
 import psycopg
 import pytest
+from draft_dataset import DATABASE_URL, delete_seeded, seed_draft_dataset
 from psycopg.types.json import Jsonb
 from resolvelab_api.draft_decisions import (
     DraftPolicyContext,
@@ -27,19 +27,16 @@ from resolvelab_api.model_gateway.repository import PostgresGatewayRepository
 from resolvelab_worker.privacy import DeterministicPrivacyService
 from test_held_out_evaluation import draft_decision
 
-DATABASE_URL = os.getenv(
-    "RESOLVELAB_TEST_DATABASE_URL",
-    "postgresql://resolvelab:resolvelab-local-only@localhost:5432/resolvelab",
-)
-
 
 @pytest.mark.integration
 def test_new_decisions_can_be_evaluated_and_blank_resolutions_are_not_evidence() -> None:
-    suffix = uuid4().hex
-    user_id = f"draft-workflow-{suffix}"
-    workspace_id, dataset_id, analysis_id, category_id, scoring_id, generation_id, query_id = (
-        uuid4() for _ in range(7)
+    seeded = seed_draft_dataset((("   ", "Follow the verified setup steps."), (" \n ", " ")))
+    workspace_id, dataset_id, category_id = (
+        seeded.workspace_id,
+        seeded.dataset_id,
+        seeded.category_id,
     )
+    generation_id, query_id = seeded.generation_id, seeded.query_id
     evidence_repository = PostgresEvidenceRepository(DATABASE_URL)
     decision_repository = PostgresDraftDecisionRepository(DATABASE_URL)
     gateway_repository = PostgresGatewayRepository(DATABASE_URL)
@@ -53,86 +50,6 @@ def test_new_decisions_can_be_evaluated_and_blank_resolutions_are_not_evidence()
     )
     evaluation_repository = PostgresHeldOutEvaluationRepository(DATABASE_URL)
     try:
-        with psycopg.connect(DATABASE_URL) as connection:
-            connection.execute(
-                """
-                INSERT INTO auth."user" (
-                  "id", "name", "email", "emailVerified", "createdAt", "updatedAt"
-                ) VALUES (%s, 'Draft workflow', %s, true, now(), now())
-                """,
-                (user_id, f"{suffix}@example.test"),
-            )
-            connection.execute(
-                "SELECT set_config('resolvelab.workspace_id', %s, false)", (str(workspace_id),)
-            )
-            connection.execute(
-                "INSERT INTO application.workspaces (id, name, owner_user_id) VALUES (%s, %s, %s)",
-                (workspace_id, "Draft workflow", user_id),
-            )
-            connection.execute(
-                """
-                INSERT INTO application.datasets (id, workspace_id, name, source_type)
-                VALUES (%s, %s, 'Synthetic draft fixture', 'synthetic')
-                """,
-                (dataset_id, workspace_id),
-            )
-            connection.execute(
-                """
-                INSERT INTO application.category_analyses (
-                  id, workspace_id, dataset_id, dataset_hash, split_seed, pipeline_version,
-                  embedding_version, naming_version, stability_score, result_json
-                ) VALUES (%s, %s, %s, %s, 1, 'v1', 'v1', 'v1', 1, '{}')
-                """,
-                (analysis_id, workspace_id, dataset_id, "a" * 64),
-            )
-            connection.execute(
-                """
-                INSERT INTO application.categories (
-                  id, workspace_id, dataset_id, analysis_id, category_key, name, disposition,
-                  ticket_count, train_count, validation_count, test_count, stability_score
-                ) VALUES (%s, %s, %s, %s, 'setup', 'Setup', 'stable', 3, 2, 0, 1, 1)
-                """,
-                (category_id, workspace_id, dataset_id, analysis_id),
-            )
-            for ticket_id, split, resolution, reply in (
-                (query_id, "test", None, None),
-                (uuid4(), "train", "   ", "Follow the verified setup steps."),
-                (uuid4(), "train", " \n ", " "),
-            ):
-                connection.execute(
-                    """
-                    INSERT INTO application.tickets (
-                      id, workspace_id, dataset_id, body, resolution_text, agent_reply, split,
-                      discovered_category_id
-                    ) VALUES (%s, %s, %s, 'Synthetic setup question', %s, %s, %s, %s)
-                    """,
-                    (
-                        ticket_id,
-                        workspace_id,
-                        dataset_id,
-                        resolution,
-                        reply,
-                        split,
-                        category_id,
-                    ),
-                )
-            connection.execute(
-                """
-                INSERT INTO application.opportunity_scoring_runs (
-                  id, workspace_id, dataset_id, analysis_id, scoring_version, result_json
-                ) VALUES (%s, %s, %s, %s, 'v1', '{}')
-                """,
-                (scoring_id, workspace_id, dataset_id, analysis_id),
-            )
-            connection.execute(
-                """
-                INSERT INTO application.workflow_candidate_runs (
-                  id, workspace_id, dataset_id, scoring_id, generator_version, result_json
-                ) VALUES (%s, %s, %s, %s, 'v1', %s)
-                """,
-                (generation_id, workspace_id, dataset_id, scoring_id, Jsonb({})),
-            )
-
         query, sources = evidence_repository.load_retrieval_inputs(
             workspace_id=workspace_id,
             dataset_id=dataset_id,
@@ -254,5 +171,4 @@ def test_new_decisions_can_be_evaluated_and_blank_resolutions_are_not_evidence()
         decision_repository.close()
         evidence_repository.close()
         evaluation_repository.close()
-        with psycopg.connect(DATABASE_URL, autocommit=True) as connection:
-            connection.execute('DELETE FROM auth."user" WHERE "id" = %s', (user_id,))
+        delete_seeded(seeded.user_id)

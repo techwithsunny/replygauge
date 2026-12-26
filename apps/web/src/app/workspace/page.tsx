@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
+import { AiConsentList } from "../../components/ai-consent-list";
 import { SignOutButton } from "../../components/sign-out-button";
 import { getWorkspaceView } from "../../lib/workspace";
 import { privatePageMetadata } from "../../lib/seo";
@@ -73,6 +74,8 @@ export default async function WorkspacePage() {
           </div>
         </dl>
       </section>
+
+      <AiConsentList />
 
       <section className="workspace-next" aria-labelledby="workspace-next-title">
         <div>

@@ -19,6 +19,14 @@ const retentionRows = [
     "Redacted ticket rows, redacted artifacts, and detailed trace projections",
     "Seven days, or earlier when the user deletes the dataset.",
   ],
+  [
+    "Draft replies and other model answers",
+    "Kept with the dataset and cleared when it is deleted or expires, after seven days at most.",
+  ],
+  [
+    "Token counts and cost of model calls, without any text",
+    "While the workspace exists. A daily spending total for the whole site, with no link to any account, is kept after that.",
+  ],
   ["Generated private exports", "Seven days or deletion of the parent run, whichever comes first."],
   [
     "Aggregate reports, run configuration, and aggregate metrics",
@@ -29,8 +37,8 @@ const retentionRows = [
     "May be retained indefinitely because it is non-user-specific; anonymous per-run state expires within 24 hours.",
   ],
   [
-    "Content-free deletion and security evidence",
-    "365 days. It contains opaque or hashed identifiers, event type, deadline, status, and timestamps only.",
+    "Content-free deletion, consent, and security evidence",
+    "365 days. It contains opaque or hashed identifiers, event type, deadline, status, wording version, and timestamps only.",
   ],
   [
     "Account and workspace metadata",
@@ -154,7 +162,10 @@ export default function PrivacyPage() {
                 Successful redaction deletes the raw object before privacy approval can be recorded.
                 Failed, abandoned, or interrupted processing keeps a durable deletion deadline, and
                 a separate worker retries without loading ticket text. Dataset deletion removes
-                primary rows and objects and returns content-free evidence of the result.
+                primary rows and objects and returns content-free evidence of the result. It also
+                clears any draft replies made from that dataset. Costs and token counts stay,
+                without text. If you agreed to send text to Anthropic, deleting the dataset here
+                can&apos;t delete what Anthropic already received.
               </p>
               <p>
                 Production point-in-time restore history and service backups are limited to a
@@ -177,9 +188,10 @@ export default function PrivacyPage() {
           content: (
             <>
               <p>
-                Ticket and upload content stays in the approved EU application boundary. ReplyGauge
-                uses a dedicated Hostinger VPS in Paris for the web app, API, workers, PostgreSQL,
-                and Temporal, and private Cloudflare R2 buckets with EU jurisdiction for uploaded
+                Ticket and upload content stays in the approved EU application boundary, unless you
+                agree to Claude drafting for a dataset as described below. ReplyGauge uses a
+                dedicated Hostinger VPS in Paris for the web app, API, workers, PostgreSQL, and
+                Temporal, and private Cloudflare R2 buckets with EU jurisdiction for uploaded
                 objects and encrypted database backups. Cloudflare also provides authoritative DNS,
                 reverse proxying, TLS termination, and request security at the public edge.
               </p>
@@ -198,17 +210,81 @@ export default function PrivacyPage() {
                 click tracking is disabled, TLS delivery is enforced, and the sending credential is
                 restricted to `auth.replygauge.app`.
               </p>
+              <h3>Optional AI drafts by Anthropic&apos;s Claude</h3>
               <p>
-                No production model provider is enabled. A future provider cannot receive uploaded
-                text until its model, region, terms, retention posture, purpose, and cost are
-                approved. Provider-hosted files, conversations, vector stores, and remote tools are
-                outside the first release. A run must disclose the provider, model configuration,
-                prompt and judge versions, usage, cost, and latency when external calls exist.
+                ReplyGauge can ask Claude, an AI model run by Anthropic, to write a draft reply. The
+                feature is optional and may be switched off for the whole site. When it is on, your
+                workspace shows a tick box for each dataset. It starts empty. Until you tick it and
+                save, nothing from that dataset goes to Anthropic, and ReplyGauge uses a built-in
+                check that never writes a draft. Approving the redacted preview does not count as
+                agreeing to this.
+              </p>
+              <ul>
+                <li>
+                  <strong>What is sent:</strong> for each draft, the redacted subject and body of
+                  one ticket. With it go up to 20 pieces of evidence from the same dataset: redacted
+                  resolutions or agent replies from other tickets, and knowledge references. The
+                  ticket and each piece carry an internal ID. We don&apos;t send your file, its
+                  name, your email address, or your account ID. Automatic redaction can miss
+                  personal details.
+                </li>
+                <li>
+                  <strong>Why:</strong> so Claude can write a draft for you to check.
+                </li>
+                <li>
+                  <strong>How long Anthropic keeps it:</strong> at least 30 days, then it is deleted
+                  automatically. Text its systems flag for breaking its usage policy can be kept for
+                  up to 2 years, and safety scores for up to 7 years. The law can require longer.
+                  See{" "}
+                  <a href="https://support.claude.com/en/articles/15425695-covered-models">
+                    its rules for this model
+                  </a>{" "}
+                  and{" "}
+                  <a href="https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data">
+                    its retention periods
+                  </a>
+                  .
+                </li>
+                <li>
+                  <strong>Who can read it there:</strong> Anthropic checks it with automated safety
+                  systems. It says its staff can&apos;t read it by default, and that a small group
+                  of approved reviewers can when something is flagged.
+                </li>
+                <li>
+                  <strong>Training:</strong>{" "}
+                  <a href="https://www.anthropic.com/legal/commercial-terms">
+                    Anthropic&apos;s commercial terms
+                  </a>{" "}
+                  say it may not train models on what we send.
+                </li>
+                <li>
+                  <strong>Where it goes:</strong> out of the EU boundary above.{" "}
+                  <a href="https://www.anthropic.com/subprocessors">
+                    Anthropic&apos;s own suppliers
+                  </a>{" "}
+                  include cloud hosting worldwide. Its{" "}
+                  <a href="https://www.anthropic.com/legal/data-processing-addendum">
+                    data processing addendum
+                  </a>{" "}
+                  uses Standard Contractual Clauses for transfers.
+                </li>
+              </ul>
+              <p>
+                You can withdraw at any time on your workspace page. That stops every later request
+                for the dataset, including the next one in a draft that is already running. A
+                request that has already started may still finish, and text already sent can&apos;t
+                be taken back. We record who agreed or withdrew, when, and which wording they saw.
+                If the wording changes, or you approve the dataset again, we ask again.
+              </p>
+              <p>
+                Each draft shows its model configuration and prompt version. Provider-hosted files,
+                conversations, vector stores, and remote tools are not used.
               </p>
               <p>
                 Production subprocessors are Hostinger, Cloudflare, Grafana Labs, and Resend for the
-                limited purposes above. Material changes to this list require a policy update before
-                the new processor receives data. Cloudflare Email Routing provides the private
+                limited purposes above. Anthropic is one only for datasets whose owner agreed to
+                Claude drafting. Material changes to this list require a policy update before the
+                new processor receives data. Cloudflare Email Routing provides the private
                 privacy-request address published below; its destination is verified and the route
                 is active.
               </p>
@@ -224,7 +300,9 @@ export default function PrivacyPage() {
                 <li>Use the anonymous synthetic sample without creating an account.</li>
                 <li>Review redacted examples and residual risk before approving analysis.</li>
                 <li>Delete a dataset before its automatic expiry.</li>
-                <li>Decline model-backed processing and keep work in human review.</li>
+                <li>
+                  Leave the Claude tick box empty, or withdraw later, and keep work in human review.
+                </li>
                 <li>
                   Request account access or deletion through{" "}
                   <a href="mailto:privacy@replygauge.app">privacy@replygauge.app</a>.

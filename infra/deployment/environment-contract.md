@@ -31,8 +31,11 @@ Production data, credentials, backups, traces, and volumes never enter staging, 
 - **Launch events:** aggregate-only API admission defaults to 30 events per client hash per minute;
   no raw address, visitor profile, or event row is retained.
 - **Feature gates:** `RESOLVELAB_PUBLIC_SAMPLE_ENABLED=false` for initial deployment. Email and model
-  credentials stay absent until separately approved. The API won't start here with
-  `RESOLVELAB_MODEL_PROVIDER=anthropic`.
+  credentials stay absent until separately approved.
+- **Claude drafts (optional):** off unless `RESOLVELAB_MODEL_PROVIDER=anthropic`. The API then refuses
+  to start without `RESOLVELAB_ANTHROPIC_API_KEY` and `RESOLVELAB_MODEL_SITE_DAILY_LIMIT_USD`, the most
+  the whole site may spend per UTC day (above 0, at most 100). Only the API container receives them.
+  With them on, a dataset is still sent only after its owner ticks the box.
 
 ## Cost and provisioning gate
 
