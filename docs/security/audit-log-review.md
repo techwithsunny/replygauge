@@ -12,6 +12,8 @@
 | `raw.deleted`                    | privacy activity or retention sweeper | reason/status only                                  | Implemented                                                  |
 | `raw.deleted_overdue`            | retention sweeper                     | status and overdue flag only                        | Implemented                                                  |
 | `privacy.approved`               | authenticated opaque user ID          | dataset hash, mapping hash, redaction version       | Implemented in the approval transaction                      |
+| `ai_consent.granted`             | authenticated opaque user ID          | provider and wording version                        | Implemented in the consent transaction                       |
+| `ai_consent.withdrawn`           | authenticated opaque user ID          | provider and the wording version withdrawn          | Implemented in the withdrawal transaction                    |
 | `retention.expired`              | retention sweeper                     | retention outcome only                              | Implemented                                                  |
 | `dataset.deleted`                | authenticated opaque user ID          | completion status and primary-storage scope         | Implemented in the deletion transaction                      |
 | run start/cancel                 | authenticated opaque user ID          | IDs, version and state only                         | Required when private run mutation endpoints are implemented |
@@ -32,6 +34,8 @@ the private audit table. They produce aggregate operational metrics only.
 - Evidence values remain a code-review responsibility. Event writers use a closed set of hashes,
   counts, versions, states, reasons, and timestamps; arbitrary request bodies and exception messages
   are prohibited.
+- Since migration 0021 a database trigger refuses to change an audit row, or to delete one younger
+  than 365 days. Deleting a whole account still removes its rows.
 - Dataset deletion is a soft deletion, so its audit evidence remains available. Full workspace/user
   deletion may cascade audit rows as part of the owner's deletion request and documented retention
   policy.

@@ -22,6 +22,7 @@ class RetentionObligation:
     dataset_id: UUID
     object_key: str | None
     due_at: datetime
+    raw_deleted: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -84,7 +85,12 @@ class RetentionSweeper:
                 )
             try:
                 if obligation.object_key:
-                    self._object_store.delete(obligation.object_key)
+                    try:
+                        self._object_store.delete(obligation.object_key)
+                    except Exception:
+                        # A file already deleted once can't hold up the rest.
+                        if not obligation.raw_deleted:
+                            raise
                 if obligation.kind == "raw":
                     self._repository.complete_raw(obligation, overdue=overdue)
                 else:
@@ -186,6 +192,11 @@ class PostgresRetentionRepository:
     def expire_redacted(self, obligation: RetentionObligation) -> None:
         with psycopg.connect(self._database_url, row_factory=dict_row) as connection:
             _set_workspace_context(connection, obligation.workspace_id)
+            # Locked first, so a scan or analysis still being saved ends, then is deleted too.
+            connection.execute(
+                "SELECT 1 FROM application.datasets WHERE workspace_id = %s AND id = %s FOR UPDATE",
+                (obligation.workspace_id, obligation.dataset_id),
+            )
             connection.execute(
                 "DELETE FROM application.category_analyses "
                 "WHERE workspace_id = %s AND dataset_id = %s",
@@ -213,6 +224,9 @@ class PostgresRetentionRepository:
                     mapping_json = '{}'::jsonb,
                     validation_report_json = NULL,
                     privacy_report_json = NULL,
+                    ai_consent_version = NULL,
+                    ai_consent_at = NULL,
+                    ai_consent_by = NULL,
                     deletion_last_error_code = NULL
                 WHERE workspace_id = %s AND id = %s AND deleted_at IS NULL
                 """,
@@ -223,6 +237,14 @@ class PostgresRetentionRepository:
                 obligation,
                 event_type="retention.expired",
                 evidence={"status": "complete", "scope": "redacted_primary_storage"},
+            )
+
+    def purge_audit_events(self) -> None:
+        """The published limit for audit records, consent included."""
+        with psycopg.connect(self._database_url) as connection:
+            connection.execute(
+                "DELETE FROM application.audit_events "
+                "WHERE created_at < now() - interval '365 days'"
             )
 
     def record_failure(self, obligation: RetentionObligation, *, failure_code: str) -> None:
@@ -309,6 +331,7 @@ def run_retention_loop(stop: Event, telemetry: Telemetry | None = None) -> None:
     while not stop.is_set():
         try:
             sweeper.sweep(now=datetime.now(UTC))
+            repository.purge_audit_events()
             if telemetry is not None:
                 telemetry.record_operational_snapshot(
                     repository.operational_snapshot(now=datetime.now(UTC))
@@ -328,6 +351,7 @@ def _obligation_from_row(row: dict[str, Any]) -> RetentionObligation:
         dataset_id=UUID(str(row["id"])),
         object_key=(None if row["raw_object_key"] is None else str(row["raw_object_key"])),
         due_at=due_at,
+        raw_deleted=row["raw_deleted_at"] is not None,
     )
 
 

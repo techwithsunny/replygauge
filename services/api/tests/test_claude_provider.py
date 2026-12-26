@@ -2,7 +2,7 @@
 
 import json
 from collections.abc import Callable
-from dataclasses import replace
+from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
 from uuid import UUID
@@ -20,6 +20,7 @@ from resolvelab_api.model_gateway import (
     InMemoryBudgetLedger,
     InMemoryGatewayRepository,
     ModelCallTimedOut,
+    ModelConsentMissing,
     ModelGateway,
     ModelGatewayError,
     ModelOperation,
@@ -31,6 +32,7 @@ from resolvelab_worker.privacy import DeterministicPrivacyService
 
 WORKSPACE_ID = UUID("10000000-0000-4000-8000-000000000001")
 RUN_ID = UUID("20000000-0000-4000-8000-000000000002")
+DATASET_ID = UUID("30000000-0000-4000-8000-000000000003")
 VALID = '{"name":"Integration setup","rationale":"Supported by train terms."}'
 
 Handler = Callable[[httpx2.Request], httpx2.Response]
@@ -60,7 +62,12 @@ def reply(
     )
 
 
-def run(handler: Handler, *, ledger: InMemoryBudgetLedger | None = None) -> Any:
+def claude_gateway(
+    handler: Handler,
+    *,
+    ledger: InMemoryBudgetLedger | None = None,
+    has_consent: Callable[[UUID, UUID, datetime], bool] | None,
+) -> ModelGateway:
     provider = ClaudeProvider(
         SecretStr("synthetic-key"),
         http_client=anthropic.DefaultHttpxClient(transport=httpx2.MockTransport(handler)),
@@ -70,7 +77,12 @@ def run(handler: Handler, *, ledger: InMemoryBudgetLedger | None = None) -> Any:
         privacy_service=DeterministicPrivacyService({}),
         provider=provider,
         budget_ledger=ledger,
-    ).execute(request())
+        has_consent=has_consent,
+    )
+
+
+def run(handler: Handler, *, ledger: InMemoryBudgetLedger | None = None) -> Any:
+    return claude_gateway(handler, ledger=ledger, has_consent=lambda *_: True).execute(request())
 
 
 def request() -> GatewayRequest:
@@ -80,6 +92,8 @@ def request() -> GatewayRequest:
         activity_id="name-category",
         operation=ModelOperation.CATEGORY_NAME,
         input=CategoryNameInput(category_id=RUN_ID, training_terms=["integration"]),
+        dataset_id=DATASET_ID,
+        approved_at=datetime(2026, 12, 25, tzinfo=UTC),
         budget_limit_usd=1,
     )
 
@@ -270,35 +284,82 @@ def test_ticket_text_is_not_traced_from_the_gateway_thread(
     assert tracing == [False]
 
 
-def test_claude_is_off_by_default_needs_a_key_and_is_refused_outside_local_use(
-    monkeypatch: pytest.MonkeyPatch,
+@pytest.mark.parametrize("environment", ["staging", "production", "Production", "prod"])
+def test_claude_is_off_until_chosen_and_production_also_needs_a_key_and_a_daily_cap(
+    monkeypatch: pytest.MonkeyPatch, environment: str
 ) -> None:
     from resolvelab_api.main import _model_provider
 
+    monkeypatch.setenv("RESOLVELAB_ENVIRONMENT", environment)
     monkeypatch.setenv("RESOLVELAB_RATE_LIMIT_HASH_SALT", "synthetic")
     monkeypatch.setenv("RESOLVELAB_TELEMETRY_HASH_SALT", "synthetic")
     monkeypatch.delenv("RESOLVELAB_MODEL_PROVIDER", raising=False)
-    monkeypatch.setenv("RESOLVELAB_ANTHROPIC_API_KEY", "synthetic-key")
-    assert isinstance(_model_provider(Settings.from_environment()), DeterministicFakeProvider)
+    monkeypatch.delenv("RESOLVELAB_MODEL_SITE_DAILY_LIMIT_USD", raising=False)
+
+    # A key by itself, or no key at all, leaves the built-in provider in place.
+    for key in ("synthetic-key", ""):
+        monkeypatch.setenv("RESOLVELAB_ANTHROPIC_API_KEY", key)
+        assert isinstance(_model_provider(Settings.from_environment()), DeterministicFakeProvider)
 
     monkeypatch.setenv("RESOLVELAB_MODEL_PROVIDER", "anthropic")
-    settings = Settings.from_environment()
-    assert isinstance(_model_provider(settings), ClaudeProvider)
-    assert "synthetic-key" not in repr(settings)
-
-    for environment in ("staging", "production", "Production", "prod"):
-        monkeypatch.setenv("RESOLVELAB_ENVIRONMENT", environment)
-        with pytest.raises(ValueError, match="local use only"):
+    for limit in (None, "", " "):
+        if limit is not None:
+            monkeypatch.setenv("RESOLVELAB_MODEL_SITE_DAILY_LIMIT_USD", limit)
+        monkeypatch.setenv("RESOLVELAB_ANTHROPIC_API_KEY", "synthetic-key")
+        with pytest.raises(ValueError, match="RESOLVELAB_MODEL_SITE_DAILY_LIMIT_USD"):
+            Settings.from_environment()
+    for limit in ("0", "-1", "nan", "inf", "101", "one"):
+        monkeypatch.setenv("RESOLVELAB_MODEL_SITE_DAILY_LIMIT_USD", limit)
+        with pytest.raises(ValueError, match="RESOLVELAB_MODEL_SITE_DAILY_LIMIT_USD"):
             Settings.from_environment()
 
-    with pytest.raises(ValueError, match="local use only"):
-        replace(settings, environment="production")
-
-    monkeypatch.setenv("RESOLVELAB_ENVIRONMENT", "development")
+    monkeypatch.setenv("RESOLVELAB_MODEL_SITE_DAILY_LIMIT_USD", "1")
     monkeypatch.setenv("RESOLVELAB_ANTHROPIC_API_KEY", " ")
     with pytest.raises(ValueError, match="RESOLVELAB_ANTHROPIC_API_KEY is required"):
         Settings.from_environment()
 
+    monkeypatch.setenv("RESOLVELAB_ANTHROPIC_API_KEY", "synthetic-key")
+    settings = Settings.from_environment()
+    assert isinstance(_model_provider(settings), ClaudeProvider)
+    assert settings.model_site_daily_limit_usd == Decimal(1)
+    assert "synthetic-key" not in repr(settings)
+
     monkeypatch.setenv("RESOLVELAB_MODEL_PROVIDER", "openai")
     with pytest.raises(ValueError, match="must be deterministic or anthropic"):
         Settings.from_environment()
+
+
+@pytest.mark.parametrize(
+    ("answer", "missing"),
+    [(None, {}), (False, {}), (True, {"dataset_id": None}), (True, {"approved_at": None})],
+)
+def test_nothing_is_sent_without_consent_for_the_dataset(
+    answer: bool | None, missing: dict[str, None]
+) -> None:
+    calls: list[httpx2.Request] = []
+
+    def handler(sent: httpx2.Request) -> httpx2.Response:
+        calls.append(sent)
+        return reply(VALID)
+
+    # Without a dataset or an approval there is nothing to ask about, so even a yes doesn't count.
+    says = None if answer is None else lambda *_: answer
+    with pytest.raises(ModelConsentMissing):
+        claude_gateway(handler, has_consent=says).execute(request().model_copy(update=missing))
+
+    assert calls == []
+
+
+def test_consent_withdrawn_after_the_first_attempt_stops_the_second() -> None:
+    calls: list[httpx2.Request] = []
+    ledger = InMemoryBudgetLedger()
+
+    def handler(sent: httpx2.Request) -> httpx2.Response:
+        calls.append(sent)
+        return reply("not json")
+
+    with pytest.raises(ModelConsentMissing):
+        claude_gateway(handler, ledger=ledger, has_consent=lambda *_: not calls).execute(request())
+
+    assert len(calls) == 1
+    assert spent(ledger) == Decimal("0.014")

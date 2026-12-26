@@ -1,6 +1,7 @@
 """Held-out metric formulas, leakage guards, and reproducibility tests."""
 
 import json
+from dataclasses import replace
 from pathlib import Path
 from uuid import UUID
 
@@ -329,8 +330,16 @@ def test_configuration_and_result_identity_are_reproducible() -> None:
         judge=DeterministicRuleReplyJudge(),
     )
 
+    # A paid attempt that failed since the last report has to produce a new one.
+    cost_more = evaluate_held_out(
+        context=evaluation_context(),
+        cases=tuple(replace(item, model_cost_usd=item.model_cost_usd + 0.01) for item in cases()),
+        request=request,
+        judge=DeterministicRuleReplyJudge(),
+    )
+
     assert repeated == first
-    assert changed.evaluation_id != first.evaluation_id
+    assert len({first.evaluation_id, changed.evaluation_id, cost_more.evaluation_id}) == 3
     assert first.configuration.dataset_hash == "a" * 64
     assert first.configuration.split_seed == 20_260_817
 

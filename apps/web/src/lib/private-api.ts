@@ -18,12 +18,14 @@ export async function forwardPrivateApi(
   init: {
     readonly body?: string;
     readonly idempotencyKey?: string;
-    readonly method: "DELETE" | "POST";
+    readonly method: "DELETE" | "GET" | "POST";
     readonly requireVerifiedEmail?: boolean;
     readonly timeoutMs?: number;
   },
 ): Promise<Response> {
-  if (!isTrustedMutationRequest(request, process.env.BETTER_AUTH_URL)) {
+  // Browsers send no Origin with a same-origin GET. Nothing changes on a GET, and another site can't
+  // read the answer.
+  if (init.method !== "GET" && !isTrustedMutationRequest(request, process.env.BETTER_AUTH_URL)) {
     return Response.json({ detail: "Request origin is not allowed" }, { status: 403 });
   }
   return withServerSpan(
@@ -38,7 +40,7 @@ async function forwardAuthenticatedRequest(
   init: {
     readonly body?: string;
     readonly idempotencyKey?: string;
-    readonly method: "DELETE" | "POST";
+    readonly method: "DELETE" | "GET" | "POST";
     readonly requireVerifiedEmail?: boolean;
     readonly timeoutMs?: number;
   },

@@ -230,12 +230,12 @@ once more with up to 20. Risky categories, unsupported drafts, and low scores go
 and are never retried. LangSmith tracing is forced off so ticket text can't be uploaded.
 
 The default provider is a deterministic stand-in that always abstains, so nothing here calls a language
-model until you switch one on, and the live site doesn't write replies.
+model until you switch one on.
 [ADR-0038](docs/adr/0038-langgraph-draft-workflow.md) records the limits.
 
 ### Try it with Claude
 
-For local use, the gateway can draft with Claude Opus 5.6 through
+The gateway can draft with Claude Opus 5.6 through
 [LangChain](https://docs.langchain.com/oss/python/integrations/chat/anthropic). Put these in the
 git-ignored `.env` and start the stack again:
 
@@ -244,10 +244,16 @@ RESOLVELAB_MODEL_PROVIDER=anthropic
 RESOLVELAB_ANTHROPIC_API_KEY=
 ```
 
-Use invented tickets only, because their text goes to Anthropic. It also spends money on your Anthropic
-account, roughly $0.03 a draft by estimate. The gateway stops at
-$0.50 per call, $1 per run, and $5 per workspace per day. The API refuses this setting outside local
-development. [ADR-0039](docs/adr/0039-claude-through-langchain.md) has the prices and the reasons.
+Each dataset then shows an empty tick box that says which redacted text goes to Anthropic, why, and how
+long it is kept there. Until the owner ticks it, the server keeps using the stand-in for that dataset and
+sends nothing. The answer is recorded, can be withdrawn, and is checked again right before every call.
+
+Drafts spend money on your Anthropic account, roughly $0.03 each by estimate. The gateway stops at $0.50
+per call, $1 per run, $5 per workspace per day, and `RESOLVELAB_MODEL_SITE_DAILY_LIMIT_USD` per day for
+everyone together, which is $1 locally unless you change it. Outside local development the API won't start
+with Claude on unless both the key and that limit are set. Draft quality with the real model hasn't been
+measured. [ADR-0039](docs/adr/0039-claude-through-langchain.md) has the prices and
+[ADR-0040](docs/adr/0040-consent-before-claude.md) the consent, deletion, and spending rules.
 
 ## Security, privacy, and failure boundaries
 
@@ -294,8 +300,8 @@ development. [ADR-0039](docs/adr/0039-claude-through-langchain.md) has the price
 - The worker process exposes liveness, owns the privacy implementation, runs the independent
   database-backed retention sweeper, and registers the Temporal evaluation workflow. Temporal history
   contains run, workspace, dataset, configuration, stage, and result identifiers only. Long activities
-  heartbeat; cancellation prevents later expensive stages from being scheduled. No external provider
-  is called by this milestone.
+  heartbeat; cancellation prevents later expensive stages from being scheduled. The worker
+  calls no external provider.
 - The web server, API, model gateway, database budget ledger, object-store adapter, and Temporal
   activities emit allowlisted OpenTelemetry data through the local Collector debug exporter. The
   application boundary rejects free-form attributes and never records raw exception messages.

@@ -254,6 +254,11 @@ services:
         condition: service_healthy
     environment:
       LOKY_MAX_CPU_COUNT: "2"
+      # Claude stays off unless the provider is set to anthropic. The API then refuses to start
+      # without the key and the site-wide daily limit.
+      RESOLVELAB_ANTHROPIC_API_KEY: ${RESOLVELAB_ANTHROPIC_API_KEY:-}
+      RESOLVELAB_MODEL_PROVIDER: ${RESOLVELAB_MODEL_PROVIDER:-deterministic}
+      RESOLVELAB_MODEL_SITE_DAILY_LIMIT_USD: ${RESOLVELAB_MODEL_SITE_DAILY_LIMIT_USD:-}
       RESOLVELAB_AUTH_AUDIENCE: resolvelab-api
       RESOLVELAB_AUTH_ISSUER: https://${RESOLVELAB_DOMAIN:?Set the exact production domain}
       RESOLVELAB_AUTH_JWKS_URL: http://web:3000/api/auth/jwks

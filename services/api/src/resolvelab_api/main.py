@@ -20,11 +20,20 @@ from resolvelab_worker.opportunities import score_opportunities as calculate_opp
 from resolvelab_worker.privacy import PresidioPrivacyService, PrivacyService, redact_csv
 from resolvelab_worker.telemetry import Telemetry, safe_attributes
 
+from .ai_consent import (
+    CONSENT_VERSION,
+    AiConsentRepository,
+    AiConsentRequest,
+    AiConsentResponse,
+    ConsentedDataset,
+    PostgresAiConsentRepository,
+)
 from .auth import AuthenticatedSubject, InvalidAccessToken, JwksTokenVerifier, TokenVerifier
 from .categories import (
     CategoryAnalysisRequest,
     CategoryAnalysisResponse,
     CategoryRepository,
+    DatasetDeleted,
     PostgresCategoryRepository,
     analysis_response,
 )
@@ -161,6 +170,7 @@ def create_app(
     workflow_candidate_repository: WorkflowCandidateRepository | None = None,
     workflow_proposal_provider: WorkflowProposalProvider | None = None,
     evidence_repository: EvidenceRepository | None = None,
+    ai_consent_repository: AiConsentRepository | None = None,
     draft_decision_repository: DraftDecisionRepository | None = None,
     draft_generator: DraftGenerator | None = None,
     held_out_evaluation_repository: HeldOutEvaluationRepository | None = None,
@@ -238,26 +248,41 @@ def create_app(
     resolved_draft_decision_repository = (
         draft_decision_repository or PostgresDraftDecisionRepository(resolved_settings.database_url)
     )
+    resolved_ai_consent_repository = ai_consent_repository or PostgresAiConsentRepository(
+        resolved_settings.database_url
+    )
+
+    def has_ai_consent(workspace_id: UUID, dataset_id: UUID, approved_at: datetime) -> bool:
+        current = resolved_ai_consent_repository.state(workspace_id, dataset_id)
+        return current.granted_at is not None and current.approved_at == approved_at
+
+    claude_enabled = resolved_settings.model_provider == "anthropic"
     resolved_draft_generator: DraftGenerator
     if draft_generator is None:
         gateway_repository = PostgresGatewayRepository(resolved_settings.database_url)
-        resolved_draft_generator = GatewayDraftGenerator(
-            ModelGateway(
+
+        def build_gateway(provider: ModelProvider) -> ModelGateway:
+            return ModelGateway(
                 repository=gateway_repository,
                 privacy_service=resolved_privacy_service,
-                provider=_model_provider(resolved_settings),
+                provider=provider,
                 budget_ledger=PostgresBudgetLedger(
                     resolved_settings.database_url,
+                    site_daily_limit_usd=resolved_settings.model_site_daily_limit_usd,
                     telemetry=resolved_telemetry,
                     telemetry_hash_salt=resolved_settings.telemetry_hash_salt,
                 ),
+                has_consent=has_ai_consent,
                 telemetry=resolved_telemetry,
                 telemetry_hash_salt=resolved_settings.telemetry_hash_salt,
-            ),
+            )
+
+        resolved_draft_generator = GatewayDraftGenerator(
+            build_gateway(_model_provider(resolved_settings)),
             gateway_repository,
-            budget_limit_usd=(
-                CLAUDE_CALL_BUDGET_USD if resolved_settings.model_provider == "anthropic" else 0
-            ),
+            budget_limit_usd=CLAUDE_CALL_BUDGET_USD if claude_enabled else 0,
+            # Used for every dataset nobody agreed to send.
+            local_gateway=build_gateway(DeterministicFakeProvider(record_requests=False)),
         )
     else:
         resolved_draft_generator = draft_generator
@@ -279,6 +304,7 @@ def create_app(
         resolved_held_out_evaluation_repository.close()
         resolved_draft_generator.close()
         resolved_draft_decision_repository.close()
+        resolved_ai_consent_repository.close()
         resolved_evidence_repository.close()
         resolved_workflow_candidate_repository.close()
         resolved_opportunity_repository.close()
@@ -826,6 +852,98 @@ def create_app(
             redaction_version=approval.redaction_version,
         )
 
+    def ai_consent_state(workspace_id: UUID, dataset_id: UUID) -> AiConsentResponse:
+        approved_at, granted_at = resolved_ai_consent_repository.state(workspace_id, dataset_id)
+        return AiConsentResponse(
+            dataset_id=dataset_id,
+            available=claude_enabled,
+            granted=granted_at is not None,
+            granted_at=granted_at,
+            approved_at=approved_at,
+        )
+
+    @app.get(
+        "/api/v1/ai-consents",
+        response_model=tuple[ConsentedDataset, ...],
+        tags=["datasets"],
+        summary="List the datasets whose owner agreed to send text to Anthropic",
+    )
+    def list_ai_consents(
+        workspace: Annotated[WorkspaceResponse, Depends(current_workspace)],
+    ) -> tuple[ConsentedDataset, ...]:
+        return resolved_ai_consent_repository.consented(workspace.workspace_id)
+
+    @app.get(
+        "/api/v1/datasets/{dataset_id}/ai-consent",
+        response_model=AiConsentResponse,
+        tags=["datasets"],
+        summary="Show what would be sent to Anthropic and whether the owner agreed",
+    )
+    def get_ai_consent(
+        dataset_id: UUID,
+        workspace: Annotated[WorkspaceResponse, Depends(current_workspace)],
+    ) -> AiConsentResponse:
+        if resolved_dataset_repository.get_upload(workspace.workspace_id, dataset_id) is None:
+            raise _resource_not_found()
+        return ai_consent_state(workspace.workspace_id, dataset_id)
+
+    @app.post(
+        "/api/v1/datasets/{dataset_id}/ai-consent",
+        response_model=AiConsentResponse,
+        tags=["datasets"],
+        summary="Agree to send this dataset's redacted text to Anthropic",
+    )
+    def grant_ai_consent(
+        dataset_id: UUID,
+        request: AiConsentRequest,
+        subject: Annotated[AuthenticatedSubject, Depends(authenticated_subject)],
+        workspace: Annotated[WorkspaceResponse, Depends(current_workspace)],
+    ) -> AiConsentResponse:
+        if resolved_dataset_repository.get_upload(workspace.workspace_id, dataset_id) is None:
+            raise _resource_not_found()
+        if not claude_enabled:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="AI drafting is switched off here, so there is nothing to agree to",
+            )
+        if request.wording_version != CONSENT_VERSION:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="The wording has changed. Reload the page and read it again",
+            )
+        granted = resolved_ai_consent_repository.grant(
+            workspace_id=workspace.workspace_id,
+            dataset_id=dataset_id,
+            actor_user_id=subject.subject,
+            approved_at=request.approved_at,
+        )
+        if not granted:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Approve the redacted preview first, then reload this page",
+            )
+        return ai_consent_state(workspace.workspace_id, dataset_id)
+
+    @app.delete(
+        "/api/v1/datasets/{dataset_id}/ai-consent",
+        response_model=AiConsentResponse,
+        tags=["datasets"],
+        summary="Withdraw the agreement, which stops later calls to Anthropic",
+    )
+    def withdraw_ai_consent(
+        dataset_id: UUID,
+        subject: Annotated[AuthenticatedSubject, Depends(authenticated_subject)],
+        workspace: Annotated[WorkspaceResponse, Depends(current_workspace)],
+    ) -> AiConsentResponse:
+        if resolved_dataset_repository.get_upload(workspace.workspace_id, dataset_id) is None:
+            raise _resource_not_found()
+        resolved_ai_consent_repository.withdraw(
+            workspace_id=workspace.workspace_id,
+            dataset_id=dataset_id,
+            actor_user_id=subject.subject,
+        )
+        return ai_consent_state(workspace.workspace_id, dataset_id)
+
     @app.delete(
         "/api/v1/datasets/{dataset_id}",
         response_model=DatasetDeletionResponse,
@@ -843,10 +961,15 @@ def create_app(
         try:
             resolved_object_store.delete(upload.raw_object_key)
         except Exception:
-            raise HTTPException(
-                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                detail="Dataset deletion is queued for retry",
-            ) from None
+            # Once the raw file is gone there is nothing in storage to wait for.
+            if upload.raw_deleted_at is None:
+                resolved_dataset_repository.request_deletion(
+                    workspace_id=workspace.workspace_id, dataset_id=dataset_id
+                )
+                raise HTTPException(
+                    status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                    detail="Dataset deletion is queued for retry",
+                ) from None
         deleted = resolved_dataset_repository.delete_dataset(
             workspace_id=workspace.workspace_id,
             dataset_id=dataset_id,
@@ -917,12 +1040,15 @@ def create_app(
                 detail="Category discovery could not produce a stable analysis",
             ) from error
         response = analysis_response(dataset_id, analysis)
-        resolved_category_repository.save_analysis(
-            workspace_id=workspace.workspace_id,
-            dataset_id=dataset_id,
-            analysis=analysis,
-            response=response,
-        )
+        try:
+            resolved_category_repository.save_analysis(
+                workspace_id=workspace.workspace_id,
+                dataset_id=dataset_id,
+                analysis=analysis,
+                response=response,
+            )
+        except DatasetDeleted:
+            raise _resource_not_found() from None
         return response
 
     @app.post(

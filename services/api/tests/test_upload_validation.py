@@ -219,6 +219,9 @@ class InMemoryDatasetRepository:
         self.redacted_rows.pop(dataset_id, None)
         return True
 
+    def request_deletion(self, *, workspace_id: UUID, dataset_id: UUID) -> None:
+        raise NotImplementedError
+
     def delete_dataset(
         self, *, workspace_id: UUID, dataset_id: UUID, actor_user_id: str
     ) -> DatasetDeletionRecord | None:

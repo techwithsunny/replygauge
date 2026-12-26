@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime
 from enum import StrEnum
 from typing import Annotated, Literal, Self
 from uuid import UUID
@@ -69,6 +70,10 @@ class GatewayRequest(StrictGatewayModel):
     activity_id: Annotated[str, StringConstraints(min_length=1, max_length=160)]
     operation: ModelOperation
     input: GatewayInput
+    # Whose text the input holds. A provider outside the app is refused without it.
+    dataset_id: UUID | None = None
+    # The redaction approval that text was read under. Consent to a later one doesn't cover it.
+    approved_at: datetime | None = None
     timeout_seconds: Annotated[int, Field(ge=1, le=300)] | None = None
     max_output_tokens: Annotated[int, Field(ge=1, le=16_384)] | None = None
     budget_limit_usd: Annotated[float, Field(ge=0, allow_inf_nan=False)] = 0

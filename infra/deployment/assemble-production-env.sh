@@ -24,7 +24,13 @@ email.env
 grafana.token
 "
 
-for name in $required_files; do
+# Optional. It turns Claude drafts on; without it they stay off.
+model_file=""
+if [ -e "$source_dir/model.env" ] || [ -L "$source_dir/model.env" ]; then
+  model_file="model.env"
+fi
+
+for name in $required_files $model_file; do
   path="$source_dir/$name"
   if [ ! -f "$path" ] || [ -L "$path" ]; then
     echo "Missing or unsafe protected production input: $name" >&2
@@ -67,7 +73,7 @@ awk '!/^RESOLVELAB_VERIFICATION_EMAIL_/' \
 awk '!/^GRAFANA_CLOUD_API_KEY=/' \
   "$source_dir/generated-secrets.env" >>"$temporary_file"
 
-for name in application.env backup.env email.env; do
+for name in application.env backup.env email.env $model_file; do
   printf '\n' >>"$temporary_file"
   awk 'NF > 0' "$source_dir/$name" >>"$temporary_file"
 done
@@ -121,6 +127,22 @@ fi
 environment_value() {
   sed -n "s/^$1=//p" "$temporary_file"
 }
+
+case "$(environment_value RESOLVELAB_MODEL_PROVIDER)" in
+  ""|deterministic) ;;
+  anthropic)
+    for name in RESOLVELAB_ANTHROPIC_API_KEY RESOLVELAB_MODEL_SITE_DAILY_LIMIT_USD; do
+      if ! grep -Eq "^${name}=[^[:space:]]+$" "$temporary_file"; then
+        echo "RESOLVELAB_MODEL_PROVIDER=anthropic also needs $name" >&2
+        exit 2
+      fi
+    done
+    ;;
+  *)
+    echo "RESOLVELAB_MODEL_PROVIDER must be deterministic or anthropic" >&2
+    exit 2
+    ;;
+esac
 
 s3_public_endpoint="$(environment_value RESOLVELAB_S3_PUBLIC_ENDPOINT)"
 browser_upload_origin="$(environment_value RESOLVELAB_BROWSER_UPLOAD_ORIGIN)"

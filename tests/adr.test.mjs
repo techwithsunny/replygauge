@@ -24,6 +24,7 @@ const records = [
   "0036-email-otp-and-cookie-consent.md",
   "0037-privacy-inbox-auto-reply.md",
   "0038-langgraph-draft-workflow.md",
+  "0040-consent-before-claude.md",
 ];
 
 const requiredSections = [

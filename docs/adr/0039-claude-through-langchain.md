@@ -5,6 +5,8 @@
 - Scope: WP-4.1 model gateway and WP-4.3 draft decisions
 - Supersedes: item 5 of [ADR-0003](0003-model-provider-and-gateway.md) and item 8 of
   [ADR-0038](0038-langgraph-draft-workflow.md)
+- Superseded in part by: [ADR-0040](0040-consent-before-claude.md), which replaces item 3, the last
+  sentence of item 7, and "Before production"
 
 ## Context
 
