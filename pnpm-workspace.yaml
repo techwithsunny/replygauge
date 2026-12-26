@@ -17,7 +17,7 @@ catalog:
   "@opentelemetry/sdk-node": 0.221.0
   "@playwright/test": 1.62.1
   "@types/pg": 8.15.6
-  "@types/node": 24.13.3
+  "@types/node": 26.6.12
   "@types/react": 19.2.18
   "@types/react-dom": 19.2.4
   eslint: 9.39.2
